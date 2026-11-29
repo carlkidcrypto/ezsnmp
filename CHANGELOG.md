@@ -1,6 +1,27 @@
-Last Updated: 2026-11-25 03:31:16 UTC
+Last Updated: 2026-11-29 16:35:20 UTC
 
 # Changelog
+
+<a name="v2026.11.28"></a>
+## [v2026.11.28](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.11.24b0...v2026.11.28) (2026-11-29)
+
+### Changes
+
+#### Documentation Updates
+- docs(readme): group distribution versions, downloads, and status badges ([#1554](https://github.com/carlkidcrypto/ezsnmp/issues/1554))
+- docs: add versioned documentation for v2026.11.24b0 ([#1546](https://github.com/carlkidcrypto/ezsnmp/issues/1546))
+
+#### Maintenance
+- chore(release): prepare first stable CalSemVer release v2026.11.28 ([#1560](https://github.com/carlkidcrypto/ezsnmp/issues/1560))
+- chore(ci): bump carlkidcrypto/shared-workflows to f1f9056d69ad ([#1553](https://github.com/carlkidcrypto/ezsnmp/issues/1553))
+- chore(deps): bump the github-actions group with 5 updates ([#1551](https://github.com/carlkidcrypto/ezsnmp/issues/1551))
+- chore(deps): bump coverage ([#1550](https://github.com/carlkidcrypto/ezsnmp/issues/1550))
+- chore: update Homebrew formula for v2026.11.24b0 ([#1545](https://github.com/carlkidcrypto/ezsnmp/issues/1545))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1544](https://github.com/carlkidcrypto/ezsnmp/issues/1544))
+
+---
 
 <a name="v2026.11.24b0"></a>
 ## [v2026.11.24b0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.11.22b0...v2026.11.24b0) (2026-11-24)
