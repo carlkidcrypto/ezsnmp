@@ -117,157 +117,153 @@ def test_result_str(sess):
     """Test Result.__str__() produces a readable string with converted_value."""
     try:
         results = sess.get("sysDescr.0")
-        if not results:
-            pytest.skip("No results from SNMP agent")
-
-        result = results[0]
-        str_repr = str(result)
-
-        # Should contain all fields including converted_value
-        assert "oid:" in str_repr
-        assert "index:" in str_repr
-        assert "type:" in str_repr
-        assert "value:" in str_repr
-        assert "converted_value:" in str_repr
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP agent")
+
+    result = results[0]
+    str_repr = str(result)
+
+    # Should contain all fields including converted_value
+    assert "oid:" in str_repr
+    assert "index:" in str_repr
+    assert "type:" in str_repr
+    assert "value:" in str_repr
+    assert "converted_value:" in str_repr
 
 
 def test_result_repr(sess):
     """Test Result.__repr__() produces a detailed representation."""
     try:
         results = sess.get("sysDescr.0")
-        if not results:
-            pytest.skip("No results from SNMP agent")
-
-        result = results[0]
-        repr_str = repr(result)
-
-        # Should start with Result(
-        assert repr_str.startswith("Result(")
-        assert "oid:" in repr_str
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP agent")
+
+    result = results[0]
+    repr_str = repr(result)
+
+    # Should start with Result(
+    assert repr_str.startswith("Result(")
+    assert "oid:" in repr_str
 
 
 def test_result_to_dict(sess):
     """Test Result.to_dict() produces a dictionary with all fields."""
     try:
         results = sess.get("sysDescr.0")
-        if not results:
-            pytest.skip("No results from SNMP agent")
-
-        result = results[0]
-        result_dict = result.to_dict()
-
-        # Check all expected keys
-        assert "oid" in result_dict
-        assert "index" in result_dict
-        assert "type" in result_dict
-        assert "value" in result_dict
-        assert "converted_value" in result_dict
-
-        # Check that values are accessible
-        assert isinstance(result_dict["oid"], str)
-        assert isinstance(result_dict["type"], str)
-        assert isinstance(result_dict["value"], str)
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP agent")
+
+    result = results[0]
+    result_dict = result.to_dict()
+
+    # Check all expected keys
+    assert "oid" in result_dict
+    assert "index" in result_dict
+    assert "type" in result_dict
+    assert "value" in result_dict
+    assert "converted_value" in result_dict
+
+    # Check that values are accessible
+    assert isinstance(result_dict["oid"], str)
+    assert isinstance(result_dict["type"], str)
+    assert isinstance(result_dict["value"], str)
 
 
 def test_result_to_dict_json_serializable(sess):
     """Test that Result.to_dict() can be serialized to JSON."""
     try:
         results = sess.get("sysContact.0")
-        if not results:
-            pytest.skip("No results from SNMP agent")
-
-        result = results[0]
-        result_dict = result.to_dict()
-
-        # Should be able to serialize to JSON
-        # Note: Some converted_value types (like bytes) may need special handling
-        json_str = json.dumps(result_dict, default=str)
-        assert json_str is not None
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP agent")
+
+    result = results[0]
+    result_dict = result.to_dict()
+
+    # Should be able to serialize to JSON
+    # Note: Some converted_value types (like bytes) may need special handling
+    json_str = json.dumps(result_dict, default=str)
+    assert json_str is not None
 
 
 def test_result_logging_use_case(sess, capfd):
     """Test that Result objects can be logged easily."""
     try:
         results = sess.get("sysContact.0")
-        if not results:
-            pytest.skip("No results from SNMP agent")
-
-        result = results[0]
-
-        # Simulate logging
-        print(f"Got result: {result}")
-        print(f"Result as dict: {result.to_dict()}")
-
-        captured = capfd.readouterr()
-        assert "Got result:" in captured.out
-        assert "oid:" in captured.out
-        assert "Result as dict:" in captured.out
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP agent")
+
+    result = results[0]
+
+    # Simulate logging
+    print(f"Got result: {result}")
+    print(f"Result as dict: {result.to_dict()}")
+
+    captured = capfd.readouterr()
+    assert "Got result:" in captured.out
+    assert "oid:" in captured.out
+    assert "Result as dict:" in captured.out
 
 
 def test_multiple_results_logging(sess):
     """Test logging multiple Result objects."""
     try:
         results = sess.walk("system")
-        if not results:
-            pytest.skip("No results from SNMP walk")
-
-        # Should be able to iterate and log all results
-        for result in results[:3]:  # Check first 3
-            str_repr = str(result)
-            assert "oid:" in str_repr
-            assert "converted_value:" in str_repr
-
-            dict_repr = result.to_dict()
-            assert "oid" in dict_repr
-            assert "converted_value" in dict_repr
-
     except Exception as e:
         pytest.skip(f"SNMP agent not available: {e}")
+
+    if not results:
+        pytest.skip("No results from SNMP walk")
+
+    # Should be able to iterate and log all results
+    for result in results[:3]:  # Check first 3
+        str_repr = str(result)
+        assert "oid:" in str_repr
+        assert "converted_value:" in str_repr
+
+        dict_repr = result.to_dict()
+        assert "oid" in dict_repr
+        assert "converted_value" in dict_repr
 
 
 def test_result_converted_value_types(sess):
     """Test that converted_value is properly exposed in to_dict()."""
-    try:
-        # Test different SNMP types
-        test_oids = [
-            "sysContact.0",  # STRING
-            "sysUpTime.0",  # Timeticks (uint32)
-            "sysServices.0",  # INTEGER
-        ]
+    # Test different SNMP types
+    test_oids = [
+        "sysContact.0",  # STRING
+        "sysUpTime.0",  # Timeticks (uint32)
+        "sysServices.0",  # INTEGER
+    ]
 
-        for oid in test_oids:
-            try:
-                results = sess.get(oid)
-                if not results:
-                    continue
+    for oid in test_oids:
+        try:
+            results = sess.get(oid)
+        except Exception:
+            continue  # Skip OIDs that don't exist
 
-                result = results[0]
-                result_dict = result.to_dict()
+        if not results:
+            continue
 
-                # converted_value should be present and not None
-                assert "converted_value" in result_dict
-                converted = result_dict["converted_value"]
+        result = results[0]
+        result_dict = result.to_dict()
 
-                # Should be a Python native type (int, str, bytes, etc.)
-                assert converted is not None
+        # converted_value should be present and not None
+        assert "converted_value" in result_dict
+        converted = result_dict["converted_value"]
 
-            except Exception:
-                continue  # Skip OIDs that don't exist
-
-    except Exception as e:
-        pytest.skip(f"SNMP agent not available: {e}")
+        # Should be a Python native type (int, str, bytes, etc.)
+        assert converted is not None
