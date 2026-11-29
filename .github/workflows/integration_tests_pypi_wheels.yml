@@ -1,0 +1,86 @@
+---
+name: PyPI Wheel Integration
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_run:
+    workflows: ["PyPI Distributions"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional exact ezsnmp version to install from PyPI (defaults to latest)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  verify-pypi-wheels:
+    name: Verify PyPI Wheel (${{ matrix.os }} / py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+
+    steps:
+      - name: Checkout Verification Script Only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/scripts/verify_wheel_install.py
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+
+      - name: Install Self-Contained ezsnmp Wheel from PyPI
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          if [ -n "${TARGET_VERSION}" ]; then
+            PKG_SPEC="ezsnmp==${TARGET_VERSION}"
+          else
+            PKG_SPEC="ezsnmp"
+          fi
+          for attempt in 1 2 3 4 5; do
+            echo "Attempt ${attempt}/5: pip install --only-binary ezsnmp --no-cache-dir ${PKG_SPEC}"
+            if python -m pip install --only-binary ezsnmp --no-cache-dir "${PKG_SPEC}"; then
+              break
+            fi
+            if [ "${attempt}" -eq 5 ]; then
+              echo "::error::Failed to install ${PKG_SPEC} binary wheel from PyPI after 5 attempts."
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
+
+      - name: Run Vanilla Self-Contained Wheel Integration Tests
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+          REPO_ROOT: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          cp "${REPO_ROOT}/.github/scripts/verify_wheel_install.py" "${RUNNER_TEMP}/verify_wheel_install.py"
+          cd "${RUNNER_TEMP}"
+          args=(--repo-root "${REPO_ROOT}")
+          if [ -n "${TARGET_VERSION}" ]; then
+            args+=(--expected-version "${TARGET_VERSION}")
+          fi
+          python "${RUNNER_TEMP}/verify_wheel_install.py" "${args[@]}"

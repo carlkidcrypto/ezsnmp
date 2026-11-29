@@ -448,3 +448,14 @@ pushing images to external container registries.
 [CICD-15] Containerized Python source builds across Docker test images shall
 verify ``ssl`` and ``hashlib`` standard library extension availability against
 system OpenSSL 3.x and 4.x libraries during image construction.
+
+[CICD-16] A post-publish PyPI wheel integration workflow shall trigger via
+``workflow_run`` exclusively after ``PyPI Distributions`` succeeds and verify
+``pip install --only-binary ezsnmp`` across vanilla Linux, macOS, and Windows
+runners (Python 3.11-3.15) without system Net-SNMP libraries installed.
+
+[CICD-17] A post-publish TestPyPI wheel integration workflow shall trigger via
+``workflow_run`` exclusively after ``TestPyPI Distributions`` succeeds and
+verify ``pip install --pre --only-binary ezsnmp`` from TestPyPI across vanilla
+Linux, macOS, and Windows runners (Python 3.11-3.15) without system Net-SNMP
+libraries installed.
