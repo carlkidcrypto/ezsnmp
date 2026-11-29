@@ -519,6 +519,9 @@ jobs:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
+      - name: Checkout Sourcecode
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+
       - name: Download Artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -527,17 +530,46 @@ jobs:
 
       - name: Parse Valgrind Reports
         run: |
-          python - << "EOF"
+          python3 - << "EOF"
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          raw_path = Path(
+              "./valgrind-report_${{ matrix.os }}_${{ matrix.python-version }}"
+              "/valgrind_${{ matrix.os }}_${{ matrix.python-version }}.out"
+          )
+          out_path = Path(
+              "./valgrind-stripped_${{ matrix.os }}_${{ matrix.python-version }}.log"
+          )
           try:
-              with open("./valgrind-report_${{matrix.os}}_${{matrix.python-version}}/valgrind_${{ matrix.os }}_${{ matrix.python-version }}.out") as f:
-                  data = f.readlines()
-              last_five_lines = data[-5:]
+              data = raw_path.read_text(encoding="utf-8", errors="replace").splitlines(
+                  keepends=True
+              )
+              leak_idx = next(
+                  (i for i in range(len(data) - 1, -1, -1) if "LEAK SUMMARY:" in data[i]),
+                  None,
+              )
+              summary_lines = data[leak_idx:] if leak_idx is not None else data[-15:]
+              proc = subprocess.run(
+                  [sys.executable, "tools/check_valgrind_leaks.py", str(raw_path)],
+                  text=True,
+                  capture_output=True,
+              )
+              verdict_raw = (proc.stdout or proc.stderr or "").strip()
+              verdict = (
+                  verdict_raw.splitlines()[0]
+                  if verdict_raw
+                  else f"Native leak check: {'PASS' if proc.returncode == 0 else 'FAIL'}"
+              )
+              lines_to_write = [f"{verdict}\n", *summary_lines]
           except OSError as error:
-              last_five_lines = [f"valgrind report unavailable: {error}\n"]
-          with open('./valgrind-stripped_${{ matrix.os }}_${{ matrix.python-version }}.log', 'w') as f:
-              f.write('```sh\n')
-              f.writelines(last_five_lines)
-              f.write('```\n')
+              lines_to_write = [f"valgrind report unavailable: {error}\n"]
+
+          with out_path.open("w", encoding="utf-8") as f:
+              f.write("```sh\n")
+              f.writelines(lines_to_write)
+              f.write("```\n")
           EOF
 
       - name: Upload Stripped Valgrind Reports
@@ -589,6 +621,7 @@ jobs:
         with:
           template: .github/comment-valgrind-template.md
           vars: |
+           artifacts_url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts"
            py3_11: "${{ steps.valgrind_stripped_vars.outputs.VALGRIND_STRIPPED_UBUNTU_LATEST_3_11 }}"
            py3_12: "${{ steps.valgrind_stripped_vars.outputs.VALGRIND_STRIPPED_UBUNTU_LATEST_3_12 }}"
            py3_13: "${{ steps.valgrind_stripped_vars.outputs.VALGRIND_STRIPPED_UBUNTU_LATEST_3_13 }}"

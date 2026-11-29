@@ -1,6 +1,8 @@
 <details>
 <summary>📊 Valgrind Results (click to expand)</summary>
 
+📥 [Download raw Valgrind logs (workflow artifacts)]({{ .artifacts_url }})
+
 | Python Version  | Results         | OS Version    |
 | --------------- | --------------- | ------------- |
 | 3.11            | {{ .py3_11 }}   | ubuntu-latest |
