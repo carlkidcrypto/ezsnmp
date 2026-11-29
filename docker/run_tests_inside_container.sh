@@ -19,7 +19,7 @@ fi
 export PATH="/usr/local/bin:/opt/rh/gcc-toolset-11/root/usr/bin:/opt/rh/devtoolset-11/root/usr/bin:$PATH"
 export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64:${LD_LIBRARY_PATH:-}"
 
-# Derive the python binary name from the environment key (e.g., py310 -> python3.10)
+# Derive the python binary name from the environment key (e.g., py311 -> python3.11)
 PY_VER="${TOX_PY#py}"
 PYTHON_BIN="python${PY_VER:0:1}.${PY_VER:1}"
 VENV_DIR="/tmp/venv_${TOX_PY}_${DISTRO_NAME}"
