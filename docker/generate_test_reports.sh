@@ -35,7 +35,7 @@ discover_python_versions() {
     
     for file in "${output_dir}"/test-outputs_*_test_container_py*.txt; do
         if [[ -f "$file" ]]; then
-            # Extract version from filename (e.g., py310, py311, etc.)
+            # Extract version from filename (e.g., py311, py312, etc.)
             local version=$(basename "$file" | sed -E 's/.*_test_container_(py[0-9]+)\.txt/\1/')
             versions+=("$version")
         fi
