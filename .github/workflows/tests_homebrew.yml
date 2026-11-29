@@ -54,7 +54,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@f1f9056d69addcc7b59be128e417a9e7338cbdab
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@88c282cc50adac927d0a3fc71635272fb7191d7d
         with:
           files: |
             .github/workflows/tests_homebrew.yml
@@ -155,7 +155,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 on Linux
         if: runner.os == 'Linux'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@f1f9056d69addcc7b59be128e417a9e7338cbdab
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@88c282cc50adac927d0a3fc71635272fb7191d7d
 
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'
@@ -529,48 +529,14 @@ jobs:
           merge-multiple: false
 
       - name: Parse Valgrind Reports
-        run: |
-          python3 - << "EOF"
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          raw_path = Path(
-              "./valgrind-report_${{ matrix.os }}_${{ matrix.python-version }}"
-              "/valgrind_${{ matrix.os }}_${{ matrix.python-version }}.out"
-          )
-          out_path = Path(
-              "./valgrind-stripped_${{ matrix.os }}_${{ matrix.python-version }}.log"
-          )
-          try:
-              data = raw_path.read_text(encoding="utf-8", errors="replace").splitlines(
-                  keepends=True
-              )
-              leak_idx = next(
-                  (i for i in range(len(data) - 1, -1, -1) if "LEAK SUMMARY:" in data[i]),
-                  None,
-              )
-              summary_lines = data[leak_idx:] if leak_idx is not None else data[-15:]
-              proc = subprocess.run(
-                  [sys.executable, "tools/check_valgrind_leaks.py", str(raw_path)],
-                  text=True,
-                  capture_output=True,
-              )
-              verdict_raw = (proc.stdout or proc.stderr or "").strip()
-              verdict = (
-                  verdict_raw.splitlines()[0]
-                  if verdict_raw
-                  else f"Native leak check: {'PASS' if proc.returncode == 0 else 'FAIL'}"
-              )
-              lines_to_write = [f"{verdict}\n", *summary_lines]
-          except OSError as error:
-              lines_to_write = [f"valgrind report unavailable: {error}\n"]
-
-          with out_path.open("w", encoding="utf-8") as f:
-              f.write("```sh\n")
-              f.writelines(lines_to_write)
-              f.write("```\n")
-          EOF
+        uses: carlkidcrypto/shared-workflows/actions/comment-valgrind@88c282cc50adac927d0a3fc71635272fb7191d7d
+        with:
+          input-file: >-
+            ./valgrind-report_${{ matrix.os }}_${{ matrix.python-version }}/valgrind_${{ matrix.os }}_${{ matrix.python-version }}.out
+          output-file: >-
+            ./valgrind-stripped_${{ matrix.os }}_${{ matrix.python-version }}.log
+          tail-lines: '15'
+          check-script: tools/check_valgrind_leaks.py
 
       - name: Upload Stripped Valgrind Reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v5

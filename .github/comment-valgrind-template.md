@@ -5,10 +5,10 @@
 
 | Python Version  | Results         | OS Version    |
 | --------------- | --------------- | ------------- |
-| 3.11            | {{ .py3_11 }}   | ubuntu-latest |
-| 3.12            | {{ .py3_12 }}   | ubuntu-latest |
-| 3.13            | {{ .py3_13 }}   | ubuntu-latest |
-| 3.14            | {{ .py3_14 }}   | ubuntu-latest |
-| 3.15            | {{ .py3_15 }}   | ubuntu-latest |
+| 3.11            | ```sh {{ .py3_11 }} ``` | ubuntu-latest |
+| 3.12            | ```sh {{ .py3_12 }} ``` | ubuntu-latest |
+| 3.13            | ```sh {{ .py3_13 }} ``` | ubuntu-latest |
+| 3.14            | ```sh {{ .py3_14 }} ``` | ubuntu-latest |
+| 3.15            | ```sh {{ .py3_15 }} ``` | ubuntu-latest |
 
 </details>
