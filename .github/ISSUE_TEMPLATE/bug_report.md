@@ -20,7 +20,7 @@ ex. 1.0.0 OR abcd1234
 
 **Python 3 Version**
 Run `python3 --version` and specify the output below:
-- Python 3 Version: [e.g. 3.9.5]
+- Python 3 Version: [e.g. 3.13.2]
 
 **Net-SNMP Library Version**
 
