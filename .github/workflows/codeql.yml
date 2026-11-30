@@ -71,7 +71,7 @@ jobs:
 
       - name: Install Linux Dependencies
         if: matrix.language == 'c++'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@dd527027d62a8d89855427dab983e34eca4bfcb2
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@ccb67b7545acba86b6c7ac86d79bac3cd507b384
 
       - name: Set up Python 3.14
         if: matrix.language == 'c++'

@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@dd527027d62a8d89855427dab983e34eca4bfcb2
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@ccb67b7545acba86b6c7ac86d79bac3cd507b384
     with:
       target: 'pypi'
       environment-name: 'build_and_publish_to_pypi'
