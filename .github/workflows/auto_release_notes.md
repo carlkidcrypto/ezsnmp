@@ -25,7 +25,7 @@ timeout-minutes: 20
 max-ai-credits: 40
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/auto-release-notes-core.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
+  - carlkidcrypto/shared-workflows/shared/auto-release-notes-core.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
 ---
 
 # Auto Update Release Notes
