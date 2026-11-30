@@ -12,7 +12,7 @@ timeout-minutes: 15
 max-ai-credits: 20
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/sync-open-prs.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
+  - carlkidcrypto/shared-workflows/shared/sync-open-prs.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
 ---
 
 # Sync Open Pull Requests With Main
