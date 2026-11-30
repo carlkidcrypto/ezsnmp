@@ -26,11 +26,11 @@
 #
 # Resolved workflow manifest:
 #   Imports:
-#     - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
-#     - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
-#     - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
-#     - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
-#     - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@f1f9056d69addcc7b59be128e417a9e7338cbdab
+#     - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+#     - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+#     - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+#     - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+#     - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
 #
 # Secrets used:
 #   - GH_AW_CI_TRIGGER_TOKEN
