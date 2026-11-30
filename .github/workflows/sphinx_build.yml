@@ -26,7 +26,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_sphinx_build.yml@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_sphinx_build.yml@dd527027d62a8d89855427dab983e34eca4bfcb2
     with:
       requirements-file: 'sphinx_docs_build/requirements.txt'
       extra-requirements-file: 'sphinx_docs_build/landing/requirements.txt'
@@ -72,7 +72,7 @@ jobs:
           sudo apt install -y g++ python3-dev doxygen
 
       - name: Prepare Net-SNMP 5.10
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@dd527027d62a8d89855427dab983e34eca4bfcb2
 
       - name: Install Pip Requirements
         run: |
