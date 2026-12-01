@@ -704,16 +704,31 @@ def gather_build_configuration():
                 ):
                     incdirs.append(prefix_inc)
 
-                prefix_lib = os.path.join(install_prefix, "lib")
-                if not os.path.isdir(prefix_lib) and os.path.isdir(
-                    os.path.join(install_prefix, "lib64")
-                ):
-                    prefix_lib = os.path.join(install_prefix, "lib64")
-
-                static_lib = os.path.join(prefix_lib, "libnetsnmp.a")
                 shared_lib_name = (
                     "libnetsnmp.dylib" if platform == "darwin" else "libnetsnmp.so"
                 )
+                candidate_libdirs = [
+                    os.path.join(install_prefix, "lib"),
+                    os.path.join(install_prefix, "lib64"),
+                ]
+                prefix_lib = next(
+                    (
+                        candidate
+                        for candidate in candidate_libdirs
+                        if os.path.isfile(os.path.join(candidate, "libnetsnmp.a"))
+                        or os.path.isfile(os.path.join(candidate, shared_lib_name))
+                    ),
+                    next(
+                        (
+                            candidate
+                            for candidate in candidate_libdirs
+                            if os.path.isdir(candidate)
+                        ),
+                        candidate_libdirs[0],
+                    ),
+                )
+
+                static_lib = os.path.join(prefix_lib, "libnetsnmp.a")
                 shared_lib = os.path.join(prefix_lib, shared_lib_name)
 
                 if os.path.isfile(static_lib) and (

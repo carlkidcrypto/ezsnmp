@@ -446,6 +446,72 @@ def test_gather_build_configuration_non_vendored_netsnmp_config_prefix(
     assert "/usr/include" not in usr_cfg["incdirs"]
     assert not any(arg.startswith("-Wl,-rpath,") for arg in usr_cfg["link_args"])
 
+    # Case 4: Custom prefix with both lib/ and lib64/, shared Net-SNMP only in lib64/
+    dual_shared_prefix = tmp_path / "opt" / "net-snmp-lib64-shared"
+    ds_bin = dual_shared_prefix / "bin"
+    ds_inc = dual_shared_prefix / "include"
+    ds_lib = dual_shared_prefix / "lib"
+    ds_lib64 = dual_shared_prefix / "lib64"
+    ds_bin.mkdir(parents=True)
+    ds_inc.mkdir(parents=True)
+    ds_lib.mkdir(parents=True)
+    ds_lib64.mkdir(parents=True)
+    ds_cfg_bin = ds_bin / "net-snmp-config"
+    ds_cfg_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+    ds_cfg_bin.chmod(0o755)
+    (ds_lib64 / "libnetsnmp.so").write_bytes(b"\x7fELF")
+
+    monkeypatch.setenv("EZSNMP_NETSNMP_CONFIG", str(ds_cfg_bin))
+
+    def fake_dual_shared_check_output(command, **kwargs):
+        if command == f"{ds_cfg_bin} --version":
+            return b"5.10.rc1\n"
+        if command == f"{ds_cfg_bin} --libs":
+            return f"-L{ds_lib64.resolve()} -lnetsnmp -lcrypto\n".encode()
+        raise AssertionError(f"Unexpected command: {command}")
+
+    monkeypatch.setattr(build_utils, "check_output", fake_dual_shared_check_output)
+
+    ds_cfg = build_utils.gather_build_configuration()
+    assert str(ds_lib64.resolve()) in ds_cfg["libdirs"]
+    assert f"-Wl,-rpath,{ds_lib64.resolve()}" in ds_cfg["link_args"]
+    assert f"-Wl,-rpath,{ds_lib.resolve()}" not in ds_cfg["link_args"]
+    assert ds_cfg["extra_objects"] == []
+    assert ds_cfg["libs"] == ["netsnmp", "crypto"]
+
+    # Case 5: Custom prefix with both lib/ and lib64/, static-only Net-SNMP in lib64/
+    dual_static_prefix = tmp_path / "opt" / "net-snmp-lib64-static"
+    dst_bin = dual_static_prefix / "bin"
+    dst_inc = dual_static_prefix / "include"
+    dst_lib = dual_static_prefix / "lib"
+    dst_lib64 = dual_static_prefix / "lib64"
+    dst_bin.mkdir(parents=True)
+    dst_inc.mkdir(parents=True)
+    dst_lib.mkdir(parents=True)
+    dst_lib64.mkdir(parents=True)
+    dst_cfg_bin = dst_bin / "net-snmp-config"
+    dst_cfg_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+    dst_cfg_bin.chmod(0o755)
+    dst_static = dst_lib64 / "libnetsnmp.a"
+    dst_static.write_bytes(b"!<arch>\n")
+
+    monkeypatch.setenv("EZSNMP_NETSNMP_CONFIG", str(dst_cfg_bin))
+
+    def fake_dual_static_check_output(command, **kwargs):
+        if command == f"{dst_cfg_bin} --version":
+            return b"5.10.rc1\n"
+        if command == f"{dst_cfg_bin} --libs":
+            return f"-L{dst_lib64.resolve()} -lnetsnmp -lcrypto\n".encode()
+        raise AssertionError(f"Unexpected command: {command}")
+
+    monkeypatch.setattr(build_utils, "check_output", fake_dual_static_check_output)
+
+    dst_cfg = build_utils.gather_build_configuration()
+    assert str(dst_static.resolve()) in dst_cfg["extra_objects"]
+    assert "netsnmp" not in dst_cfg["libs"]
+    assert "crypto" in dst_cfg["libs"]
+    assert not any(arg.startswith("-Wl,-rpath,") for arg in dst_cfg["link_args"])
+
 
 def test_ensure_netsnmp_5_10_configuration_respects_auto_build_disabled(
     tmp_path, monkeypatch
@@ -531,6 +597,50 @@ def test_ensure_vendored_netsnmp_install_uses_static_mode_and_checks_archive(
 
     with pytest.raises(RuntimeError, match="static build did not produce"):
         build_utils.ensure_vendored_netsnmp_install(repo_root=missing_root)
+
+
+@pytest.mark.parametrize(
+    ("script_name", "shared_lib_name"),
+    [
+        ("prepare_linux_netsnmp.sh", "libnetsnmp.so"),
+        ("prepare_macos_netsnmp.sh", "libnetsnmp.dylib"),
+    ],
+)
+def test_prepare_netsnmp_scripts_skip_check_requires_shared_lib(
+    tmp_path, script_name, shared_lib_name
+):
+    import os
+    import subprocess
+
+    repo_root = Path(build_utils.__file__).resolve().parent
+    script_path = repo_root / "tools" / script_name
+    content = script_path.read_text(encoding="utf-8")
+    assert f'if [[ -f "${{PREFIX}}/lib/{shared_lib_name}" ]]; then' in content
+
+    # Verify running the script in shared mode skips when shared lib exists
+    prefix = tmp_path / "prefix"
+    (prefix / "bin").mkdir(parents=True)
+    (prefix / "lib" / "pkgconfig").mkdir(parents=True)
+    cfg = prefix / "bin" / "net-snmp-config"
+    cfg.write_text("#!/bin/sh\necho 5.10.rc1\n", encoding="utf-8")
+    cfg.chmod(0o755)
+    (prefix / "lib" / "pkgconfig" / "netsnmp.pc").write_text(
+        "Name: netsnmp\n", encoding="utf-8"
+    )
+    (prefix / "lib" / shared_lib_name).write_bytes(b"shared")
+
+    env = os.environ.copy()
+    env["PREFIX"] = str(prefix)
+    env["EZSNMP_NETSNMP_STATIC"] = "0"
+    res = subprocess.run(
+        ["bash", str(script_path)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0
+    assert "Skipping build." in res.stdout
 
 
 def test_prepare_netsnmp_source_reuses_existing_valid_tree(tmp_path, monkeypatch):

@@ -31,8 +31,10 @@ if [[ -x "${PREFIX}/bin/net-snmp-config" ]] && [[ -f "${PREFIX}/lib/pkgconfig/ne
                 exit 0
             fi
         else
-            echo "Net-SNMP ${INSTALLED_VER} already installed at ${PREFIX}. Skipping build."
-            exit 0
+            if [[ -f "${PREFIX}/lib/libnetsnmp.dylib" ]]; then
+                echo "Net-SNMP ${INSTALLED_VER} already installed at ${PREFIX}. Skipping build."
+                exit 0
+            fi
         fi
     fi
 fi
