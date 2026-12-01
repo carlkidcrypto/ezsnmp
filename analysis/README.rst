@@ -14,6 +14,7 @@ Folder layout
     ├── scripts/                              # collection & utility scripts
     │   ├── README.rst                        # script usage docs
     │   ├── collect_integration_test_history.py  # fetch from GitHub API, write all CSVs + RST
+    │   ├── collect_valgrind_history.py          # fetch Homebrew Valgrind PR comments, write CSVs + RST
     │   └── update_recent_slice.py            # re-derive recent_N.csv from overview.csv
     └── data/                                 # raw CSV data files
         ├── integration_test_results_history_overview.csv          # ALL recoverable comments (canonical record)
@@ -35,6 +36,9 @@ Quick summary:
 
 * ``scripts/collect_integration_test_history.py`` — fetch PR comments from GitHub,
   parse performance and FD tables, and write/update all CSVs and the RST report.
+* ``scripts/collect_valgrind_history.py`` — fetch ``<!-- ezsnmp-homebrew-valgrind -->``
+  PR comments from GitHub, parse ``LEAK SUMMARY:`` byte counts, native leak-check verdicts,
+  ``ERROR SUMMARY:`` counts, and raw workflow artifact links into CSVs and an RST report.
 * ``scripts/update_recent_slice.py`` — re-derive ``data/recent_N.csv`` from
   ``data/overview.csv`` without hitting the GitHub API.
 
