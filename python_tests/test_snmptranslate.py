@@ -1,3 +1,8 @@
+import os
+import re
+import subprocess
+import sys
+
 import pytest
 
 from ezsnmp import snmptranslate as top_level_snmptranslate
@@ -55,10 +60,31 @@ def test_find_all_regex():
 
 
 def test_print_description():
-    """Test printing MIB object description with -Td."""
+    """Test printing MIB object description with -Td includes actual DESCRIPTION text."""
     result = snmptranslate(["-Td", "SNMPv2-MIB::sysDescr.0"])
     assert len(result) == 1
     assert "sysDescr" in result[0]
+    assert "DESCRIPTION" in result[0]
+    assert "textual description of the entity" in result[0]
+
+
+def test_print_description_after_other_api_init():
+    """Test -Td retains DESCRIPTION text when another ezsnmp API initializes Net-SNMP first."""
+    script = (
+        "from ezsnmp import Session, snmptranslate; "
+        "s = Session(hostname='127.0.0.1', community='public', version='2c'); "
+        "s.close(); "
+        "res = snmptranslate(['-Td', 'SNMPv2-MIB::sysDescr.0']); "
+        "assert len(res) == 1 and 'DESCRIPTION' in res[0] "
+        "and 'textual description of the entity' in res[0], res"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}"
 
 
 def test_print_tree():
@@ -136,7 +162,7 @@ def test_find_all_regex_with_description():
     """Test regex MIB object search with descriptions (-TB -Td)."""
     result = snmptranslate(["-TB", "-Td", "sysDescr"])
     assert len(result) >= 1
-    assert any("sysDescr" in item for item in result)
+    assert any("sysDescr" in item and "DESCRIPTION" in item for item in result)
 
 
 def test_find_all_regex_not_found():
@@ -189,3 +215,102 @@ def test_print_tree_unknown_numeric_oid():
     """Test that -Tp with a numeric OID absent from MIB tree raises UnknownObjectIDError."""
     with pytest.raises(UnknownObjectIDError):
         snmptranslate(["-Tp", ".99.99.99"])
+
+
+def test_sequential_oid_reports_do_not_leak_styles():
+    """Test that sequential -Tl, -To, -Ts, -Tz, and -Tt calls return only the requested style."""
+    tl_lines = snmptranslate(["-Tl"])[0].splitlines()
+    assert len(tl_lines) > 0
+    assert all(re.match(r"^(\.[A-Za-z0-9_-]+\(\d+\))+$", line) for line in tl_lines)
+
+    to_lines = snmptranslate(["-To"])[0].splitlines()
+    assert len(to_lines) > 0
+    assert all(re.match(r"^(\.\d+)+$", line) for line in to_lines)
+
+    ts_lines = snmptranslate(["-Ts"])[0].splitlines()
+    assert len(ts_lines) > 0
+    assert all(
+        "(" not in line and '"' not in line and line.startswith(".")
+        for line in ts_lines
+    )
+
+    tz_lines = snmptranslate(["-Tz"])[0].splitlines()
+    assert len(tz_lines) > 0
+    assert all(line.startswith('"') and '\t\t\t"' in line for line in tz_lines)
+
+    tt_lines = snmptranslate(["-Tt"])[0].splitlines()
+    assert len(tt_lines) > 0
+    assert all("type=" in line and not line.startswith(".") for line in tt_lines)
+
+    # Combined styles in one call still work, and do not leak into the next call
+    combined_lines = snmptranslate(["-Tl", "-To"])[0].splitlines()
+    assert any(
+        re.match(r"^(\.[A-Za-z0-9_-]+\(\d+\))+$", line) for line in combined_lines
+    )
+    assert any(re.match(r"^(\.\d+)+$", line) for line in combined_lines)
+
+    to_after_combined = snmptranslate(["-To"])[0].splitlines()
+    assert len(to_after_combined) > 0
+    assert all(re.match(r"^(\.\d+)+$", line) for line in to_after_combined)
+
+
+def test_custom_mib_dir_and_multi_module_list(tmp_path):
+    """Test -M with custom MIB dir and -m with ENV_SEPARATOR list, + prefix, and either order."""
+    alpha_mib = tmp_path / "EZSNMP-TEST-ALPHA-MIB.txt"
+    alpha_mib.write_text(
+        "EZSNMP-TEST-ALPHA-MIB DEFINITIONS ::= BEGIN\n"
+        "IMPORTS\n"
+        "    MODULE-IDENTITY, OBJECT-TYPE, enterprises FROM SNMPv2-SMI;\n"
+        "ezsnmpTestAlpha MODULE-IDENTITY\n"
+        '    LAST-UPDATED "202601010000Z"\n'
+        '    ORGANIZATION "ezsnmp"\n'
+        '    CONTACT-INFO "ezsnmp"\n'
+        '    DESCRIPTION "Alpha test MIB"\n'
+        "    ::= { enterprises 99991 }\n"
+        "ezsnmpTestAlphaObj OBJECT-TYPE\n"
+        "    SYNTAX INTEGER\n"
+        "    MAX-ACCESS read-only\n"
+        "    STATUS current\n"
+        '    DESCRIPTION "Alpha test object description"\n'
+        "    ::= { ezsnmpTestAlpha 1 }\n"
+        "END\n",
+        encoding="utf-8",
+    )
+
+    beta_mib = tmp_path / "EZSNMP-TEST-BETA-MIB.txt"
+    beta_mib.write_text(
+        "EZSNMP-TEST-BETA-MIB DEFINITIONS ::= BEGIN\n"
+        "IMPORTS\n"
+        "    MODULE-IDENTITY, OBJECT-TYPE, enterprises FROM SNMPv2-SMI;\n"
+        "ezsnmpTestBeta MODULE-IDENTITY\n"
+        '    LAST-UPDATED "202601010000Z"\n'
+        '    ORGANIZATION "ezsnmp"\n'
+        '    CONTACT-INFO "ezsnmp"\n'
+        '    DESCRIPTION "Beta test MIB"\n'
+        "    ::= { enterprises 99992 }\n"
+        "ezsnmpTestBetaObj OBJECT-TYPE\n"
+        "    SYNTAX INTEGER\n"
+        "    MAX-ACCESS read-only\n"
+        "    STATUS current\n"
+        '    DESCRIPTION "Beta test object description"\n'
+        "    ::= { ezsnmpTestBeta 1 }\n"
+        "END\n",
+        encoding="utf-8",
+    )
+
+    # -m before -M with leading '+' and ENV_SEPARATOR list
+    mod_list = f"+EZSNMP-TEST-ALPHA-MIB{os.pathsep}EZSNMP-TEST-BETA-MIB"
+    res_alpha = snmptranslate(
+        ["-m", mod_list, "-M", str(tmp_path), "-IR", "-On", "ezsnmpTestAlphaObj"]
+    )
+    assert res_alpha == (".1.3.6.1.4.1.99991.1",)
+
+    res_beta = snmptranslate(["-IR", "-On", "ezsnmpTestBetaObj"])
+    assert res_beta == (".1.3.6.1.4.1.99992.1",)
+
+    res_tb = snmptranslate(["-TB", "ezsnmpTestBetaObj"])
+    assert any("ezsnmpTestBetaObj" in item for item in res_tb)
+
+    res_td = snmptranslate(["-Td", "EZSNMP-TEST-ALPHA-MIB::ezsnmpTestAlphaObj"])
+    assert len(res_td) == 1
+    assert "Alpha test object description" in res_td[0]

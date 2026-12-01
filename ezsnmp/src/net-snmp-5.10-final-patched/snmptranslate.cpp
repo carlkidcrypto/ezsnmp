@@ -156,13 +156,243 @@ std::string snmptranslate_usage_string() {
 }
 
 struct TranslateDsGuard {
+   bool restore_mibdirs = false;
+   bool had_mibdirs = false;
+   std::string saved_mibdirs;
+
+   void save_mibdirs_once() {
+      if (restore_mibdirs) {
+         return;
+      }
+      restore_mibdirs = true;
+      char const *current = netsnmp_ds_get_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIBDIRS);
+      if (current != nullptr) {
+         had_mibdirs = true;
+         saved_mibdirs = current;
+      }
+   }
+
    ~TranslateDsGuard() {
       std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
       netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_RANDOM_ACCESS, 0);
       netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_REGEX_ACCESS, 0);
-      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_SAVE_MIB_DESCRS, 0);
+      if (restore_mibdirs) {
+         netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIBDIRS,
+                               had_mibdirs ? saved_mibdirs.c_str() : nullptr);
+      }
    }
 };
+
+struct OidReportOptions {
+   bool labeledoid = false;
+   bool oid = false;
+   bool symbolic = false;
+   bool mibchildoid = false;
+   bool suffix = false;
+};
+
+#ifndef NETSNMP_DISABLE_MIB_LOADING
+bool iequals_ascii(std::string const &a, char const *b) {
+   size_t b_len = std::strlen(b);
+   if (a.size() != b_len) {
+      return false;
+   }
+   for (size_t i = 0; i < b_len; ++i) {
+      if (std::tolower(static_cast<unsigned char>(a[i])) !=
+          std::tolower(static_cast<unsigned char>(b[i]))) {
+         return false;
+      }
+   }
+   return true;
+}
+
+std::vector<std::string> split_env_list(std::string const &value) {
+   std::vector<std::string> items;
+   size_t start = 0;
+   while (start <= value.size()) {
+      size_t end = value.find(ENV_SEPARATOR_CHAR, start);
+      if (end == std::string::npos) {
+         end = value.size();
+      }
+      if (end > start) {
+         items.push_back(value.substr(start, end - start));
+      }
+      if (end == value.size()) {
+         break;
+      }
+      start = end + 1;
+   }
+   return items;
+}
+
+void apply_mib_directories(std::vector<std::string> const &dir_specs, TranslateDsGuard &guard) {
+   if (dir_specs.empty()) {
+      return;
+   }
+   guard.save_mibdirs_once();
+   for (std::string const &dir_spec : dir_specs) {
+      setenv("MIBDIRS", dir_spec.c_str(), 1);
+      netsnmp_set_mib_directory(dir_spec.c_str());
+      netsnmp_fixup_mib_directory();
+   }
+   char const *effective_dirs = netsnmp_get_mib_directory();
+   if (effective_dirs != nullptr) {
+      for (std::string const &dir : split_env_list(effective_dirs)) {
+         add_mibdir(dir.c_str());
+      }
+   }
+}
+
+void apply_mib_modules(std::vector<std::string> const &module_specs) {
+   if (module_specs.empty()) {
+      return;
+   }
+   for (std::string const &raw_spec : module_specs) {
+      setenv("MIBS", raw_spec.c_str(), 1);
+      std::string spec = raw_spec;
+      if (!spec.empty() && (spec.front() == '+' || spec.front() == '-')) {
+         spec.erase(spec.begin());
+      }
+      for (std::string const &token : split_env_list(spec)) {
+         if (iequals_ascii(token, "ALL")) {
+            read_all_mibs();
+         } else if (iequals_ascii(token, "NONE")) {
+            continue;
+         } else if (token.find('/') != std::string::npos || token.find('\\') != std::string::npos) {
+            read_mib(token.c_str());
+         } else {
+            netsnmp_read_module(token.c_str());
+         }
+      }
+   }
+   adopt_orphans();
+}
+
+void append_parent_labeledoid(std::ostringstream &oss, struct tree *tp) {
+   if (tp == nullptr) {
+      return;
+   }
+   if (tp->parent != nullptr) {
+      append_parent_labeledoid(oss, tp->parent);
+   }
+   oss << '.' << (tp->label != nullptr ? tp->label : "") << '(' << tp->subid << ')';
+}
+
+void append_parent_oid(std::ostringstream &oss, struct tree *tp) {
+   if (tp == nullptr) {
+      return;
+   }
+   if (tp->parent != nullptr) {
+      append_parent_oid(oss, tp->parent);
+   }
+   oss << '.' << tp->subid;
+}
+
+void append_parent_label(std::ostringstream &oss, struct tree *tp) {
+   if (tp == nullptr) {
+      return;
+   }
+   if (tp->parent != nullptr) {
+      append_parent_label(oss, tp->parent);
+   }
+   oss << '.' << (tp->label != nullptr ? tp->label : "");
+}
+
+void append_parent_mibchildoid(std::ostringstream &oss, struct tree *tp) {
+   unsigned long elems[MAX_OID_LEN];
+   int elem_cnt = 0;
+   struct tree *temp = tp;
+   if (temp != nullptr) {
+      while (temp->parent != nullptr && elem_cnt < MAX_OID_LEN - 1) {
+         elems[elem_cnt++] = temp->subid;
+         temp = temp->parent;
+      }
+      if (elem_cnt < MAX_OID_LEN) {
+         elems[elem_cnt++] = temp->subid;
+      }
+   }
+   for (int i = elem_cnt - 1; i >= 0; --i) {
+      if (i == elem_cnt - 1) {
+         oss << elems[i];
+      } else {
+         oss << '.' << elems[i];
+      }
+   }
+}
+
+void append_subtree_oid_report(std::ostringstream &oss,
+                               struct tree *tree,
+                               int count,
+                               OidReportOptions const &opts) {
+   count++;
+   if (tree == nullptr) {
+      return;
+   }
+
+   while (true) {
+      struct tree *tp = nullptr;
+      for (struct tree *ntp = tree->child_list; ntp != nullptr; ntp = ntp->next_peer) {
+         if (ntp->reported) {
+            continue;
+         }
+         if (tp == nullptr || tp->subid > ntp->subid) {
+            tp = ntp;
+         }
+      }
+      if (tp == nullptr) {
+         break;
+      }
+
+      tp->reported = 1;
+
+      if (opts.labeledoid) {
+         append_parent_labeledoid(oss, tp);
+         oss << '\n';
+      }
+      if (opts.oid) {
+         append_parent_oid(oss, tp);
+         oss << '\n';
+      }
+      if (opts.symbolic) {
+         append_parent_label(oss, tp);
+         oss << '\n';
+      }
+      if (opts.mibchildoid) {
+         oss << '"' << (tp->label != nullptr ? tp->label : "") << "\"\t\t\t\"";
+         append_parent_mibchildoid(oss, tp);
+         oss << "\"\n";
+      }
+      if (opts.suffix) {
+         for (int i = 0; i < count; ++i) {
+            oss << "  ";
+         }
+         oss << (tp->label != nullptr ? tp->label : "") << '(' << tp->subid
+             << ") type=" << tp->type;
+         if (tp->tc_index != -1) {
+            oss << " tc=" << tp->tc_index;
+         }
+         if (tp->hint != nullptr) {
+            oss << " hint=" << tp->hint;
+         }
+         if (tp->units != nullptr) {
+            oss << " units=" << tp->units;
+         }
+         oss << '\n';
+      }
+      append_subtree_oid_report(oss, tp, count, opts);
+   }
+}
+
+std::string format_oid_report(OidReportOptions const &opts) {
+   std::ostringstream oss;
+   struct tree *head = get_tree_head();
+   clear_tree_flags(head);
+   for (struct tree *tp = head; tp != nullptr; tp = tp->next_peer) {
+      append_subtree_oid_report(oss, tp, 0, opts);
+   }
+   return trim_trailing_newlines(oss.str());
+}
+#endif /* NETSNMP_DISABLE_MIB_LOADING */
 
 int show_all_matched_objects_vec(std::vector<std::string> &out,
                                  char const *patmatch,
@@ -225,6 +455,9 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
    int print = 0;
    int find_all = 0;
    int width = 1000000;
+   OidReportOptions report_opts;
+   std::vector<std::string> mib_dir_specs;
+   std::vector<std::string> mib_module_specs;
 
    SOCK_STARTUP;
    SockCleanupGuard sock_cleanup_guard;
@@ -250,17 +483,11 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
             throw ParseErrorBase(snmptranslate_usage_string());
 
          case 'm':
-            setenv("MIBS", optarg, 1);
-            if (std::strcmp(optarg, "ALL") == 0) {
-               read_all_mibs();
-            } else {
-               netsnmp_read_module(optarg);
-            }
+            mib_module_specs.emplace_back(optarg);
             break;
 
          case 'M':
-            setenv("MIBDIRS", optarg, 1);
-            netsnmp_set_mib_directory(optarg);
+            mib_dir_specs.emplace_back(optarg);
             break;
 
          case 'D':
@@ -307,23 +534,23 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
 #ifndef NETSNMP_DISABLE_MIB_LOADING
                   case 'l':
                      print = 3;
-                     print_oid_report_enable_labeledoid();
+                     report_opts.labeledoid = true;
                      break;
                   case 'o':
                      print = 3;
-                     print_oid_report_enable_oid();
+                     report_opts.oid = true;
                      break;
                   case 's':
                      print = 3;
-                     print_oid_report_enable_symbolic();
+                     report_opts.symbolic = true;
                      break;
                   case 't':
                      print = 3;
-                     print_oid_report_enable_suffix();
+                     report_opts.suffix = true;
                      break;
                   case 'z':
                      print = 3;
-                     print_oid_report_enable_mibchildoid();
+                     report_opts.mibchildoid = true;
                      break;
 #endif /* NETSNMP_DISABLE_MIB_LOADING */
                   case 'd':
@@ -358,6 +585,15 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
       }
    }
 
+#ifndef NETSNMP_DISABLE_MIB_LOADING
+   apply_mib_directories(mib_dir_specs, translate_ds_guard);
+   apply_mib_modules(mib_module_specs);
+#else
+   (void)mib_dir_specs;
+   (void)mib_module_specs;
+   (void)report_opts;
+#endif /* NETSNMP_DISABLE_MIB_LOADING */
+
    if (optind < argc) {
       current_name = argv[optind];
    }
@@ -375,7 +611,7 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
             return_vector.push_back(capture_to_string([&](FILE *fp) { print_ascii_dump(fp); }));
             break;
          case 3:
-            return_vector.push_back(capture_to_string([&](FILE *fp) { print_oid_report(fp); }));
+            return_vector.push_back(format_oid_report(report_opts));
             break;
 #endif /* NETSNMP_DISABLE_MIB_LOADING */
       }

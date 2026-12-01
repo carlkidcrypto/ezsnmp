@@ -5,6 +5,10 @@
 #include <net-snmp/library/snmp_debug.h>
 // clang-format on
 
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
 #include "exceptionsbase.h"
 #include "snmptranslate.h"
 
@@ -69,6 +73,8 @@ TEST_F(SnmpTranslateTest, TestPrintDescription) {
    auto result = snmptranslate(args, "testing_snmptranslate_td");
    ASSERT_EQ(result.size(), 1u);
    EXPECT_NE(result[0].find("sysDescr"), std::string::npos);
+   EXPECT_NE(result[0].find("DESCRIPTION"), std::string::npos);
+   EXPECT_NE(result[0].find("textual description of the entity"), std::string::npos);
 }
 
 TEST_F(SnmpTranslateTest, TestPrintTree) {
@@ -228,4 +234,89 @@ TEST_F(SnmpTranslateTest, TestPrintReportsWithoutOid) {
 TEST_F(SnmpTranslateTest, TestPrintTreeUnknownNumericOidThrows) {
    std::vector<std::string> args = {"-Tp", ".99.99.99"};
    EXPECT_THROW(snmptranslate(args, "testing_snmptranslate_tp_unknown"), UnknownObjectIDErrorBase);
+}
+
+TEST_F(SnmpTranslateTest, TestSequentialOidReportsDoNotLeakStyles) {
+   auto tl = snmptranslate({"-Tl"}, "testing_snmptranslate_seq_tl");
+   ASSERT_EQ(tl.size(), 1u);
+   EXPECT_NE(tl[0].find(".iso(1).org(3)"), std::string::npos);
+
+   auto to = snmptranslate({"-To"}, "testing_snmptranslate_seq_to");
+   ASSERT_EQ(to.size(), 1u);
+   EXPECT_EQ(to[0].find(".iso(1)"), std::string::npos);
+   std::istringstream to_stream(to[0]);
+   std::string line;
+   size_t line_count = 0;
+   while (std::getline(to_stream, line)) {
+      ASSERT_FALSE(line.empty());
+      EXPECT_EQ(line[0], '.');
+      EXPECT_EQ(line.find('('), std::string::npos);
+      ++line_count;
+   }
+   EXPECT_GT(line_count, 0u);
+}
+
+TEST_F(SnmpTranslateTest, TestCustomMibDirAndMultiModuleList) {
+   auto temp_dir = std::filesystem::temp_directory_path() / "ezsnmp_cpp_test_custom_mibs";
+   std::filesystem::create_directories(temp_dir);
+
+   {
+      std::ofstream alpha(temp_dir / "EZSNMP-CPP-ALPHA-MIB.txt");
+      alpha << "EZSNMP-CPP-ALPHA-MIB DEFINITIONS ::= BEGIN\n"
+            << "IMPORTS\n"
+            << "    MODULE-IDENTITY, OBJECT-TYPE, enterprises FROM SNMPv2-SMI;\n"
+            << "ezsnmpCppAlpha MODULE-IDENTITY\n"
+            << "    LAST-UPDATED \"202601010000Z\"\n"
+            << "    ORGANIZATION \"ezsnmp\"\n"
+            << "    CONTACT-INFO \"ezsnmp\"\n"
+            << "    DESCRIPTION \"Alpha C++ test MIB\"\n"
+            << "    ::= { enterprises 99981 }\n"
+            << "ezsnmpCppAlphaObj OBJECT-TYPE\n"
+            << "    SYNTAX INTEGER\n"
+            << "    MAX-ACCESS read-only\n"
+            << "    STATUS current\n"
+            << "    DESCRIPTION \"Alpha C++ test object description\"\n"
+            << "    ::= { ezsnmpCppAlpha 1 }\n"
+            << "END\n";
+   }
+   {
+      std::ofstream beta(temp_dir / "EZSNMP-CPP-BETA-MIB.txt");
+      beta << "EZSNMP-CPP-BETA-MIB DEFINITIONS ::= BEGIN\n"
+           << "IMPORTS\n"
+           << "    MODULE-IDENTITY, OBJECT-TYPE, enterprises FROM SNMPv2-SMI;\n"
+           << "ezsnmpCppBeta MODULE-IDENTITY\n"
+           << "    LAST-UPDATED \"202601010000Z\"\n"
+           << "    ORGANIZATION \"ezsnmp\"\n"
+           << "    CONTACT-INFO \"ezsnmp\"\n"
+           << "    DESCRIPTION \"Beta C++ test MIB\"\n"
+           << "    ::= { enterprises 99982 }\n"
+           << "ezsnmpCppBetaObj OBJECT-TYPE\n"
+           << "    SYNTAX INTEGER\n"
+           << "    MAX-ACCESS read-only\n"
+           << "    STATUS current\n"
+           << "    DESCRIPTION \"Beta C++ test object description\"\n"
+           << "    ::= { ezsnmpCppBeta 1 }\n"
+           << "END\n";
+   }
+
+   std::string mod_list =
+       std::string("+EZSNMP-CPP-ALPHA-MIB") + ENV_SEPARATOR + "EZSNMP-CPP-BETA-MIB";
+   auto alpha_res =
+       snmptranslate({"-m", mod_list, "-M", temp_dir.string(), "-IR", "-On", "ezsnmpCppAlphaObj"},
+                     "testing_snmptranslate_custom_dir_alpha");
+   ASSERT_EQ(alpha_res.size(), 1u);
+   EXPECT_EQ(alpha_res[0], ".1.3.6.1.4.1.99981.1");
+
+   auto beta_res =
+       snmptranslate({"-IR", "-On", "ezsnmpCppBetaObj"}, "testing_snmptranslate_custom_dir_beta");
+   ASSERT_EQ(beta_res.size(), 1u);
+   EXPECT_EQ(beta_res[0], ".1.3.6.1.4.1.99982.1");
+
+   auto td_res = snmptranslate({"-Td", "EZSNMP-CPP-ALPHA-MIB::ezsnmpCppAlphaObj"},
+                               "testing_snmptranslate_custom_dir_td");
+   ASSERT_EQ(td_res.size(), 1u);
+   EXPECT_NE(td_res[0].find("Alpha C++ test object description"), std::string::npos);
+
+   std::error_code ec;
+   std::filesystem::remove_all(temp_dir, ec);
 }
