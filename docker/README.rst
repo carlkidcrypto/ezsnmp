@@ -242,6 +242,7 @@ The script creates a separate output directory for each distribution in the ``do
 
 - ``test_outputs_almalinux10_netsnmp_5.10/``
 - ``test_outputs_archlinux_netsnmp_5.10/``
+- ``test_outputs_debian13_netsnmp_5.10/``
 - ``test_outputs_fedora42_netsnmp_5.10/``
 - ``test_outputs_rockylinux9_netsnmp_5.10/``
 

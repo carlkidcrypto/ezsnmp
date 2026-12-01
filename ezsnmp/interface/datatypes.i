@@ -62,6 +62,25 @@ struct variant_to_pyobject_visitor {
         return PyBytes_FromStringAndSize(reinterpret_cast<const char*>(arg.data()), arg.size());
     }
 };
+
+SWIGINTERN PyObject* ezsnmp_variant_to_pyobject(const Result::ConvertedValue& input) {
+    variant_to_pyobject_visitor visitor;
+    if (auto* val = std::get_if<int>(&input)) {
+        return visitor(*val);
+    } else if (auto* val = std::get_if<uint32_t>(&input)) {
+        return visitor(*val);
+    } else if (auto* val = std::get_if<uint64_t>(&input)) {
+        return visitor(*val);
+    } else if (auto* val = std::get_if<double>(&input)) {
+        return visitor(*val);
+    } else if (auto* val = std::get_if<std::string>(&input)) {
+        return visitor(*val);
+    } else if (auto* val = std::get_if<std::vector<unsigned char>>(&input)) {
+        return visitor(*val);
+    }
+    PyErr_SetString(PyExc_TypeError, "Variant holds an unexpected or unhandled type.");
+    return nullptr;
+}
 %}
 
 // ---- START: ROBUST VARIANT SUPPORT ----
@@ -124,33 +143,53 @@ template<typename... Ts> class std::variant {};
 %include "../include/datatypes.h"
 
 // ---- START: PYTHON SPECIAL METHODS FOR RESULT ----
-// Add Python __str__ and __repr__ methods to the Result struct
+// Register native C-level Python slots & methods so they work under SWIG -builtin
+%feature("python:slot", "tp_str", functype="reprfunc") Result::__str__;
+%feature("python:slot", "tp_repr", functype="reprfunc") Result::__repr__;
+%nothread Result::to_dict;
+
 %extend Result {
-    %pythoncode %{
-    def __str__(self):
-        """Return a user-friendly string representation of the Result object."""
-        return self._to_string()
+    std::string __str__() const {
+        return $self->_to_string();
+    }
 
-    def __repr__(self):
-        """Return a detailed string representation of the Result object."""
-        return f"Result({self._to_string()})"
+    std::string __repr__() const {
+        return "Result(" + $self->_to_string() + ")";
+    }
 
-    def to_dict(self):
-        """Convert the Result object to a dictionary for logging or JSON serialization.
-
-        :return: A dictionary containing all result fields.
-        :rtype: dict
-        """
-        # Get converted_value as the appropriate Python type
-        conv_val = self.converted_value
-
-        return {
-            "oid": self.oid,
-            "index": self.index,
-            "type": self.type,
-            "value": self.value,
-            "converted_value": conv_val,
+    PyObject* to_dict() const {
+        PyObject* dict = PyDict_New();
+        if (!dict) {
+            return nullptr;
         }
-    %}
+        auto set_str = [dict](const char* key, const std::string& val) -> bool {
+            PyObject* obj = SWIG_From_std_string(val);
+            if (!obj) {
+                return false;
+            }
+            int rc = PyDict_SetItemString(dict, key, obj);
+            Py_DECREF(obj);
+            return rc == 0;
+        };
+        if (!set_str("oid", $self->oid) ||
+            !set_str("index", $self->index) ||
+            !set_str("type", $self->type) ||
+            !set_str("value", $self->value)) {
+            Py_DECREF(dict);
+            return nullptr;
+        }
+        PyObject* conv = ezsnmp_variant_to_pyobject($self->converted_value);
+        if (!conv) {
+            Py_DECREF(dict);
+            return nullptr;
+        }
+        int rc = PyDict_SetItemString(dict, "converted_value", conv);
+        Py_DECREF(conv);
+        if (rc != 0) {
+            Py_DECREF(dict);
+            return nullptr;
+        }
+        return dict;
+    }
 }
 // ---- END: PYTHON SPECIAL METHODS FOR RESULT ----
