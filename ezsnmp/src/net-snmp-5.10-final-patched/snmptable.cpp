@@ -128,34 +128,30 @@ struct TableCtxGuard {
    TableCtxGuard &operator=(TableCtxGuard const &) = delete;
 };
 
-struct QuickPrintGuard {
-   int prev_quick_print = 0;
-   int prev_dump_packet = 0;
-   bool armed = false;
-   QuickPrintGuard() = default;
-   ~QuickPrintGuard() {
-      if (armed) {
-         std::lock_guard<std::mutex> lock(g_netsnmp_setup_mutex);
-         netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT,
-                                prev_quick_print);
-         netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET,
-                                prev_dump_packet);
-      }
+struct ScopedQuickPrint {
+   int saved = 0;
+   ScopedQuickPrint()
+       : saved(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT)) {
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT, 1);
    }
-   QuickPrintGuard(QuickPrintGuard const &) = delete;
-   QuickPrintGuard &operator=(QuickPrintGuard const &) = delete;
+   ~ScopedQuickPrint() {
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT, saved);
+   }
+   ScopedQuickPrint(ScopedQuickPrint const &) = delete;
+   ScopedQuickPrint &operator=(ScopedQuickPrint const &) = delete;
 };
 
-struct SessionCleanupGuard {
-   netsnmp_session *session = nullptr;
-   explicit SessionCleanupGuard(netsnmp_session *s) : session(s) {}
-   ~SessionCleanupGuard() {
-      if (session) {
-         netsnmp_cleanup_session(session);
-      }
+struct ScopedDumpPacketGuard {
+   int saved = 0;
+   ScopedDumpPacketGuard()
+       : saved(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET)) {
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET, 0);
    }
-   SessionCleanupGuard(SessionCleanupGuard const &) = delete;
-   SessionCleanupGuard &operator=(SessionCleanupGuard const &) = delete;
+   ~ScopedDumpPacketGuard() {
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET, saved);
+   }
+   ScopedDumpPacketGuard(ScopedDumpPacketGuard const &) = delete;
+   ScopedDumpPacketGuard &operator=(ScopedDumpPacketGuard const &) = delete;
 };
 
 std::string trim_trailing_newlines(std::string s) {
@@ -265,7 +261,7 @@ void snmptable_optProc(int argc, char *const *argv, int opt) {
                case 'r':
                   if (optind < argc && argv[optind]) {
                      ctx.max_getbulk = std::atoi(argv[optind]);
-                     if (ctx.max_getbulk == 0) {
+                     if (ctx.max_getbulk <= 0) {
                         set_opt_error("Bad -Cr option: " + std::string(argv[optind]) + "\n" +
                                       snmptable_usage_string());
                      }
@@ -316,6 +312,10 @@ struct CharBufGuard {
 void reverse_fields(TableContext &ctx) { std::reverse(ctx.columns.begin(), ctx.columns.end()); }
 
 void get_field_names(TableContext &ctx, std::ostringstream &out) {
+   if (ctx.rootlen + 2 > MAX_OID_LEN) {
+      throw ParseErrorBase("OID too long for table lookup");
+   }
+
    char *buf = nullptr;
    char *name_p = nullptr;
    size_t buf_len = 0;
@@ -455,16 +455,26 @@ void print_table(TableContext &ctx, std::ostringstream &out) {
       if (ctx.column_width != 0) {
          std::snprintf(string_buf, sizeof(string_buf), "%%%s%d.%ds", ctx.left_justify_flag,
                        ctx.column_width + 1, ctx.column_width);
+         ctx.columns[field].fmt = string_buf;
       } else if (ctx.field_separator == nullptr) {
          std::snprintf(string_buf, sizeof(string_buf), "%%%s%ds", ctx.left_justify_flag,
                        ctx.columns[field].width + 1);
-      } else if (field == 0 && !ctx.show_index) {
-         std::snprintf(string_buf, sizeof(string_buf), "%%s");
+         ctx.columns[field].fmt = string_buf;
       } else {
-         std::snprintf(string_buf, sizeof(string_buf), "%s%%s", ctx.field_separator);
+         ctx.columns[field].fmt.clear();
       }
-      ctx.columns[field].fmt = string_buf;
    }
+
+   auto write_cell = [&](int col_idx, char const *val) {
+      if (ctx.column_width == 0 && ctx.field_separator != nullptr) {
+         if (col_idx > 0 || ctx.show_index) {
+            out << ctx.field_separator;
+         }
+         out << val;
+      } else {
+         append_formatted(out, ctx.columns[col_idx].fmt.c_str(), val);
+      }
+   };
 
    if (ctx.show_index) {
       if (ctx.column_width) {
@@ -509,7 +519,7 @@ void print_table(TableContext &ctx, std::ostringstream &out) {
             }
          }
          if (!ctx.no_headers && ctx.first_pass) {
-            append_formatted(out, ctx.columns[field].fmt.c_str(), ctx.columns[field].label.c_str());
+            write_cell(field, ctx.columns[field].label.c_str());
          }
       }
       last_field = field;
@@ -536,7 +546,7 @@ void print_table(TableContext &ctx, std::ostringstream &out) {
             }
             char const *cell =
                 ctx.has_data[row_offset + f] ? ctx.data[row_offset + f].c_str() : "?";
-            append_formatted(out, ctx.columns[f].fmt.c_str(), cell);
+            write_cell(f, cell);
          }
          out << "\n";
       }
@@ -625,6 +635,10 @@ void get_table_entries(TableContext &ctx,
    int running = 1;
 
    while (running && ((ctx.max_width && !ctx.column_width) || (ctx.entries < ctx.max_getbulk))) {
+      oid prev_name[MAX_OID_LEN]{};
+      size_t prev_name_length = ctx.name_length;
+      std::memcpy(prev_name, ctx.name, prev_name_length * sizeof(oid));
+
       netsnmp_pdu *pdu = snmp_pdu_create(SNMP_MSG_GETNEXT);
       for (int i = 1; i <= fields; i++) {
          ctx.name[ctx.rootlen] = ctx.columns[i - 1].subid;
@@ -639,6 +653,60 @@ void get_table_entries(TableContext &ctx,
       if (status == STAT_SUCCESS) {
          snmp_check_null_response(response.get());
          if (response->errstat == SNMP_ERR_NOERROR) {
+            char *buf = nullptr;
+            size_t out_len = 0;
+            size_t buf_len = 0;
+            CharBufGuard buf_guard{&buf};
+
+            // Pass 1: validate monotonic OID progression against each column's
+            // requested cursor and select the smallest returned instance index
+            // across all columns still inside the table.
+            netsnmp_variable_list const *min_var = nullptr;
+            int col = -1;
+            for (netsnmp_variable_list *vars = response->variables; vars && col + 1 < fields;
+                 vars = vars->next_variable) {
+               col++;
+               if (vars->type == SNMP_ENDOFMIBVIEW) {
+                  continue;
+               }
+               oid req_oid[MAX_OID_LEN]{};
+               std::memcpy(req_oid, prev_name, prev_name_length * sizeof(oid));
+               req_oid[ctx.rootlen] = ctx.columns[col].subid;
+               if (snmp_oid_compare(vars->name, vars->name_length, req_oid, prev_name_length) <=
+                   0) {
+                  out_len = 0;
+                  {
+                     std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+                     sprint_realloc_objid(reinterpret_cast<u_char **>(&buf), &buf_len, &out_len, 1,
+                                          vars->name, vars->name_length);
+                  }
+                  throw PacketErrorBase("OID not increasing: " + std::string(buf ? buf : ""));
+               }
+
+               if (vars->name_length <= ctx.rootlen + 1 ||
+                   std::memcmp(vars->name, ctx.root, ctx.rootlen * sizeof(oid)) != 0 ||
+                   vars->name[ctx.rootlen] != ctx.columns[col].subid) {
+                  continue;
+               }
+
+               if (!min_var || snmp_oid_compare(vars->name + ctx.rootlen + 1,
+                                                vars->name_length - (ctx.rootlen + 1),
+                                                min_var->name + ctx.rootlen + 1,
+                                                min_var->name_length - (ctx.rootlen + 1)) < 0) {
+                  min_var = vars;
+               }
+            }
+
+            if (!min_var) {
+               ctx.end_of_table = 1;
+               running = 0;
+               continue;
+            }
+
+            ctx.end_of_table = 0;
+            ctx.name_length = min_var->name_length;
+            std::memcpy(ctx.name, min_var->name, ctx.name_length * sizeof(oid));
+
             ctx.entries++;
             ctx.data.resize(static_cast<size_t>(ctx.entries) * static_cast<size_t>(fields));
             ctx.has_data.resize(static_cast<size_t>(ctx.entries) * static_cast<size_t>(fields),
@@ -646,68 +714,57 @@ void get_table_entries(TableContext &ctx,
             if (ctx.show_index) {
                ctx.indices.resize(static_cast<size_t>(ctx.entries));
             }
-
             size_t row_offset = static_cast<size_t>(ctx.entries - 1) * static_cast<size_t>(fields);
-            int col = -1;
-            ctx.end_of_table = 1;
-            int have_current_index = 0;
-            ctx.name_length = ctx.rootlen + 1;
 
-            char *buf = nullptr;
-            size_t out_len = 0;
-            size_t buf_len = 0;
-            CharBufGuard buf_guard{&buf};
+            out_len = 0;
+            bool objid_ok = false;
+            {
+               std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+               objid_ok =
+                   sprint_realloc_objid(reinterpret_cast<u_char **>(&buf), &buf_len, &out_len, 1,
+                                        min_var->name, min_var->name_length) != 0;
+            }
+            if (!objid_ok) {
+               running = 0;
+               continue;
+            }
+            if (ctx.localdebug || ctx.show_index) {
+               char const *name_p = extract_index_from_buf(ctx, buf);
+               if (name_p == nullptr) {
+                  running = 0;
+                  continue;
+               }
+               if (ctx.localdebug) {
+                  out << "Name: " << buf << " Index: " << name_p << "\n";
+               }
+               if (ctx.show_index) {
+                  ctx.indices[ctx.entries - 1] = name_p;
+                  int idx_len = static_cast<int>(std::strlen(name_p));
+                  if (idx_len > ctx.index_width) {
+                     ctx.index_width = idx_len;
+                  }
+               }
+            }
 
+            // Pass 2: populate cells for every column matching the selected
+            // minimum instance index.
+            size_t const min_idx_len = min_var->name_length - (ctx.rootlen + 1);
+            col = -1;
             for (netsnmp_variable_list *vars = response->variables; vars && col + 1 < fields;
                  vars = vars->next_variable) {
                col++;
-               ctx.name[ctx.rootlen] = ctx.columns[col].subid;
-               if ((vars->name_length < ctx.name_length) ||
-                   (vars->name[ctx.rootlen] != ctx.columns[col].subid) ||
-                   std::memcmp(ctx.name, vars->name, ctx.name_length * sizeof(oid)) != 0 ||
-                   vars->type == SNMP_ENDOFMIBVIEW) {
+               if (vars->type == SNMP_ENDOFMIBVIEW || vars->name_length != min_var->name_length ||
+                   std::memcmp(vars->name, ctx.root, ctx.rootlen * sizeof(oid)) != 0 ||
+                   vars->name[ctx.rootlen] != ctx.columns[col].subid ||
+                   std::memcmp(vars->name + ctx.rootlen + 1, min_var->name + ctx.rootlen + 1,
+                               min_idx_len * sizeof(oid)) != 0) {
                   continue;
-               }
-
-               if (!have_current_index) {
-                  ctx.end_of_table = 0;
-                  have_current_index = 1;
-                  ctx.name_length = vars->name_length;
-                  std::memcpy(ctx.name, vars->name, ctx.name_length * sizeof(oid));
-                  out_len = 0;
-                  {
-                     std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
-                     if (!sprint_realloc_objid(reinterpret_cast<u_char **>(&buf), &buf_len,
-                                               &out_len, 1, vars->name, vars->name_length)) {
-                        break;
-                     }
-                  }
-                  if (ctx.localdebug || ctx.show_index) {
-                     char const *name_p = extract_index_from_buf(ctx, buf);
-                     if (name_p == nullptr) {
-                        running = 0;
-                        break;
-                     }
-                     if (ctx.localdebug) {
-                        out << "Name: " << buf << " Index: " << name_p << "\n";
-                     }
-                     if (ctx.show_index) {
-                        ctx.indices[ctx.entries - 1] = name_p;
-                        int idx_len = static_cast<int>(std::strlen(name_p));
-                        if (idx_len > ctx.index_width) {
-                           ctx.index_width = idx_len;
-                        }
-                     }
-                  }
-               }
-
-               if (ctx.has_data[row_offset + col]) {
-                  throw PacketErrorBase("OID not increasing: " + std::string(buf ? buf : ""));
                }
 
                out_len = 0;
                {
                   std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+                  ScopedQuickPrint quick_print;
                   sprint_realloc_value(reinterpret_cast<u_char **>(&buf), &buf_len, &out_len, 1,
                                        vars->name, vars->name_length, vars);
                }
@@ -725,17 +782,6 @@ void get_table_entries(TableContext &ctx,
                if (static_cast<int>(out_len) > ctx.columns[col].width) {
                   ctx.columns[col].width = static_cast<int>(out_len);
                }
-            }
-
-            if (ctx.end_of_table) {
-               --ctx.entries;
-               ctx.data.resize(static_cast<size_t>(ctx.entries) * static_cast<size_t>(fields));
-               ctx.has_data.resize(static_cast<size_t>(ctx.entries) * static_cast<size_t>(fields));
-               if (ctx.show_index) {
-                  ctx.indices.resize(static_cast<size_t>(ctx.entries));
-               }
-               running = 0;
-               continue;
             }
          } else {
             running = 0;
@@ -778,6 +824,9 @@ void getbulk_table_entries(TableContext &ctx,
          snmp_check_null_response(response.get());
          if (response->errstat == SNMP_ERR_NOERROR) {
             netsnmp_variable_list *vars = response->variables;
+            if (!vars) {
+               throw PacketErrorBase("Received empty GETBULK response in snmptable");
+            }
             netsnmp_variable_list *last_var = nullptr;
 
             char *buf = nullptr;
@@ -845,6 +894,7 @@ void getbulk_table_entries(TableContext &ctx,
                out_len = 0;
                {
                   std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+                  ScopedQuickPrint quick_print;
                   sprint_realloc_value(reinterpret_cast<u_char **>(&buf), &buf_len, &out_len, 1,
                                        vars->name, vars->name_length, vars);
                }
@@ -902,6 +952,7 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
    TableCtxGuard ctx_guard(&ctx);
 
    netsnmp_session session{};
+   SnmpSessionCleanupGuard session_cleanup_guard(&session);
    std::unique_ptr<void, SnmpSingleSessionCloser> ss;
    std::ostringstream out;
    int arg = 0;
@@ -909,19 +960,10 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
 
    SOCK_STARTUP;
    SockCleanupGuard sock_cleanup_guard;
-   QuickPrintGuard quick_print_guard;
-   SessionCleanupGuard session_cleanup_guard(nullptr);
 
    {
       std::lock_guard<std::mutex> setup_lock(g_netsnmp_setup_mutex);
-
-      quick_print_guard.prev_quick_print =
-          netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT);
-      quick_print_guard.prev_dump_packet =
-          netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET);
-      quick_print_guard.armed = true;
-      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_QUICK_PRINT, 1);
-      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET, 0);
+      ScopedDumpPacketGuard dump_packet_guard;
 
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
@@ -932,7 +974,6 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
       optind = 0;
 #endif
       arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmptable_optProc);
-      session_cleanup_guard.session = &session;
       if (!ctx.opt_error.empty()) {
          throw ParseErrorBase(ctx.opt_error);
       }

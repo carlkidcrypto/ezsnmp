@@ -1,4 +1,6 @@
 #include <gtest/gtest.h>
+#include <net-snmp/net-snmp-config.h>
+#include <net-snmp/net-snmp-includes.h>
 
 #include "exceptionsbase.h"
 #include "snmptable.h"
@@ -148,4 +150,34 @@ TEST_F(SnmpTableTest, TestHeadersOnlyColumnWidth) {
 TEST_F(SnmpTableTest, TestInvalidSnmpVersionThrowsParseError) {
    std::vector<std::string> args = {"-v", "99", "-c", "public", "localhost", "IF-MIB::ifTable"};
    EXPECT_THROW(snmptable(args, "testing_snmptable_bad_version"), ParseErrorBase);
+}
+
+TEST_F(SnmpTableTest, TestNegativeCrThrowsParseError) {
+   std::vector<std::string> args = {
+       "-CB", "-Cr", "-1", "-v", "2c", "-c", "public", "localhost", "IF-MIB::ifTable"};
+   EXPECT_THROW(snmptable(args, "testing_snmptable_negative_cr"), ParseErrorBase);
+}
+
+TEST_F(SnmpTableTest, TestFormatDirectiveFieldSeparatorPrintedLiterally) {
+   std::vector<std::string> args = {
+       "-Ch", "-Cf", "%s%n%%", "-v", "2c", "-c", "public", "localhost:11161", "IF-MIB::ifTable"};
+   auto result = snmptable(args, "testing_snmptable_percent_sep");
+   ASSERT_EQ(result.size(), 1u);
+   EXPECT_NE(result[0].find("ifIndex%s%n%%ifDescr"), std::string::npos);
+}
+
+TEST_F(SnmpTableTest, TestBoundaryLengthNumericOidThrowsParseError) {
+   // Build numeric OIDs of length MAX_OID_LEN and MAX_OID_LEN - 1.
+   auto make_long_oid = [](size_t count) {
+      std::string s = "1.3";
+      for (size_t i = 2; i < count; ++i) {
+         s += ".1";
+      }
+      return s;
+   };
+   for (size_t len : {static_cast<size_t>(MAX_OID_LEN - 1), static_cast<size_t>(MAX_OID_LEN)}) {
+      std::vector<std::string> args = {
+          "-Ch", "-v", "2c", "-c", "public", "localhost:11161", make_long_oid(len)};
+      EXPECT_THROW(snmptable(args, "testing_snmptable_long_oid"), ParseErrorBase);
+   }
 }
