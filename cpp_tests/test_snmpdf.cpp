@@ -838,3 +838,140 @@ TEST_F(SnmpDfTest, TestMockOidOverflowThrowsGenericError) {
                        "testing_snmpdf_oid_overflow"),
                 GenericErrorBase);
 }
+
+TEST_F(SnmpDfTest, TestMockCollectNonIncreasingOidThrowsGenericError) {
+   // Agent repeats the same OID on the second GETNEXT.
+   MockSnmpUdpServer repeat_server([](MockRequest const &req) -> MockResponse {
+      MockResponse resp;
+      if (req.pdu_type == 0xA1) {
+         resp.varbinds.push_back(
+             {with_index(kHrStorageIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+      }
+      return resp;
+   });
+
+   EXPECT_THROW(
+       snmpdf({"-v", "2c", "-c", "public", repeat_server.endpoint()}, "testing_snmpdf_oid_repeat"),
+       GenericErrorBase);
+
+   // Agent returns a smaller OID after advancing to index 2.
+   MockSnmpUdpServer cycle_server([](MockRequest const &req) -> MockResponse {
+      MockResponse resp;
+      if (req.pdu_type == 0xA1) {
+         if (req.oids[0] == kHrStorageIndex) {
+            resp.varbinds.push_back(
+                {with_index(kHrStorageIndex, 2), MockVarbind::Type::Integer, 2, "", {}});
+         } else {
+            resp.varbinds.push_back(
+                {with_index(kHrStorageIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+         }
+      }
+      return resp;
+   });
+
+   EXPECT_THROW(
+       snmpdf({"-v", "2c", "-c", "public", cycle_server.endpoint()}, "testing_snmpdf_oid_cycle"),
+       GenericErrorBase);
+}
+
+TEST_F(SnmpDfTest, TestMockHumanSIBinaryByteConversion) {
+   MockSnmpUdpServer server([](MockRequest const &req) -> MockResponse {
+      MockResponse resp;
+      auto const &oid = req.oids[0];
+      if (req.pdu_type == 0xA1) {
+         if (oid == kHrStorageIndex) {
+            resp.varbinds.push_back(
+                {with_index(kHrStorageIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+         } else if (oid == kDskIndex) {
+            resp.varbinds.push_back(
+                {with_index(kDskIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+         } else {
+            resp.varbinds.push_back({oid, MockVarbind::Type::EndOfMibView, 0, "", {}});
+         }
+         return resp;
+      }
+      if (req.pdu_type == 0xA0 && req.oids.size() == 4) {
+         // 1,000,000 * 1024 = 1,024,000,000 bytes -> 1.02GB (SI), 976.56MiB (binary)
+         resp.varbinds.push_back({req.oids[0], MockVarbind::Type::OctetString, 0, "/si_hr", {}});
+         resp.varbinds.push_back({req.oids[1], MockVarbind::Type::Integer, 1024, "", {}});
+         resp.varbinds.push_back({req.oids[2], MockVarbind::Type::Integer, 1000000, "", {}});
+         resp.varbinds.push_back({req.oids[3], MockVarbind::Type::Integer, 500000, "", {}});
+         return resp;
+      }
+      if (req.pdu_type == 0xA0 && req.oids.size() == 3) {
+         // UCD dskTotal/dskUsed are in KiB: 1,000,000 KiB = 1,024,000,000 bytes -> 1.02GB (SI)
+         resp.varbinds.push_back({req.oids[0], MockVarbind::Type::OctetString, 0, "/si_ucd", {}});
+         resp.varbinds.push_back({req.oids[1], MockVarbind::Type::Integer, 1000000, "", {}});
+         resp.varbinds.push_back({req.oids[2], MockVarbind::Type::Integer, 500000, "", {}});
+         return resp;
+      }
+      return resp;
+   });
+
+   auto res_hr_si =
+       snmpdf({"-CH", "-v", "2c", "-c", "public", server.endpoint()}, "testing_snmpdf_hr_si");
+   ASSERT_EQ(res_hr_si.size(), 2u);
+   EXPECT_NE(res_hr_si[1].find("1.02GB"), std::string::npos) << res_hr_si[1];
+   EXPECT_NE(res_hr_si[1].find("512.00MB"), std::string::npos) << res_hr_si[1];
+
+   auto res_hr_bin =
+       snmpdf({"-Ch", "-v", "2c", "-c", "public", server.endpoint()}, "testing_snmpdf_hr_bin");
+   ASSERT_EQ(res_hr_bin.size(), 2u);
+   EXPECT_NE(res_hr_bin[1].find("976.56MiB"), std::string::npos) << res_hr_bin[1];
+
+   auto res_ucd_si = snmpdf({"-Cu", "-CH", "-v", "2c", "-c", "public", server.endpoint()},
+                            "testing_snmpdf_ucd_si");
+   ASSERT_EQ(res_ucd_si.size(), 2u);
+   EXPECT_NE(res_ucd_si[1].find("1.02GB"), std::string::npos) << res_ucd_si[1];
+   EXPECT_NE(res_ucd_si[1].find("512.00MB"), std::string::npos) << res_ucd_si[1];
+}
+
+TEST_F(SnmpDfTest, TestMockHrStorageGetPacketError) {
+   MockSnmpUdpServer server([](MockRequest const &req) -> MockResponse {
+      MockResponse resp;
+      if (req.pdu_type == 0xA1) {
+         if (req.oids[0] == kHrStorageIndex) {
+            resp.varbinds.push_back(
+                {with_index(kHrStorageIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+         } else {
+            resp.varbinds.push_back({req.oids[0], MockVarbind::Type::EndOfMibView, 0, "", {}});
+         }
+         return resp;
+      }
+      resp.error_status = 5; // SNMP_ERR_GENERR
+      resp.error_index = 1;
+      for (auto const &oid : req.oids) {
+         resp.varbinds.push_back({oid, MockVarbind::Type::Null, 0, "", {}});
+      }
+      return resp;
+   });
+
+   EXPECT_THROW(
+       snmpdf({"-v", "2c", "-c", "public", server.endpoint()}, "testing_snmpdf_hr_get_err"),
+       PacketErrorBase);
+}
+
+TEST_F(SnmpDfTest, TestMockUcdDskGetPacketError) {
+   MockSnmpUdpServer server([](MockRequest const &req) -> MockResponse {
+      MockResponse resp;
+      if (req.pdu_type == 0xA1) {
+         if (req.oids[0] == kDskIndex) {
+            resp.varbinds.push_back(
+                {with_index(kDskIndex, 1), MockVarbind::Type::Integer, 1, "", {}});
+         } else {
+            resp.varbinds.push_back({req.oids[0], MockVarbind::Type::EndOfMibView, 0, "", {}});
+         }
+         return resp;
+      }
+      resp.error_status = 5; // SNMP_ERR_GENERR
+      resp.error_index = 1;
+      for (auto const &oid : req.oids) {
+         resp.varbinds.push_back({oid, MockVarbind::Type::Null, 0, "", {}});
+      }
+      return resp;
+   });
+
+   EXPECT_THROW(
+       snmpdf({"-Cu", "-v", "2c", "-c", "public", server.endpoint()}, "testing_snmpdf_dsk_get_err"),
+       PacketErrorBase);
+}

@@ -189,6 +189,7 @@ netsnmp_variable_list *collect(
    } saved_guard{saved};
 
    std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu_guard(pdu);
+   std::vector<oid> last_oid(base, base + base_length);
 
    while (running) {
       netsnmp_pdu *response_raw = nullptr;
@@ -215,11 +216,21 @@ netsnmp_variable_list *collect(
                  response->variables->type == SNMP_ENDOFMIBVIEW) {
          running = 0;
       } else {
+         if (snmp_oid_compare(last_oid.data(), last_oid.size(), response->variables->name,
+                              response->variables->name_length) >= 0) {
+            throw GenericErrorBase(
+                "Error: OID not increasing: " +
+                print_objid_to_string(last_oid.data(), last_oid.size()) + " >= " +
+                print_objid_to_string(response->variables->name, response->variables->name_length) +
+                "\n");
+         }
+
          /*
           * get response
           */
          *vlpp = response->variables;
          (*vlpp)->next_variable = nullptr; /* shouldn't be any, but just in case */
+         last_oid.assign((*vlpp)->name, (*vlpp)->name + (*vlpp)->name_length);
 
          /*
           * create the next request
@@ -238,22 +249,24 @@ netsnmp_variable_list *collect(
    return saved;
 }
 
-char *format_human(char *buf, size_t len, unsigned long mem, unsigned long scale) {
-   if (mem >= scale * scale * scale * scale) {
-      std::snprintf(buf, len, "%4.2fP%sB",
-                    static_cast<double>(mem) / (scale * scale * scale * scale),
-                    scale == 1024 ? "i" : "");
-   } else if (mem >= scale * scale * scale) {
-      std::snprintf(buf, len, "%4.2fT%sB", static_cast<double>(mem) / (scale * scale * scale),
-                    scale == 1024 ? "i" : "");
-   } else if (mem >= scale * scale) {
-      std::snprintf(buf, len, "%4.2fG%sB", static_cast<double>(mem) / (scale * scale),
-                    scale == 1024 ? "i" : "");
-   } else if (mem >= scale) {
-      std::snprintf(buf, len, "%4.2fM%sB", static_cast<double>(mem) / scale,
-                    scale == 1024 ? "i" : "");
+char *format_human(char *buf, size_t len, double bytes, unsigned long scale) {
+   double const s = static_cast<double>(scale);
+   double const s2 = s * s;
+   double const s3 = s2 * s;
+   double const s4 = s3 * s;
+   double const s5 = s4 * s;
+   char const *infix = (scale == 1024) ? "i" : "";
+
+   if (bytes >= s5) {
+      std::snprintf(buf, len, "%4.2fP%sB", bytes / s5, infix);
+   } else if (bytes >= s4) {
+      std::snprintf(buf, len, "%4.2fT%sB", bytes / s4, infix);
+   } else if (bytes >= s3) {
+      std::snprintf(buf, len, "%4.2fG%sB", bytes / s3, infix);
+   } else if (bytes >= s2) {
+      std::snprintf(buf, len, "%4.2fM%sB", bytes / s2, infix);
    } else {
-      std::snprintf(buf, len, "%4.2fkB", static_cast<double>(mem));
+      std::snprintf(buf, len, "%4.2fkB", bytes / s);
    }
    return buf;
 }
@@ -379,6 +392,10 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
             snmp_single_sess_perror_exception("snmpdf", ss.get());
          }
          snmp_check_null_response(response.get());
+         if (response->errstat != SNMP_ERR_NOERROR) {
+            throw PacketErrorBase("snmpdf: Error in packet: " +
+                                  std::string(snmp_errstring(response->errstat)) + "\n");
+         }
 
          netsnmp_variable_list *vlp2 = response->variables;
          if (!vlp2 || vlp2->type == SNMP_NOSUCHINSTANCE || vlp2->type == SNMP_NOSUCHOBJECT) {
@@ -415,14 +432,14 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
 
          if (human_units) {
             char size[32], used[32], avail[32];
+            double const byte_unit = units ? static_cast<double>(units) : 1024.0;
             std::snprintf(
                 line_buf, sizeof(line_buf), "%-18s %10s %10s %10s %4lu%%", descr,
-                format_human(size, sizeof(size),
-                             units ? convert_units(hssize, units, 1024) : hssize, human_units),
-                format_human(used, sizeof(used),
-                             units ? convert_units(hsused, units, 1024) : hsused, human_units),
-                format_human(avail, sizeof(avail),
-                             units ? convert_units(hssize - hsused, units, 1024) : hssize - hsused,
+                format_human(size, sizeof(size), static_cast<double>(hssize) * byte_unit,
+                             human_units),
+                format_human(used, sizeof(used), static_cast<double>(hsused) * byte_unit,
+                             human_units),
+                format_human(avail, sizeof(avail), static_cast<double>(hssize - hsused) * byte_unit,
                              human_units),
                 hssize ? convert_units(hsused, 100, hssize) : hsused);
          } else {
@@ -476,6 +493,10 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
             snmp_single_sess_perror_exception("snmpdf", ss.get());
          }
          snmp_check_null_response(response.get());
+         if (response->errstat != SNMP_ERR_NOERROR) {
+            throw PacketErrorBase("snmpdf: Error in packet: " +
+                                  std::string(snmp_errstring(response->errstat)) + "\n");
+         }
 
          netsnmp_variable_list *vlp2 = response->variables;
          if (!vlp2 || vlp2->type == SNMP_NOSUCHINSTANCE || vlp2->type == SNMP_NOSUCHOBJECT) {
@@ -506,11 +527,13 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
 
          if (human_units) {
             char size[32], used[32], avail[32];
-            std::snprintf(line_buf, sizeof(line_buf), "%-18s %10s %10s %10s %4lu%%", descr,
-                          format_human(size, sizeof(size), hssize, human_units),
-                          format_human(used, sizeof(used), hsused, human_units),
-                          format_human(avail, sizeof(avail), hssize - hsused, human_units),
-                          hssize ? convert_units(hsused, 100, hssize) : hsused);
+            std::snprintf(
+                line_buf, sizeof(line_buf), "%-18s %10s %10s %10s %4lu%%", descr,
+                format_human(size, sizeof(size), static_cast<double>(hssize) * 1024.0, human_units),
+                format_human(used, sizeof(used), static_cast<double>(hsused) * 1024.0, human_units),
+                format_human(avail, sizeof(avail), static_cast<double>(hssize - hsused) * 1024.0,
+                             human_units),
+                hssize ? convert_units(hsused, 100, hssize) : hsused);
          } else {
             std::snprintf(line_buf, sizeof(line_buf), "%-18s %15lu %15lu %15lu %4lu%%", descr,
                           hssize, hsused, hssize - hsused,
