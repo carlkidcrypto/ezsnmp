@@ -139,6 +139,10 @@ template<typename... Ts> class std::variant {};
 
 // ---- END: ROBUST VARIANT SUPPORT ----
 
+// Result accessors and helpers are pure in-memory C++ operations (no blocking I/O).
+// Disable GIL release/reacquire churn on Result under SWIG -threads.
+%nothread Result;
+
 // Include the header file
 %include "../include/datatypes.h"
 
