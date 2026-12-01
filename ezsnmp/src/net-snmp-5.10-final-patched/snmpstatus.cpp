@@ -172,7 +172,7 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
    std::vector<std::string> return_vector;
 
-   netsnmp_session session;
+   netsnmp_session session{};
    std::unique_ptr<void, SnmpSingleSessionCloser> ss;
    netsnmp_pdu *pdu = nullptr;
    netsnmp_pdu *response = nullptr;
