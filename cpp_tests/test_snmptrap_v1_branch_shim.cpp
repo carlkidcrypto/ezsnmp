@@ -59,7 +59,7 @@ extern "C" int snmp_synch_response(netsnmp_session *session,
                                    netsnmp_pdu *pdu,
                                    netsnmp_pdu **response) {
    (void)session;
-   (void)pdu;
+   snmp_free_pdu(pdu);
    if (g_snmp_send_fail) {
       *response = nullptr;
       return STAT_ERROR;
