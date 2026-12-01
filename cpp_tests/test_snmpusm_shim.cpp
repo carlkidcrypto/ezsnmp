@@ -50,11 +50,14 @@ enum class SetMode {
 DhGetMode g_dh_get_mode = DhGetMode::kSuccess;
 SetMode g_set_mode = SetMode::kSuccess;
 bool g_in_make_dh_get_response = false;
+std::vector<std::vector<oid>> g_last_set_oids;
+std::vector<std::vector<u_char>> g_last_set_octets;
 #if !defined(_WIN32)
 int g_fail_pdu_create_type = -1;
 bool g_fail_pdu_get_after_set = false;
 int g_fail_dh_size_on_call = 0;
 int g_dh_size_call_count = 0;
+bool g_force_leading_zero_dh_pubkey = false;
 bool g_fail_default_authtype = false;
 int g_fail_generate_ku_on_call = 0;
 int g_generate_ku_call_count = 0;
@@ -188,7 +191,17 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
       }
    }
 
+   g_last_set_oids.clear();
+   g_last_set_octets.clear();
    if (pdu != nullptr) {
+      for (netsnmp_variable_list *vb = pdu->variables; vb != nullptr; vb = vb->next_variable) {
+         g_last_set_oids.emplace_back(vb->name, vb->name + vb->name_length);
+         if (vb->type == ASN_OCTET_STR && vb->val.string != nullptr) {
+            g_last_set_octets.emplace_back(vb->val.string, vb->val.string + vb->val_len);
+         } else {
+            g_last_set_octets.emplace_back();
+         }
+      }
       snmp_free_pdu(pdu);
    }
 
@@ -312,6 +325,129 @@ TEST_F(SnmpUsmShimTest, TestCreateCloneDeleteActivateDeactivateAndOptions) {
            "activate",
            "u1"};
    EXPECT_EQ(snmpusm(args, "shim"), std::vector<std::string>({"User successfully activated."}));
+   // Verify repeated -CE replaced (not appended to) the previous engine ID in the resulting OID
+   ASSERT_GE(g_last_set_oids.size(), 1u);
+   std::vector<oid> expected_status_oid = {1,    3,    6,    1,    6,    3,    15,   1,    2,
+                                           2,    1,    13,   9,    0x80, 0x00, 0x00, 0x02, 0x01,
+                                           0x09, 0x84, 0x03, 0x02, 2,    'u',  '1'};
+   EXPECT_EQ(g_last_set_oids[0], expected_status_oid);
+}
+
+TEST_F(SnmpUsmShimTest, TestInvalidCOptionAfterCredentialsThrowsParseError) {
+   std::vector<std::string> args = {"-v",     "3",
+                                    "-e",     "800000020109840301",
+                                    "-E",     "800000020109840301",
+                                    "-u",     "initial_md5_aes",
+                                    "-l",     "authPriv",
+                                    "-a",     "MD5",
+                                    "-A",     "auth_pass",
+                                    "-x",     "AES",
+                                    "-X",     "priv_pass",
+                                    "-CX",    "localhost:11161",
+                                    "delete", "u1"};
+   EXPECT_THROW(snmpusm(args, "shim"), ParseErrorBase);
+}
+
+TEST_F(SnmpUsmShimTest, TestChangekeyOverlongTargetThrowsWithoutLeakingPdu) {
+   std::string long_user(130, 'a');
+   std::vector<std::string> args = {"-v",
+                                    "3",
+                                    "-e",
+                                    "800000020109840301",
+                                    "-E",
+                                    "800000020109840301",
+                                    "-u",
+                                    "initial_md5_aes",
+                                    "-l",
+                                    "authPriv",
+                                    "-a",
+                                    "MD5",
+                                    "-A",
+                                    "auth_pass",
+                                    "-x",
+                                    "AES",
+                                    "-X",
+                                    "priv_pass",
+                                    "-r",
+                                    "0",
+                                    "-t",
+                                    "0.05",
+                                    "localhost:11161",
+                                    "changekey",
+                                    long_user};
+   EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
+}
+
+TEST_F(SnmpUsmShimTest, TestChangekeyLostResponsePreservesGeneratedKeys) {
+   std::vector<std::string> args = {"-v",
+                                    "3",
+                                    "-e",
+                                    "800000020109840301",
+                                    "-E",
+                                    "800000020109840301",
+                                    "-u",
+                                    "initial_md5_aes",
+                                    "-l",
+                                    "authPriv",
+                                    "-a",
+                                    "MD5",
+                                    "-A",
+                                    "auth_pass",
+                                    "-x",
+                                    "AES",
+                                    "-X",
+                                    "priv_pass",
+                                    "-r",
+                                    "0",
+                                    "-t",
+                                    "0.05",
+                                    "localhost:11161",
+                                    "changekey",
+                                    "targetu"};
+
+   // Lost response (timeout) must preserve generated auth and priv keys in the exception message
+   g_set_mode = SetMode::kTimeout;
+   try {
+      snmpusm(args, "shim");
+      FAIL() << "Expected TimeoutErrorBase";
+   } catch (TimeoutErrorBase const &e) {
+      std::string msg = e.what();
+      EXPECT_NE(msg.find("new auth key: 0x"), std::string::npos) << msg;
+      EXPECT_NE(msg.find("new priv key: 0x"), std::string::npos) << msg;
+   }
+
+   // NULL response must also preserve generated keys
+   g_set_mode = SetMode::kNullResponse;
+   try {
+      snmpusm(args, "shim");
+      FAIL() << "Expected PacketErrorBase";
+   } catch (PacketErrorBase const &e) {
+      std::string msg = e.what();
+      EXPECT_NE(msg.find("new auth key: 0x"), std::string::npos) << msg;
+      EXPECT_NE(msg.find("new priv key: 0x"), std::string::npos) << msg;
+   }
+
+   // Packet error must also preserve generated keys
+   g_set_mode = SetMode::kPacketErrorNoIndex;
+   try {
+      snmpusm(args, "shim");
+      FAIL() << "Expected PacketErrorBase";
+   } catch (PacketErrorBase const &e) {
+      std::string msg = e.what();
+      EXPECT_NE(msg.find("new auth key: 0x"), std::string::npos) << msg;
+      EXPECT_NE(msg.find("new priv key: 0x"), std::string::npos) << msg;
+   }
+
+   // Session error must also preserve generated keys
+   g_set_mode = SetMode::kError;
+   try {
+      snmpusm(args, "shim");
+      FAIL() << "Expected GenericErrorBase";
+   } catch (GenericErrorBase const &e) {
+      std::string msg = e.what();
+      EXPECT_NE(msg.find("new auth key: 0x"), std::string::npos) << msg;
+      EXPECT_NE(msg.find("new priv key: 0x"), std::string::npos) << msg;
+   }
 }
 
 TEST_F(SnmpUsmShimTest, TestCpWithoutSecurityNameThrows) {
@@ -1103,6 +1239,25 @@ extern "C" int DH_size(DH const *dh) {
    return real_fn(dh);
 }
 
+extern "C" int DH_generate_key(DH *dh) {
+   using fn_t = int (*)(DH *);
+   static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "DH_generate_key"));
+   if (real_fn == nullptr) {
+      return 0;
+   }
+   if (!g_in_make_dh_get_response && g_force_leading_zero_dh_pubkey) {
+      // Set a deterministic DH keypair whose public value has BN_num_bytes(pub) == 1
+      // (255 leading zero bytes relative to the 256-byte modulus width) to exercise
+      // leading-zero wire padding.
+      BIGNUM *priv = BN_new();
+      BIGNUM *pub = BN_new();
+      BN_set_word(priv, 2);
+      BN_set_word(pub, 4);
+      return DH_set0_key(dh, pub, priv);
+   }
+   return real_fn(dh);
+}
+
 extern "C" oid const *get_default_authtype(size_t *len) {
    using fn_t = oid const *(*)(size_t *);
    static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "get_default_authtype"));
@@ -1392,5 +1547,51 @@ TEST_F(SnmpUsmShimTest, TestFaultInjectionExtendKulFailureThrows) {
    g_extend_kul_call_count = 0;
    g_fail_extend_kul_on_call = 2;
    EXPECT_THROW(snmpusm(extend_args, "shim"), GenericErrorBase);
+}
+
+TEST_F(SnmpUsmShimTest, TestChangekeyLeadingZeroLocalPubkeyPadded) {
+   struct Guard {
+      ~Guard() { g_force_leading_zero_dh_pubkey = false; }
+   } guard;
+
+   g_force_leading_zero_dh_pubkey = true;
+   std::vector<std::string> ck_args = {"-Ca",
+                                       "-v",
+                                       "3",
+                                       "-e",
+                                       "800000020109840301",
+                                       "-E",
+                                       "800000020109840301",
+                                       "-u",
+                                       "initial_md5_aes",
+                                       "-l",
+                                       "authPriv",
+                                       "-a",
+                                       "MD5",
+                                       "-A",
+                                       "auth_pass",
+                                       "-x",
+                                       "AES",
+                                       "-X",
+                                       "priv_pass",
+                                       "-r",
+                                       "0",
+                                       "-t",
+                                       "0.05",
+                                       "localhost:11161",
+                                       "changekey",
+                                       "targetu"};
+   auto res = snmpusm(ck_args, "shim");
+   ASSERT_EQ(res.size(), 2u);
+   EXPECT_NE(res[0].find("new auth key: 0x"), std::string::npos);
+   EXPECT_EQ(res[1], "SNMPv3 Key(s) successfully changed.");
+
+   // Verify the SET dhkeychange payload is 2 * 256 bytes with leading zeros in the local half
+   ASSERT_EQ(g_last_set_octets.size(), 1u);
+   ASSERT_EQ(g_last_set_octets[0].size(), 512u);
+   for (size_t i = 256; i < 511; ++i) {
+      EXPECT_EQ(g_last_set_octets[0][i], 0x00u) << "non-zero pad byte at offset " << i;
+   }
+   EXPECT_NE(g_last_set_octets[0][511], 0x00u);
 }
 #endif

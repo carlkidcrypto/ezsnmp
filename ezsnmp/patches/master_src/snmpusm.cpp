@@ -127,6 +127,8 @@ thread_local u_char *usmUserEngineID = nullptr;
 thread_local bool usmUserEngineID_allocated = false;
 thread_local char const *usmUserPublic_val = nullptr;
 thread_local int docreateandwait = 0;
+thread_local std::string snmpusm_optproc_error;
+thread_local bool snmpusm_optproc_generic_error = false;
 
 struct SnmpusmStateGuard {
    SnmpusmStateGuard() { reset(); }
@@ -147,6 +149,8 @@ struct SnmpusmStateGuard {
       usmUserEngineID = nullptr;
       usmUserEngineIDLen = 0;
       usmUserEngineID_allocated = false;
+      snmpusm_optproc_error.clear();
+      snmpusm_optproc_generic_error = false;
    }
 };
 
@@ -232,16 +236,24 @@ int get_USM_DH_key(netsnmp_variable_list *vars,
    }
 
    DH_get0_key(dh, &pub_key, NULL);
-   if (vars->val_len != static_cast<unsigned int>(BN_num_bytes(pub_key))) {
+   {
       int pub_bytes = BN_num_bytes(pub_key);
-      unsigned long val_len = static_cast<unsigned long>(vars->val_len);
-      DH_free(dh);
-      SNMP_FREE(dhkeychange);
-      throw GenericErrorBase("incorrect diffie-helman lengths (" + std::to_string(val_len) +
-                             " != " + std::to_string(pub_bytes) + ")\n");
-   }
+      size_t prime_len = static_cast<size_t>(BN_num_bytes(p));
+      if (vars->val_len == 0 || vars->val_len != prime_len ||
+          static_cast<size_t>(pub_bytes) > vars->val_len) {
+         unsigned long val_len = static_cast<unsigned long>(vars->val_len);
+         DH_free(dh);
+         SNMP_FREE(dhkeychange);
+         throw GenericErrorBase("incorrect diffie-helman lengths (" + std::to_string(val_len) +
+                                " != " + std::to_string(pub_bytes) + ")\n");
+      }
 
-   BN_bn2bin(pub_key, dhkeychange + vars->val_len);
+      size_t pad_len = vars->val_len - static_cast<size_t>(pub_bytes);
+      if (pad_len > 0) {
+         memset(dhkeychange + vars->val_len, 0, pad_len);
+      }
+      BN_bn2bin(pub_key, dhkeychange + vars->val_len + pad_len);
+   }
 
    key_len = DH_size(dh);
    if (!key_len || key_len < outkey_len) {
@@ -343,7 +355,10 @@ void snmpusm_optProc(int argc, char *const *argv, int opt) {
                   if (optind < argc) {
                      usmUserPublic_val = argv[optind];
                   } else {
-                     throw ParseErrorBase("Bad -Cp option: no argument given\n");
+                     if (snmpusm_optproc_error.empty()) {
+                        snmpusm_optproc_error = "Bad -Cp option: no argument given\n";
+                     }
+                     return;
                   }
                   optind++;
                   break;
@@ -354,37 +369,52 @@ void snmpusm_optProc(int argc, char *const *argv, int opt) {
 
                case 'E': {
                   size_t ebuf_len = MAX_ENGINEID_LENGTH;
+                  size_t ebuf_out_len = 0;
                   u_char *ebuf;
                   if (optind < argc) {
                      if (argv[optind]) {
                         ebuf = static_cast<u_char *>(malloc(ebuf_len));
                         if (ebuf == NULL) {
-                           throw GenericErrorBase("malloc failure processing -CE option.\n");
+                           if (snmpusm_optproc_error.empty()) {
+                              snmpusm_optproc_error = "malloc failure processing -CE option.\n";
+                              snmpusm_optproc_generic_error = true;
+                           }
+                           return;
                         }
-                        if (!snmp_hex_to_binary(&ebuf, &ebuf_len, &usmUserEngineIDLen, 1,
-                                                argv[optind])) {
+                        if (!snmp_hex_to_binary(&ebuf, &ebuf_len, &ebuf_out_len, 1, argv[optind])) {
                            free(ebuf);
-                           throw ParseErrorBase("Bad usmUserEngineID value after -CE option.\n");
+                           if (snmpusm_optproc_error.empty()) {
+                              snmpusm_optproc_error =
+                                  "Bad usmUserEngineID value after -CE option.\n";
+                           }
+                           return;
                         }
                         if (usmUserEngineID_allocated && usmUserEngineID != nullptr) {
                            free(usmUserEngineID);
                         }
                         usmUserEngineID = ebuf;
+                        usmUserEngineIDLen = ebuf_out_len;
                         usmUserEngineID_allocated = true;
                         DEBUGMSGTL(("snmpusm", "usmUserEngineID set to: "));
                         DEBUGMSGHEX(("snmpusm", usmUserEngineID, usmUserEngineIDLen));
                         DEBUGMSG(("snmpusm", "\n"));
                      }
                   } else {
-                     throw ParseErrorBase("Bad -CE option: no argument given\n");
+                     if (snmpusm_optproc_error.empty()) {
+                        snmpusm_optproc_error = "Bad -CE option: no argument given\n";
+                     }
+                     return;
                   }
                   optind++;
                   break;
                }
 
                default:
-                  throw ParseErrorBase("Unknown flag passed to -C: " + std::string(1, optarg[-1]) +
-                                       "\n");
+                  if (snmpusm_optproc_error.empty()) {
+                     snmpusm_optproc_error =
+                         "Unknown flag passed to -C: " + std::string(1, optarg[-1]) + "\n";
+                  }
+                  return;
             }
          }
          break;
@@ -474,8 +504,16 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
 #else
       optind = 0;
 #endif
-      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc);
+      snmpusm_optproc_error.clear();
+      snmpusm_optproc_generic_error = false;
       session_cleanup_guard.session = &session;
+      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc);
+      if (!snmpusm_optproc_error.empty()) {
+         if (snmpusm_optproc_generic_error) {
+            throw GenericErrorBase(snmpusm_optproc_error);
+         }
+         throw ParseErrorBase(snmpusm_optproc_error);
+      }
       switch (arg) {
          case NETSNMP_PARSE_ARGS_ERROR:
             throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
@@ -842,7 +880,6 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
 #if defined(HAVE_OPENSSL_DH_H) && defined(HAVE_LIBCRYPTO)
    } else if (strcmp(argv[arg], CMD_CHANGEKEY_NAME) == 0) {
       char const *passwd_user;
-      netsnmp_pdu *dhpdu = nullptr;
       netsnmp_pdu *dhresponse_raw = nullptr;
       netsnmp_variable_list *vars = nullptr;
       netsnmp_variable_list *dhvar = nullptr;
@@ -875,27 +912,27 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
          }
       }
 
-      dhpdu = snmp_pdu_create(SNMP_MSG_GET);
+      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> dhpdu(snmp_pdu_create(SNMP_MSG_GET));
       if (!dhpdu) {
          throw GenericErrorBase("Failed to create DH request\n");
       }
 
-      snmp_add_null_var(dhpdu, usmDHParameters, usmDHParameters_len);
+      snmp_add_null_var(dhpdu.get(), usmDHParameters, usmDHParameters_len);
 
       if (doauthkey) {
          setup_oid(dhauthKeyChange, &name_length, usmUserEngineID, usmUserEngineIDLen,
                    session.securityName);
-         snmp_add_null_var(dhpdu, dhauthKeyChange, name_length);
+         snmp_add_null_var(dhpdu.get(), dhauthKeyChange, name_length);
       }
 
       if (doprivkey) {
          setup_oid(dhprivKeyChange, &name_length2, usmUserEngineID, usmUserEngineIDLen,
                    session.securityName);
-         snmp_add_null_var(dhpdu, dhprivKeyChange, name_length2);
+         snmp_add_null_var(dhpdu.get(), dhprivKeyChange, name_length2);
       }
 
-      status = snmp_sess_synch_response(static_cast<struct session_list *>(ss.get()), dhpdu,
-                                        &dhresponse_raw);
+      status = snmp_sess_synch_response(static_cast<struct session_list *>(ss.get()),
+                                        dhpdu.release(), &dhresponse_raw);
       std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> dhresponse(dhresponse_raw);
 
       if (status != SNMPERR_SUCCESS || !dhresponse || dhresponse->errstat != SNMP_ERR_NOERROR ||
@@ -974,7 +1011,22 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
                                      &response);
    std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response_guard(response);
 
+   auto format_changekey_recovery_suffix = [&]() -> std::string {
+      if (command != CMD_CHANGEKEY || return_vector.empty()) {
+         return "";
+      }
+      std::string suffix = "\nGenerated DH key(s) (may have been applied by agent):\n";
+      for (auto const &line : return_vector) {
+         suffix += line + "\n";
+      }
+      return suffix;
+   };
+
    if (status == STAT_SUCCESS) {
+      if (response == nullptr && command == CMD_CHANGEKEY && !return_vector.empty()) {
+         throw PacketErrorBase("received NULL response from snmp_sess_synch_response" +
+                               format_changekey_recovery_suffix());
+      }
       snmp_check_null_response(response);
       if (response->errstat == SNMP_ERR_NOERROR) {
          return_vector.push_back(successNotes[command - 1]);
@@ -994,13 +1046,30 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
             }
             err_msg += "\n";
          }
+         err_msg += format_changekey_recovery_suffix();
          throw PacketErrorBase(err_msg);
       }
    } else if (status == STAT_TIMEOUT) {
       throw TimeoutErrorBase("Timeout: No Response from " +
-                             std::string(session.peername ? session.peername : "") + "\n");
+                             std::string(session.peername ? session.peername : "") + "\n" +
+                             format_changekey_recovery_suffix());
    } else { /* status == STAT_ERROR */
-      snmp_single_sess_perror_exception("snmpusm", ss.get());
+      if (command == CMD_CHANGEKEY && !return_vector.empty()) {
+         std::string suffix = format_changekey_recovery_suffix();
+         try {
+            snmp_single_sess_perror_exception("snmpusm", ss.get());
+         } catch (TimeoutErrorBase const &e) {
+            throw TimeoutErrorBase(std::string(e.what()) + suffix);
+         } catch (ConnectionErrorBase const &e) {
+            throw ConnectionErrorBase(std::string(e.what()) + suffix);
+         } catch (PacketErrorBase const &e) {
+            throw PacketErrorBase(std::string(e.what()) + suffix);
+         } catch (GenericErrorBase const &e) {
+            throw GenericErrorBase(std::string(e.what()) + suffix);
+         }
+      } else {
+         snmp_single_sess_perror_exception("snmpusm", ss.get());
+      }
    }
 
    return return_vector;
