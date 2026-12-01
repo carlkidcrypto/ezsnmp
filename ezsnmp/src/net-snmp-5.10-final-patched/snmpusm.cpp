@@ -422,7 +422,7 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
    oid *dhprivKeyChange = usmDHUserPrivKeyChange;
 #endif /* HAVE_OPENSSL_DH_H && HAVE_LIBCRYPTO */
 
-   netsnmp_session session;
+   netsnmp_session session{};
    std::unique_ptr<void, SnmpSingleSessionCloser> ss;
    netsnmp_pdu *response = nullptr;
 
