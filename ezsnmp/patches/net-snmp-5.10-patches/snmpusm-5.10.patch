@@ -28,7 +28,7 @@
  #if defined(HAVE_OPENSSL_DH_H) && defined(HAVE_LIBCRYPTO)
  #include <openssl/dh.h>
  #endif /* HAVE_OPENSSL_DH_H && HAVE_LIBCRYPTO */
-@@ -39,8 +48,8 @@
+@@ -39,8 +51,8 @@
  #ifdef HAVE_NETINET_IN_H
  #include <netinet/in.h>
  #endif
@@ -38,7 +38,7 @@
  #ifdef TIME_WITH_SYS_TIME
  # include <sys/time.h>
  # include <time.h>
-@@ -61,6 +70,18 @@
+@@ -61,6 +73,18 @@
  #include <arpa/inet.h>
  #endif
  
@@ -57,7 +57,7 @@
  #define CMD_PASSWD_NAME    "passwd"
  #define CMD_PASSWD         1
  #define CMD_CREATE_NAME    "create"
-@@ -78,139 +99,122 @@
+@@ -78,139 +102,122 @@
  
  #define CMD_NUM    7
  
@@ -265,7 +265,7 @@
  
      if (!dh || !g || !p) {
          DH_free(dh);
-@@ -225,12 +229,13 @@
+@@ -225,12 +232,13 @@
      }
  
      DH_get0_key(dh, &pub_key, NULL);
@@ -283,7 +283,7 @@
      }
  
      BN_bn2bin(pub_key, dhkeychange + vars->val_len);
-@@ -241,7 +246,7 @@
+@@ -241,7 +249,7 @@
          SNMP_FREE(dhkeychange);
          return SNMPERR_GENERR;
      }
@@ -292,7 +292,7 @@
  
      if (!key) {
          DH_free(dh);
-@@ -261,24 +266,22 @@
+@@ -261,24 +269,22 @@
          int computed_len = DH_compute_key(key, other_pub, dh);
          u_char *kp;
  
@@ -324,7 +324,7 @@
  
      DH_free(dh);
      SNMP_FREE(dhkeychange);
-@@ -287,11 +290,36 @@
+@@ -287,11 +293,36 @@
  
      return SNMPERR_SUCCESS;
  }
@@ -365,7 +365,7 @@
      switch (opt) {
      case 'C':
          while (*optarg) {
-@@ -312,8 +340,7 @@
+@@ -312,8 +343,7 @@
                  if (optind < argc) {
  		    usmUserPublic_val =  argv[optind];
                  } else {
@@ -375,7 +375,7 @@
                  }
                  optind++;
                  break;
-@@ -327,180 +354,201 @@
+@@ -327,180 +357,210 @@
                  u_char *ebuf;
                  if (optind < argc) {
                      if (argv[optind]) {
@@ -519,7 +519,8 @@
  
 -    authKeyChange = authKeyOid;
 -    privKeyChange = privKeyOid;
-+   putenv(strdup("POSIXLY_CORRECT=1"));
++   static char posixly_correct[] = "POSIXLY_CORRECT=1";
++   putenv(posixly_correct);
  
 -    /*
 -     * get the common command line arguments 
@@ -538,7 +539,9 @@
 +#else
 +      optind = 0;
 +#endif
-+      switch (arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc)) {
++      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc);
++      session_cleanup_guard.session = &session;
++      switch (arg) {
      case NETSNMP_PARSE_ARGS_ERROR:
 -        goto out;
 +            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
@@ -557,7 +560,6 @@
      default:
          break;
      }
-+      session_cleanup_guard.session = &session;
 +   }
  
      if (arg >= argc) {
@@ -676,7 +678,7 @@
              SNMP_FREE(session.securityName);
              session.securityName = strdup(passwd_user);
          } else {
-@@ -514,153 +562,123 @@
+@@ -514,153 +574,123 @@
          /*
           * do we have a securityName?  If not, copy the default 
           */
@@ -893,7 +895,7 @@
              oldkulpriv_len = oldkul_len;
              newkulpriv_len = newkul_len;
              memcpy(oldkulpriv, oldkul, oldkulpriv_len);
-@@ -668,421 +686,310 @@
+@@ -668,421 +698,310 @@
  
              if (oldkulpriv_len > properlength) {
                  oldkulpriv_len = newkulpriv_len = properlength;
@@ -1158,16 +1160,15 @@
 -        snmp_pdu_add_variable(pdu, usmUserStatus, name_length,
 -                              ASN_INTEGER, (u_char *) & longvar,
 -                              sizeof(longvar));
--    } else if (strcmp(argv[arg], CMD_DEACTIVATE_NAME) == 0) {
++      snmp_pdu_add_variable(pdu.get(), usmUserStatus, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++
+     } else if (strcmp(argv[arg], CMD_DEACTIVATE_NAME) == 0) {
 -        /*
 -         * deactivate:  deactivate a user
 -         *
 -         * deactivate USER
 -         */
-+      snmp_pdu_add_variable(pdu.get(), usmUserStatus, name_length, ASN_INTEGER,
-+                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
-+
-+   } else if (strcmp(argv[arg], CMD_DEACTIVATE_NAME) == 0) {
          if (++arg >= argc) {
 -            fprintf(stderr, "You must specify the user name to deactivate\n");
 -            goto close_session;

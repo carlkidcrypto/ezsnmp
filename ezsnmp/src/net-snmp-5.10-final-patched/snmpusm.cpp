@@ -458,7 +458,8 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
    SockCleanupGuard sock_cleanup_guard;
    NetsnmpSessionCleanupGuard session_cleanup_guard;
 
-   putenv(strdup("POSIXLY_CORRECT=1"));
+   static char posixly_correct[] = "POSIXLY_CORRECT=1";
+   putenv(posixly_correct);
 
    // Serialize Net-SNMP global setup: snmp_parse_args modifies shared Net-SNMP
    // global state (option parsing, DS library settings).
@@ -473,7 +474,9 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
 #else
       optind = 0;
 #endif
-      switch (arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc)) {
+      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc);
+      session_cleanup_guard.session = &session;
+      switch (arg) {
          case NETSNMP_PARSE_ARGS_ERROR:
             throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
 
@@ -487,7 +490,6 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
          default:
             break;
       }
-      session_cleanup_guard.session = &session;
    }
 
    if (arg >= argc) {
