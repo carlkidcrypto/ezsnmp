@@ -18,7 +18,9 @@
 
 // Disable GIL release/reacquire churn on non-blocking SessionBase accessors.
 // Blocking SNMP I/O (SessionBase ctor, _close, get, get_next, walk, bulk_get,
-// bulk_walk, set) continues to release the GIL under SWIG -threads.
+// bulk_walk, set) and SNMPv3 credential setters (_set_auth_protocol through
+// _set_boots_time, which acquire g_snmp_v3_operation_mutex via SnmpV3SetterGuard)
+// continue to release the GIL under SWIG -threads.
 %nothread SessionBase::_get_args;
 %nothread SessionBase::_get_hostname;
 %nothread SessionBase::_get_port_number;
@@ -48,16 +50,6 @@
 %nothread SessionBase::_set_port_number;
 %nothread SessionBase::_set_version;
 %nothread SessionBase::_set_community;
-%nothread SessionBase::_set_auth_protocol;
-%nothread SessionBase::_set_auth_passphrase;
-%nothread SessionBase::_set_security_engine_id;
-%nothread SessionBase::_set_context_engine_id;
-%nothread SessionBase::_set_security_level;
-%nothread SessionBase::_set_context;
-%nothread SessionBase::_set_security_username;
-%nothread SessionBase::_set_privacy_protocol;
-%nothread SessionBase::_set_privacy_passphrase;
-%nothread SessionBase::_set_boots_time;
 %nothread SessionBase::_set_retries;
 %nothread SessionBase::_set_timeout;
 %nothread SessionBase::_set_load_mibs;

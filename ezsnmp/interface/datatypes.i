@@ -140,8 +140,12 @@ template<typename... Ts> class std::variant {};
 // ---- END: ROBUST VARIANT SUPPORT ----
 
 // Result accessors and helpers are pure in-memory C++ operations (no blocking I/O).
-// Disable GIL release/reacquire churn on Result under SWIG -threads.
-%nothread Result;
+// Disable GIL release/reacquire churn across Result members and %extend helpers
+// under SWIG -threads, then restore the default afterward so SessionBase I/O
+// remains threaded when sessionbase.i includes datatypes.i.
+%nothread;
+%nothread Result::Result;
+%nothread Result::~Result;
 
 // Include the header file
 %include "../include/datatypes.h"
@@ -150,6 +154,8 @@ template<typename... Ts> class std::variant {};
 // Register native C-level Python slots & methods so they work under SWIG -builtin
 %feature("python:slot", "tp_str", functype="reprfunc") Result::__str__;
 %feature("python:slot", "tp_repr", functype="reprfunc") Result::__repr__;
+%nothread Result::__str__;
+%nothread Result::__repr__;
 %nothread Result::to_dict;
 
 %extend Result {
@@ -197,3 +203,5 @@ template<typename... Ts> class std::variant {};
     }
 }
 // ---- END: PYTHON SPECIAL METHODS FOR RESULT ----
+
+%clearnothread;
