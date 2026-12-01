@@ -303,6 +303,7 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
 
       arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpdf_optProc);
+      sess_cleanup_guard.session = &session;
       if (!g_opt_error.empty()) {
          throw ParseErrorBase(g_opt_error);
       }
@@ -316,7 +317,6 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
          default:
             break;
       }
-      sess_cleanup_guard.session = &session;
       ucd_mib = g_ucd_mib;
       human_units = g_human_units;
    }
