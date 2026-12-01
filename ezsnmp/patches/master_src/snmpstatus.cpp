@@ -198,7 +198,10 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
       reset_getopt();
-      switch (snmp_parse_args(argc, argv.get(), &session, "C:", snmpstatus_optProc)) {
+      int arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpstatus_optProc);
+      session_cleanup_guard.session = &session;
+      session_cleanup_guard.active = true;
+      switch (arg) {
          case NETSNMP_PARSE_ARGS_ERROR:
             throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
 
@@ -211,9 +214,6 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
          default:
             break;
       }
-
-      session_cleanup_guard.session = &session;
-      session_cleanup_guard.active = true;
 
       dont_fix_pdus =
           netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS);
