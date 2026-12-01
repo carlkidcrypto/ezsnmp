@@ -901,7 +901,7 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
    TableContext ctx;
    TableCtxGuard ctx_guard(&ctx);
 
-   netsnmp_session session;
+   netsnmp_session session{};
    std::unique_ptr<void, SnmpSingleSessionCloser> ss;
    std::ostringstream out;
    int arg = 0;
