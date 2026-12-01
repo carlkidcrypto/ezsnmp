@@ -5,7 +5,7 @@
  /*
   * snmptable.c - walk a table and print it nicely
   *
-@@ -65,446 +66,285 @@
+@@ -65,446 +66,295 @@
  
  #include <net-snmp/net-snmp-includes.h>
  
@@ -318,15 +318,14 @@
 -                fprintf(stderr, "Bad option after -C: %c\n", optarg[-1]);
 -                usage();
 -                exit(1);
+-            }
+-        }
 +                  set_opt_error("Bad option after -C: " + std::string(1, optarg[-1]) + "\n" +
 +                                snmptable_usage_string());
-+                  break;
-             }
-         }
          break;
      }
  }
- 
+-
 -void
 -usage(void)
 -{
@@ -389,8 +388,8 @@
 -        usage();
 -        goto out;
 -    default:
--        break;
--    }
+         break;
+     }
 -
 -    /*
 -     * get the initial object and subtree 
@@ -402,13 +401,18 @@
 -        fprintf(stderr, "Must have exactly one table name\n");
 -        usage();
 -        goto out;
--    }
--
+     }
+ 
 -    rootlen = MAX_OID_LEN;
 -    if (!snmp_parse_oid(argv[optind], root, &rootlen)) {
 -        snmp_perror(argv[optind]);
 -        goto out;
--    }
++void append_formatted(std::ostringstream &out, char const *fmt, char const *val) {
++   char buf[SPRINT_MAX_LEN];
++   int needed = std::snprintf(buf, sizeof(buf), fmt, val);
++   if (needed < 0) {
++      return;
+     }
 -    localdebug = netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, 
 -                                        NETSNMP_DS_LIB_DUMP_PACKET);
 -
@@ -485,11 +489,12 @@
 -    netsnmp_cleanup_session(&session);
 -    SOCK_CLEANUP;
 -    return exitval;
-+void append_formatted(std::ostringstream &out, char const *fmt, char const *val) {
-+   char buf[SPRINT_MAX_LEN];
-+   int needed = std::snprintf(buf, sizeof(buf), fmt, val);
-+   if (needed < 0) {
-+      return;
++   if (static_cast<size_t>(needed) < sizeof(buf)) {
++      out.write(buf, needed);
++   } else {
++      std::string large(static_cast<size_t>(needed) + 1, '\0');
++      std::snprintf(&large[0], large.size(), fmt, val);
++      out.write(large.data(), needed);
  }
 -
 -void
@@ -518,12 +523,6 @@
 -                     field_separator);
 -        SNMP_FREE(column[field].fmt);
 -        column[field].fmt = strdup(string_buf);
-+   if (static_cast<size_t>(needed) < sizeof(buf)) {
-+      out.write(buf, needed);
-+   } else {
-+      std::string large(static_cast<size_t>(needed) + 1, '\0');
-+      std::snprintf(&large[0], large.size(), fmt, val);
-+      out.write(large.data(), needed);
      }
 -    if (show_index) {
 -        if (column_width)
@@ -535,7 +534,7 @@
 -            snprintf(string_buf, sizeof string_buf, "%%s");
 -        SNMP_FREE(index_fmt);
 -        index_fmt = strdup(string_buf);
-     }
+-    }
  
 -    while (last_field != fields) {
 -        part++;
@@ -669,7 +668,7 @@
      while (going) {
          fields++;
  #ifndef NETSNMP_DISABLE_MIB_LOADING
-@@ -517,24 +357,26 @@
+@@ -517,24 +367,26 @@
                  }
                  continue;
              }
@@ -705,7 +704,7 @@
                  name_p = buf;
              } else {
                  name_p++;
-@@ -542,554 +384,615 @@
+@@ -542,554 +394,623 @@
          } else {
              break;
          }
@@ -737,15 +736,29 @@
 +      throw ParseErrorBase("Was that a table? " + ctx.table_name);
              }
 -            column = tmp_column;
-+
-+   if (name_p) {
-+      std::memmove(ctx.name, ctx.root, ctx.rootlen * sizeof(oid));
-+      ctx.name_length = ctx.rootlen + 1;
-         }
+-        }
 -        column[fields - 1].label = strdup(name_p);
 -        column[fields - 1].width = strlen(name_p);
 -        column[fields - 1].subid = root[rootlen];
 -        column[fields - 1].fmt = NULL;
+-    }
+-    if (fields == 0) {
+-        fprintf(stderr, "Was that a table? %s\n", table_name);
+-        exit(1);
+-    }
++
+     if (name_p) {
+-        *name_p = 0;
+-        memmove(name, root, rootlen * sizeof(oid));
+-        name_length = rootlen + 1;
+-        name_p = strrchr(buf, '.');
+-        if (name_p == NULL) {
+-            name_p = strrchr(buf, ':');
++      std::memmove(ctx.name, ctx.root, ctx.rootlen * sizeof(oid));
++      ctx.name_length = ctx.rootlen + 1;
+         }
+-        if (name_p != NULL) {
+-            *name_p = 0;
 +
 +   if (ctx.brief && ctx.columns.size() > 1) {
 +      size_t common = ctx.columns[0].label.size();
@@ -755,22 +768,7 @@
 +         size_t len = 0;
 +         while (len < prev.size() && len < curr.size() && prev[len] == curr[len]) {
 +            len++;
-     }
--    if (fields == 0) {
--        fprintf(stderr, "Was that a table? %s\n", table_name);
--        exit(1);
--    }
--    if (name_p) {
--        *name_p = 0;
--        memmove(name, root, rootlen * sizeof(oid));
--        name_length = rootlen + 1;
--        name_p = strrchr(buf, '.');
--        if (name_p == NULL) {
--            name_p = strrchr(buf, ':');
--        }
--        if (name_p != NULL) {
--            *name_p = 0;
--        }
+         }
 -    }
 -    if (brief && fields > 1) {
 -        char           *f1, *f2;
@@ -1348,7 +1346,12 @@
 -         * do the request 
 -         */
 -        status = snmp_synch_response(ss, pdu, &response);
--        if (status == STAT_SUCCESS) {
++      netsnmp_pdu *raw_response = nullptr;
++      int status =
++          snmp_sess_synch_response(static_cast<struct session_list *>(ss), pdu, &raw_response);
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response(raw_response);
++
+         if (status == STAT_SUCCESS) {
 -            if (response->errstat == SNMP_ERR_NOERROR) {
 -                /*
 -                 * check resulting variables 
@@ -1366,12 +1369,6 @@
 -                        if (localdebug) {
 -                            printf("%s => end of table\n",
 -                                   buf ? (char *) buf : "[NIL]");
-+      netsnmp_pdu *raw_response = nullptr;
-+      int status =
-+          snmp_sess_synch_response(static_cast<struct session_list *>(ss), pdu, &raw_response);
-+      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response(raw_response);
-+
-+      if (status == STAT_SUCCESS) {
 +         snmp_check_null_response(response.get());
 +         if (response->errstat == SNMP_ERR_NOERROR) {
 +            netsnmp_variable_list *vars = response->variables;
@@ -1648,6 +1645,7 @@
 +   SOCK_STARTUP;
 +   SockCleanupGuard sock_cleanup_guard;
 +   QuickPrintGuard quick_print_guard;
++   SessionCleanupGuard session_cleanup_guard(nullptr);
 +
 +   {
 +      std::lock_guard<std::mutex> setup_lock(g_netsnmp_setup_mutex);
@@ -1669,9 +1667,10 @@
 +      optind = 0;
 +#endif
 +      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmptable_optProc);
++      session_cleanup_guard.session = &session;
 +      if (!ctx.opt_error.empty()) {
 +         throw ParseErrorBase(ctx.opt_error);
-+      }
+     }
 +
 +      switch (arg) {
 +         case NETSNMP_PARSE_ARGS_ERROR:
@@ -1685,12 +1684,10 @@
 +
 +         default:
 +            break;
-     }
-+
-+      ctx.localdebug = netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET);
  }
 +
-+   SessionCleanupGuard session_cleanup_guard(&session);
++      ctx.localdebug = netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET);
++   }
 +
 +   if (arg + 1 != argc) {
 +      throw ParseErrorBase("Must have exactly one table name\n" + snmptable_usage_string());

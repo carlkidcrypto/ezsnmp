@@ -910,6 +910,7 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
    SOCK_STARTUP;
    SockCleanupGuard sock_cleanup_guard;
    QuickPrintGuard quick_print_guard;
+   SessionCleanupGuard session_cleanup_guard(nullptr);
 
    {
       std::lock_guard<std::mutex> setup_lock(g_netsnmp_setup_mutex);
@@ -931,6 +932,7 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
       optind = 0;
 #endif
       arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmptable_optProc);
+      session_cleanup_guard.session = &session;
       if (!ctx.opt_error.empty()) {
          throw ParseErrorBase(ctx.opt_error);
       }
@@ -951,8 +953,6 @@ std::vector<std::string> snmptable(std::vector<std::string> const &args,
 
       ctx.localdebug = netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DUMP_PACKET);
    }
-
-   SessionCleanupGuard session_cleanup_guard(&session);
 
    if (arg + 1 != argc) {
       throw ParseErrorBase("Must have exactly one table name\n" + snmptable_usage_string());
