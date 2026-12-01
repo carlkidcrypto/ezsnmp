@@ -142,6 +142,95 @@ template<typename... Ts> class std::variant {};
 // Include the header file
 %include "../include/datatypes.h"
 
+// ---- START: FAST VECTOR TYPEMAPS ----
+// Move-construct Result elements directly into a pre-sized Python tuple to avoid
+// deep-copying all 4 std::string members + std::variant per Result on walks/gets.
+%typemap(out) std::vector<Result> {
+    const Py_ssize_t n = static_cast<Py_ssize_t>($1.size());
+    PyObject* tuple = PyTuple_New(n);
+    if (!tuple) {
+        SWIG_fail;
+    }
+    for (Py_ssize_t i = 0; i < n; ++i) {
+        Result* moved = new Result(std::move($1[static_cast<std::size_t>(i)]));
+        PyObject* item = SWIG_NewPointerObj(moved, $descriptor(Result *), SWIG_POINTER_OWN);
+        if (!item) {
+            delete moved;
+            Py_DECREF(tuple);
+            SWIG_fail;
+        }
+        PyTuple_SET_ITEM(tuple, i, item);
+    }
+    $result = tuple;
+}
+
+// Zero-copy UTF-8 input conversion for std::vector<std::string> const& using
+// PySequence_Fast + reserve() + PyUnicode_AsUTF8AndSize.
+%typemap(typecheck, precedence=SWIG_TYPECHECK_VECTOR) const std::vector<std::string>&,
+                                                      std::vector<std::string> const& {
+    $1 = (!PyUnicode_Check($input) && !PyBytes_Check($input) && PySequence_Check($input)) ? 1 : 0;
+}
+
+%typemap(in) const std::vector<std::string>& (std::vector<std::string> temp),
+             std::vector<std::string> const& (std::vector<std::string> temp) {
+    if (PyUnicode_Check($input) || PyBytes_Check($input)) {
+        SWIG_exception_fail(SWIG_TypeError, "Expected a sequence of strings, not a single string");
+    }
+    PyObject* seq = PySequence_Fast($input, "Expected a sequence of strings");
+    if (!seq) {
+        SWIG_fail;
+    }
+    const Py_ssize_t n = PySequence_Fast_GET_SIZE(seq);
+    PyObject** items = PySequence_Fast_ITEMS(seq);
+    temp.reserve(static_cast<std::size_t>(n));
+    for (Py_ssize_t i = 0; i < n; ++i) {
+        PyObject* elem = items[i];
+        if (PyUnicode_Check(elem)) {
+            Py_ssize_t len = 0;
+            const char* ptr = PyUnicode_AsUTF8AndSize(elem, &len);
+            if (!ptr) {
+                Py_DECREF(seq);
+                SWIG_fail;
+            }
+            temp.emplace_back(ptr, static_cast<std::size_t>(len));
+        } else if (PyBytes_Check(elem)) {
+            char* ptr = nullptr;
+            Py_ssize_t len = 0;
+            if (PyBytes_AsStringAndSize(elem, &ptr, &len) != 0) {
+                Py_DECREF(seq);
+                SWIG_fail;
+            }
+            temp.emplace_back(ptr, static_cast<std::size_t>(len));
+        } else {
+            Py_DECREF(seq);
+            SWIG_exception_fail(SWIG_TypeError, "All sequence elements must be str or bytes");
+        }
+    }
+    Py_DECREF(seq);
+    $1 = &temp;
+}
+
+// Fast output conversion for std::vector<std::string> const& (e.g. SessionBase::_get_args)
+%typemap(out) const std::vector<std::string>&,
+              std::vector<std::string> const& {
+    const Py_ssize_t n = static_cast<Py_ssize_t>($1->size());
+    PyObject* tuple = PyTuple_New(n);
+    if (!tuple) {
+        SWIG_fail;
+    }
+    for (Py_ssize_t i = 0; i < n; ++i) {
+        const std::string& s = (*$1)[static_cast<std::size_t>(i)];
+        PyObject* item = PyUnicode_FromStringAndSize(s.data(), static_cast<Py_ssize_t>(s.size()));
+        if (!item) {
+            Py_DECREF(tuple);
+            SWIG_fail;
+        }
+        PyTuple_SET_ITEM(tuple, i, item);
+    }
+    $result = tuple;
+}
+// ---- END: FAST VECTOR TYPEMAPS ----
+
 // ---- START: PYTHON SPECIAL METHODS FOR RESULT ----
 // Register native C-level Python slots & methods so they work under SWIG -builtin
 %feature("python:slot", "tp_str", functype="reprfunc") Result::__str__;
