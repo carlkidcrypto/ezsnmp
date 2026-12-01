@@ -1,4 +1,6 @@
 ---
+tools:
+  cli-proxy: false
 name: Triage Incoming Bug Reports
 on:
   roles: all
