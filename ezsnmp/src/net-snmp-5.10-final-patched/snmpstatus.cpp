@@ -67,6 +67,7 @@ SOFTWARE.
 #include <net-snmp/net-snmp-includes.h>
 #include <net-snmp/utilities.h>
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -102,6 +103,8 @@ size_t length_ipInReceives = OID_LENGTH(objid_ipInReceives);
 oid objid_ipOutRequests[] = {1, 3, 6, 1, 2, 1, 4, 10, 0};
 size_t length_ipOutRequests = OID_LENGTH(objid_ipOutRequests);
 
+thread_local std::string snmpstatus_optproc_error;
+
 void snmpstatus_optProc(int, char *const *, int opt) {
    switch (opt) {
       case 'C':
@@ -112,22 +115,27 @@ void snmpstatus_optProc(int, char *const *, int opt) {
                                             NETSNMP_DS_APP_DONT_FIX_PDUS);
                   break;
                default:
-                  throw ParseErrorBase("Unknown flag passed to -C: " + std::string(1, optarg[-1]) +
-                                       "\n");
+                  snmpstatus_optproc_error =
+                      "Unknown flag passed to -C: " + std::string(1, optarg[-1]) + "\n";
+                  return;
             }
          }
          break;
    }
 }
 
-struct SessionCleanupGuard {
-   netsnmp_session *session = nullptr;
-   bool active = false;
-   ~SessionCleanupGuard() {
-      if (active && session) {
-         netsnmp_cleanup_session(session);
-      }
+struct DontFixPdusGuard {
+   int saved_value;
+   DontFixPdusGuard()
+       : saved_value(
+             netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS)) {
+      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS, 0);
    }
+   ~DontFixPdusGuard() {
+      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS, saved_value);
+   }
+   DontFixPdusGuard(DontFixPdusGuard const &) = delete;
+   DontFixPdusGuard &operator=(DontFixPdusGuard const &) = delete;
 };
 
 std::string format_packet_error(netsnmp_pdu const *response) {
@@ -173,6 +181,7 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
    std::vector<std::string> return_vector;
 
    netsnmp_session session{};
+   SnmpSessionCleanupGuard session_cleanup_guard(&session);
    std::unique_ptr<void, SnmpSingleSessionCloser> ss;
    netsnmp_pdu *pdu = nullptr;
    netsnmp_pdu *response = nullptr;
@@ -181,7 +190,7 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
    std::string sysdescr;
    u_long uptime = 0;
    int status = -1;
-   int ipin = 0, ipout = 0, ipackets = 0, opackets = 0;
+   uint64_t ipin = 0, ipout = 0, ipackets = 0, opackets = 0;
    int good_var = 0;
    int down_interfaces = 0;
    char buf[40];
@@ -190,17 +199,19 @@ std::vector<std::string> snmpstatus(std::vector<std::string> const &args,
 
    SOCK_STARTUP;
    SockCleanupGuard sock_cleanup_guard;
-   SessionCleanupGuard session_cleanup_guard;
 
    {
       std::lock_guard<std::mutex> setup_lock(g_netsnmp_setup_mutex);
+      DontFixPdusGuard dont_fix_pdus_guard;
 
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
       reset_getopt();
+      snmpstatus_optproc_error.clear();
       int arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpstatus_optProc);
-      session_cleanup_guard.session = &session;
-      session_cleanup_guard.active = true;
+      if (!snmpstatus_optproc_error.empty()) {
+         throw ParseErrorBase(snmpstatus_optproc_error);
+      }
       switch (arg) {
          case NETSNMP_PARSE_ARGS_ERROR:
             throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
@@ -255,12 +266,12 @@ retry:
             if (vars->name_length == length_ipInReceives &&
                 !std::memcmp(objid_ipInReceives, vars->name, sizeof(objid_ipInReceives)) &&
                 vars->val.integer) {
-               ipin = static_cast<int>(*vars->val.integer);
+               ipin = static_cast<uint32_t>(*vars->val.integer);
             }
             if (vars->name_length == length_ipOutRequests &&
                 !std::memcmp(objid_ipOutRequests, vars->name, sizeof(objid_ipOutRequests)) &&
                 vars->val.integer) {
-               ipout = static_cast<int>(*vars->val.integer);
+               ipout = static_cast<uint32_t>(*vars->val.integer);
             }
          }
       } else {
@@ -332,50 +343,58 @@ retry:
 
          if (loop_response_guard->errstat == SNMP_ERR_NOERROR) {
             pdu = snmp_pdu_create(SNMP_MSG_GETNEXT);
-            for (vars = loop_response_guard->variables; vars; vars = vars->next_variable) {
+            size_t var_index = 0;
+            int row_down_interfaces = 0;
+            uint64_t row_ipackets = 0;
+            uint64_t row_opackets = 0;
+            for (vars = loop_response_guard->variables; vars;
+                 vars = vars->next_variable, ++var_index) {
                if ((vars->type & 0xF0) == 0x80) {
                   continue;
                }
-               if (vars->name_length >= length_ifOperStatus &&
+               if (var_index == 0 && vars->name_length >= length_ifOperStatus &&
                    !std::memcmp(objid_ifOperStatus, vars->name, sizeof(objid_ifOperStatus)) &&
                    vars->type == ASN_INTEGER && vars->val.integer) {
                   if (*vars->val.integer != MIB_IFSTATUS_UP) {
-                     down_interfaces++;
+                     row_down_interfaces++;
                   }
                   snmp_add_null_var(pdu, vars->name, vars->name_length);
                   good_var++;
-               } else if (vars->name_length >= length_ifInUCastPkts &&
+               } else if (var_index == 1 && vars->name_length >= length_ifInUCastPkts &&
                           !std::memcmp(objid_ifInUCastPkts, vars->name,
                                        sizeof(objid_ifInUCastPkts)) &&
                           vars->type == ASN_COUNTER && vars->val.integer) {
-                  ipackets += static_cast<int>(*vars->val.integer);
+                  row_ipackets += static_cast<uint32_t>(*vars->val.integer);
                   snmp_add_null_var(pdu, vars->name, vars->name_length);
                   good_var++;
-               } else if (vars->name_length >= length_ifInNUCastPkts &&
+               } else if (var_index == 2 && vars->name_length >= length_ifInNUCastPkts &&
                           !std::memcmp(objid_ifInNUCastPkts, vars->name,
                                        sizeof(objid_ifInNUCastPkts)) &&
                           vars->type == ASN_COUNTER && vars->val.integer) {
-                  ipackets += static_cast<int>(*vars->val.integer);
+                  row_ipackets += static_cast<uint32_t>(*vars->val.integer);
                   snmp_add_null_var(pdu, vars->name, vars->name_length);
                   good_var++;
-               } else if (vars->name_length >= length_ifOutUCastPkts &&
+               } else if (var_index == 3 && vars->name_length >= length_ifOutUCastPkts &&
                           !std::memcmp(objid_ifOutUCastPkts, vars->name,
                                        sizeof(objid_ifOutUCastPkts)) &&
                           vars->type == ASN_COUNTER && vars->val.integer) {
-                  opackets += static_cast<int>(*vars->val.integer);
+                  row_opackets += static_cast<uint32_t>(*vars->val.integer);
                   snmp_add_null_var(pdu, vars->name, vars->name_length);
                   good_var++;
-               } else if (vars->name_length >= length_ifOutNUCastPkts &&
+               } else if (var_index == 4 && vars->name_length >= length_ifOutNUCastPkts &&
                           !std::memcmp(objid_ifOutNUCastPkts, vars->name,
                                        sizeof(objid_ifOutNUCastPkts)) &&
                           vars->type == ASN_COUNTER && vars->val.integer) {
-                  opackets += static_cast<int>(*vars->val.integer);
+                  row_opackets += static_cast<uint32_t>(*vars->val.integer);
                   snmp_add_null_var(pdu, vars->name, vars->name_length);
                   good_var++;
                }
             }
             if (good_var == 5) {
                interfaces++;
+               down_interfaces += row_down_interfaces;
+               ipackets += row_ipackets;
+               opackets += row_opackets;
             } else {
                snmp_free_pdu(pdu);
                pdu = nullptr;

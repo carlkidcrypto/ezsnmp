@@ -272,6 +272,11 @@ class MockSnmpStatusServer {
       int64_t ip_in_receives = 42;
       int64_t ip_out_requests = 84;
       std::vector<int> if_oper_statuses = {1, 2, 2};
+      int64_t if_in_ucast = 10;
+      int64_t if_in_nucast = 2;
+      int64_t if_out_ucast = 20;
+      int64_t if_out_nucast = 3;
+      bool lexicographic_column_transition = false;
       int get_errstat = 0;
       int get_errindex = 0;
       bool fail_first_get_only = false;
@@ -407,18 +412,37 @@ class MockSnmpStatusServer {
                      vb.int_val = cfg_.if_oper_statuses[next_idx - 1];
                   } else if (col == 11) {
                      vb.tag = 0x41; // ASN_COUNTER
-                     vb.int_val = 10;
+                     vb.int_val = cfg_.if_in_ucast;
                   } else if (col == 12) {
                      vb.tag = 0x41;
-                     vb.int_val = 2;
+                     vb.int_val = cfg_.if_in_nucast;
                   } else if (col == 17) {
                      vb.tag = 0x41;
-                     vb.int_val = 20;
+                     vb.int_val = cfg_.if_out_ucast;
                   } else { // col == 18
                      vb.tag = 0x41;
-                     vb.int_val = 3;
+                     vb.int_val = cfg_.if_out_nucast;
                   }
                   vb.is_int_type = true;
+               } else if (cfg_.lexicographic_column_transition && oid_vec.size() >= 10) {
+                  // Simulate standard MIB-II lexicographic GETNEXT transition to col + 1, idx 1.
+                  uint32_t next_col = oid_vec[9] + 1;
+                  vb.oid.assign(oid_vec.begin(), oid_vec.begin() + 9);
+                  vb.oid.push_back(next_col);
+                  vb.oid.push_back(1);
+                  if (next_col == 12) {
+                     vb.tag = 0x41;
+                     vb.int_val = cfg_.if_in_nucast;
+                     vb.is_int_type = true;
+                  } else if (next_col == 18) {
+                     vb.tag = 0x41;
+                     vb.int_val = cfg_.if_out_nucast;
+                     vb.is_int_type = true;
+                  } else {
+                     vb.tag = 0x41;
+                     vb.int_val = 0;
+                     vb.is_int_type = true;
+                  }
                } else {
                   vb.oid = oid_vec;
                   vb.tag = 0x82; // endOfMibView
@@ -600,4 +624,95 @@ TEST_F(SnmpStatusTest, TestGetNextTimeoutThrowsTimeoutError) {
    std::vector<std::string> args = {"-v", "2c", "-c", "public",       "-t",
                                     "1",  "-r", "0",  server.target()};
    EXPECT_THROW(snmpstatus(args, "testing_snmpstatus_getnext_timeout"), TimeoutErrorBase);
+}
+
+TEST_F(SnmpStatusTest, TestLargeCounter32ValuesAndMultiInterfaceTotals) {
+   MockSnmpStatusServer::Config cfg;
+   cfg.if_oper_statuses = {1, 1, 1};
+   cfg.ip_in_receives = 3000000000LL;
+   cfg.ip_out_requests = 4000000000LL;
+   cfg.if_in_ucast = 3000000000LL;
+   cfg.if_in_nucast = 1000000000LL;
+   cfg.if_out_ucast = 3500000000LL;
+   cfg.if_out_nucast = 500000000LL;
+   MockSnmpStatusServer server(cfg);
+
+   std::vector<std::string> args = {"-v", "2c", "-c", "public", server.target()};
+   auto res = snmpstatus(args, "testing_snmpstatus_large_counters");
+   ASSERT_EQ(res.size(), 2u);
+   EXPECT_EQ(
+       res[1],
+       "Interfaces: 3, Recv/Trans packets: 12000000000/12000000000 | IP: 3000000000/4000000000");
+}
+
+TEST_F(SnmpStatusTest, TestLexicographicColumnTransitionDoesNotDoubleCount) {
+   MockSnmpStatusServer::Config cfg;
+   cfg.if_oper_statuses = {1};
+   cfg.if_in_ucast = 10;
+   cfg.if_in_nucast = 2;
+   cfg.if_out_ucast = 20;
+   cfg.if_out_nucast = 3;
+   cfg.lexicographic_column_transition = true;
+   MockSnmpStatusServer server(cfg);
+
+   std::vector<std::string> args = {"-v", "2c", "-c", "public", server.target()};
+   auto res = snmpstatus(args, "testing_snmpstatus_lex_transition");
+   ASSERT_EQ(res.size(), 2u);
+   EXPECT_EQ(res[1], "Interfaces: 1, Recv/Trans packets: 12/23 | IP: 42/84");
+}
+
+TEST_F(SnmpStatusTest, TestInvalidCOptionAfterCredentialsThrowsParseError) {
+   std::vector<std::string> args = {"-v", "2c", "-c", "public", "-CX", "127.0.0.1:11161"};
+   EXPECT_THROW(snmpstatus(args, "testing_snmpstatus_invalid_c_after_creds"), ParseErrorBase);
+}
+
+TEST(SnmpStatusNoFixtureResetTest, TestConsecutiveDontFixPdusCallsDoNotLeakState) {
+   int saved_before = netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, 0, 1);
+
+   {
+      MockSnmpStatusServer::Config cfg;
+      cfg.if_oper_statuses = {1};
+      cfg.get_errstat = SNMP_ERR_NOSUCHNAME;
+      cfg.get_errindex = 3;
+      cfg.fail_first_get_only = true;
+      MockSnmpStatusServer server(cfg);
+
+      // First -Cf call must not retry and must throw PacketErrorBase.
+      std::vector<std::string> cf_args = {"-Cf", "-v", "2c", "-c", "public", server.target()};
+      EXPECT_THROW(snmpstatus(cf_args, "testing_snmpstatus_cf_1"), PacketErrorBase);
+      // Pre-existing global DS value must be restored.
+      EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0), 1);
+   }
+
+   {
+      MockSnmpStatusServer::Config cfg;
+      cfg.if_oper_statuses = {1};
+      cfg.get_errstat = SNMP_ERR_NOSUCHNAME;
+      cfg.get_errindex = 3;
+      cfg.fail_first_get_only = true;
+      MockSnmpStatusServer server(cfg);
+
+      // Second consecutive -Cf call must also disable fix-PDU (not toggle back to 0).
+      std::vector<std::string> cf_args = {"-Cf", "-v", "2c", "-c", "public", server.target()};
+      EXPECT_THROW(snmpstatus(cf_args, "testing_snmpstatus_cf_2"), PacketErrorBase);
+   }
+
+   {
+      MockSnmpStatusServer::Config cfg;
+      cfg.if_oper_statuses = {1};
+      cfg.get_errstat = SNMP_ERR_NOSUCHNAME;
+      cfg.get_errindex = 3;
+      cfg.fail_first_get_only = true;
+      MockSnmpStatusServer server(cfg);
+
+      // Call without -Cf must retry with snmp_fix_pdu and succeed (not inherit prior -Cf).
+      std::vector<std::string> default_args = {"-v", "2c", "-c", "public", server.target()};
+      auto res = snmpstatus(default_args, "testing_snmpstatus_default_after_cf");
+      ASSERT_EQ(res.size(), 2u);
+      EXPECT_EQ(res[1], "Interfaces: 1, Recv/Trans packets: 12/23 | IP: 0/84");
+      EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0), 1);
+   }
+
+   netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, 0, saved_before);
 }
