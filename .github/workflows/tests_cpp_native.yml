@@ -59,7 +59,7 @@ jobs:
 
       - name: Check for changes in C++ source or test files
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@ccb67b7545acba86b6c7ac86d79bac3cd507b384
         with:
           files: |
             .github/workflows/tests_cpp_native.yml
