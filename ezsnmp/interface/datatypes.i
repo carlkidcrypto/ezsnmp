@@ -143,6 +143,10 @@ template<typename... Ts> class std::variant {};
 %include "../include/datatypes.h"
 
 // ---- START: FAST VECTOR TYPEMAPS ----
+// Defined as a macro so modules that instantiate %template(...) for
+// std::vector<std::string> / std::vector<Result> can re-apply these typemaps
+// afterwards (SWIG's std_vector.i %template overwrites prior vector typemaps).
+%define EZSNMP_FAST_VECTOR_TYPEMAPS
 // Move-construct Result elements directly into a pre-sized Python tuple to avoid
 // deep-copying all 4 std::string members + std::variant per Result on walks/gets.
 %typemap(out) std::vector<Result> {
@@ -210,9 +214,14 @@ template<typename... Ts> class std::variant {};
     $1 = &temp;
 }
 
+%typemap(freearg) const std::vector<std::string>&,
+                  std::vector<std::string> const& {
+    // Stack-allocated temp vector is destroyed automatically by C++ RAII.
+}
+
 // Fast output conversion for std::vector<std::string> const& (e.g. SessionBase::_get_args)
-%typemap(out) const std::vector<std::string>&,
-              std::vector<std::string> const& {
+%typemap(out, fragment=SWIG_From_frag(std::string)) const std::vector<std::string>&,
+                                                    std::vector<std::string> const& {
     const Py_ssize_t n = static_cast<Py_ssize_t>($1->size());
     PyObject* tuple = PyTuple_New(n);
     if (!tuple) {
@@ -220,7 +229,7 @@ template<typename... Ts> class std::variant {};
     }
     for (Py_ssize_t i = 0; i < n; ++i) {
         const std::string& s = (*$1)[static_cast<std::size_t>(i)];
-        PyObject* item = PyUnicode_FromStringAndSize(s.data(), static_cast<Py_ssize_t>(s.size()));
+        PyObject* item = SWIG_From_std_string(s);
         if (!item) {
             Py_DECREF(tuple);
             SWIG_fail;
@@ -229,6 +238,9 @@ template<typename... Ts> class std::variant {};
     }
     $result = tuple;
 }
+%enddef
+
+EZSNMP_FAST_VECTOR_TYPEMAPS
 // ---- END: FAST VECTOR TYPEMAPS ----
 
 // ---- START: PYTHON SPECIAL METHODS FOR RESULT ----
