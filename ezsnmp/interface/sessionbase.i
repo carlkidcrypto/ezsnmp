@@ -19,7 +19,11 @@
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
 // compatibility with direct _get_* / _set_* callers such as issue #656).
+// Enable %allowexception so C++ exceptions thrown by setters (e.g., ParseErrorBase
+// from populate_args() on conflicting hostname/port) are caught by %exception and
+// raised as Python exceptions instead of terminating the interpreter.
 %define EZSNMP_SESSION_ATTR(Type, Name, Getter, Setter)
+%allowexception SessionBase::Name;
 %extend SessionBase {
     Type Name;
 }

@@ -372,3 +372,14 @@ def test_session_property_setters_extended():
     assert s.set_max_repeaters_to_num == "20"
 
     del s
+
+
+def test_session_hostname_setter_conflicting_port_raises_parse_error():
+    """Assigning a hostname with an embedded port when port_number is set raises a catchable parse error."""
+    s = Session(port_number="161", version="2c")
+    with pytest.raises(Exception) as exc_info:
+        s.hostname = "localhost:162"
+    assert isinstance(exc_info.value, ParseError) or (
+        type(exc_info.value).__name__ == "ParseErrorBase"
+    )
+    del s
