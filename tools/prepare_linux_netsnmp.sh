@@ -20,8 +20,15 @@ echo "=== Preparing Net-SNMP ${NETSNMP_VERSION} for Linux (PREFIX=${PREFIX}) ===
 if [[ -x "${PREFIX}/bin/net-snmp-config" ]] && [[ -f "${PREFIX}/lib/pkgconfig/netsnmp.pc" ]]; then
     INSTALLED_VER=$("${PREFIX}/bin/net-snmp-config" --version || true)
     if [[ "${INSTALLED_VER}" == *"5.10"* ]]; then
-        echo "Net-SNMP ${INSTALLED_VER} already installed at ${PREFIX}. Skipping build."
-        exit 0
+        if [[ "${EZSNMP_NETSNMP_STATIC:-0}" == "1" ]]; then
+            if [[ -f "${PREFIX}/lib/libnetsnmp.a" ]] && [[ ! -f "${PREFIX}/lib/libnetsnmp.so" ]]; then
+                echo "Net-SNMP ${INSTALLED_VER} (static) already installed at ${PREFIX}. Skipping build."
+                exit 0
+            fi
+        else
+            echo "Net-SNMP ${INSTALLED_VER} already installed at ${PREFIX}. Skipping build."
+            exit 0
+        fi
     fi
 fi
 
@@ -84,27 +91,51 @@ NPROCS=$(nproc 2>/dev/null || echo 2)
 DEFAULT_MIBS="IP-MIB:IF-MIB:TCP-MIB:UDP-MIB:SNMPv2-MIB:RFC1213-MIB:NOTIFICATION-LOG-MIB:DISMAN-EVENT-MIB:DISMAN-SCHEDULE-MIB:HOST-RESOURCES-MIB:HOST-RESOURCES-TYPES:UCD-SNMP-MIB:UCD-DEMO-MIB:SNMP-TARGET-MIB:NET-SNMP-AGENT-MIB:NET-SNMP-EXTEND-MIB:SNMP-FRAMEWORK-MIB:SNMP-MPD-MIB:SNMP-USER-BASED-SM-MIB:SNMP-VIEW-BASED-ACM-MIB:SNMP-COMMUNITY-MIB:NET-SNMP-VACM-MIB"
 DEFAULT_MIBDIRS="\$HOME/.snmp/mibs:/usr/share/snmp/mibs:/usr/share/snmp/mibs/iana:/usr/share/snmp/mibs/ietf:/usr/local/share/snmp/mibs:/var/lib/snmp/mibs:/var/lib/snmp/mibs/iana:/var/lib/snmp/mibs/ietf"
 
-echo "Configuring Net-SNMP ${NETSNMP_VERSION} with minimal shared-library options..."
-./configure \
-    --prefix="${PREFIX}" \
-    --with-defaults \
-    --with-mibs="${DEFAULT_MIBS}" \
-    --with-mibdirs="${DEFAULT_MIBDIRS}" \
-    --enable-shared \
-    --disable-static \
-    --disable-agent \
-    --disable-applications \
-    --disable-manuals \
-    --disable-scripts \
-    --without-perl-modules \
-    --disable-embedded-perl \
-    --with-openssl \
-    --enable-blumenthal-aes
+if [[ "${EZSNMP_NETSNMP_STATIC:-0}" == "1" ]]; then
+    echo "Configuring Net-SNMP ${NETSNMP_VERSION} with minimal static PIC library options..."
+    CFLAGS="${CFLAGS:--O2} -fPIC" \
+    ./configure \
+        --prefix="${PREFIX}" \
+        --with-defaults \
+        --with-mibs="${DEFAULT_MIBS}" \
+        --with-mibdirs="${DEFAULT_MIBDIRS}" \
+        --disable-shared \
+        --enable-static \
+        --with-pic \
+        --disable-agent \
+        --disable-applications \
+        --disable-manuals \
+        --disable-scripts \
+        --without-perl-modules \
+        --disable-embedded-perl \
+        --with-openssl \
+        --enable-blumenthal-aes
+else
+    echo "Configuring Net-SNMP ${NETSNMP_VERSION} with minimal shared-library options..."
+    ./configure \
+        --prefix="${PREFIX}" \
+        --with-defaults \
+        --with-mibs="${DEFAULT_MIBS}" \
+        --with-mibdirs="${DEFAULT_MIBDIRS}" \
+        --enable-shared \
+        --disable-static \
+        --disable-agent \
+        --disable-applications \
+        --disable-manuals \
+        --disable-scripts \
+        --without-perl-modules \
+        --disable-embedded-perl \
+        --with-openssl \
+        --enable-blumenthal-aes
+fi
 
 echo "Compiling Net-SNMP (parallelism: ${NPROCS})..."
 make -j"${NPROCS}"
 
 echo "Installing Net-SNMP to ${PREFIX}..."
+if [[ "${EZSNMP_NETSNMP_STATIC:-0}" == "1" ]]; then
+    rm -f "${PREFIX}/lib/libnetsnmp.so" "${PREFIX}/lib/libnetsnmp.so."*
+fi
 make install
 
 LIBDIR=$("${PREFIX}/bin/net-snmp-config" --libdir | sed 's/^-L//')
@@ -113,6 +144,11 @@ EXEC_PREFIX=$("${PREFIX}/bin/net-snmp-config" --exec-prefix)
 LIBS=$("${PREFIX}/bin/net-snmp-config" --libs)
 CFLAGS=$("${PREFIX}/bin/net-snmp-config" --cflags | sed -e 's/[[:space:]]-Werror=declaration-after-statement//g' -e 's/[[:space:]]-Wstrict-prototypes//g')
 VERSION=$("${PREFIX}/bin/net-snmp-config" --version)
+if [[ "${EZSNMP_NETSNMP_STATIC:-0}" == "1" ]]; then
+    PC_LIBS="${LIBS}"
+else
+    PC_LIBS="-Wl,-rpath,${LIBDIR} ${LIBS}"
+fi
 mkdir -p "${LIBDIR}/pkgconfig"
 cat > "${LIBDIR}/pkgconfig/netsnmp.pc" <<EOF
 prefix=${PREFIX}
@@ -123,11 +159,11 @@ includedir=${INCLUDEDIR}
 Name: netsnmp
 Description: A collection of libraries for SNMP applications.
 Version: ${VERSION}
-Libs: -Wl,-rpath,${LIBDIR} ${LIBS}
+Libs: ${PC_LIBS}
 Cflags: ${CFLAGS}
 EOF
 
-if [[ "$(id -u)" -eq 0 ]] && command -v ldconfig >/dev/null 2>&1; then
+if [[ "${EZSNMP_NETSNMP_STATIC:-0}" != "1" ]] && [[ "$(id -u)" -eq 0 ]] && command -v ldconfig >/dev/null 2>&1; then
     ldconfig "${PREFIX}/lib" 2>/dev/null || true
 fi
 
