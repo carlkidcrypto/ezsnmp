@@ -54,7 +54,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@ccb67b7545acba86b6c7ac86d79bac3cd507b384
         with:
           files: |
             .github/workflows/tests_homebrew.yml
@@ -104,7 +104,7 @@ jobs:
         run: brew analytics on
 
       - name: Set up dependencies
-        uses: carlkidcrypto/os-specific-runner@8bf8551e08c48d9b72f768392e692fad5bb169e7 # v2.5.0
+        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: sudo apt-get update;
                  sudo apt-get install -y --no-install-recommends snmpd snmp-mibs-downloader;
@@ -155,7 +155,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 on Linux
         if: runner.os == 'Linux'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@d7199e90be24b7d4c69cf7b846a7134fe4f782e7
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@ccb67b7545acba86b6c7ac86d79bac3cd507b384
 
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'
@@ -235,7 +235,7 @@ jobs:
           done
 
       - name: Run Tests
-        uses: carlkidcrypto/os-specific-runner@8bf8551e08c48d9b72f768392e692fad5bb169e7 # v2.5.0
+        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: |
                  set -euo pipefail
