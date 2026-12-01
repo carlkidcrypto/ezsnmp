@@ -140,7 +140,7 @@ class Session(SessionBase):
             - ``escape_quotes_in_indexes`` (``bool``): Escape quotes in string indexes (``-O E``).
             - ``extended_index_format`` (``bool``): Print indexes in bracketed extended format (``-O X``).
             - ``dont_print_units`` (``bool``): Suppress MIB units in output (``-O U``).
-            - ``output_precision`` (``str``): Precision format string for float/double output (``-O p``).
+            - ``output_precision`` (``str``): Net-SNMP precision fragment for float/double output (``-O p``), e.g. ``".2"`` (complete printf formats like ``"%.2f"`` are automatically normalized to ``".2"``).
             - ``regex_oid_matching`` (``bool``): Enable regex OID matching (``-I b``).
             - ``ignore_display_hints`` (``bool``): Ignore MIB DISPLAY-HINTs on input (``-I h``).
             - ``dont_check_range`` (``bool``): Disable range checks on input values (``-I r``).
@@ -148,9 +148,9 @@ class Session(SessionBase):
             - ``read_ucd_style_oid`` (``bool``): Read OIDs relative to UCD default prefix (``-I u``).
             - ``oid_suffix`` (``str``): Suffix to append to input OIDs (``-I s``).
             - ``oid_prefix`` (``str``): Prefix to prepend to input OIDs (``-I S``).
-            - ``mib_allow_underline`` (``bool``): Allow underscores in MIB labels (``-P u``).
-            - ``mib_comment_to_eol`` (``bool``): Treat ``--`` MIB comments as extending to EOL (``-P c``).
-            - ``mib_replace_with_latest`` (``bool``): Replace duplicate MIB objects with latest definition (``-P R``).
+            - ``mib_allow_underline`` (``bool``): Allow underscores in MIB labels (``-P u``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
+            - ``mib_comment_to_eol`` (``bool``): Treat ``--`` MIB comments as extending to EOL (``-P c``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
+            - ``mib_replace_with_latest`` (``bool``): Replace duplicate MIB objects with latest definition (``-P R``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
         :type mib_and_output_options: Optional[Dict[str, Any]]
         :param operation_options: SNMP operation behavior options dictionary.
             Supported keys:

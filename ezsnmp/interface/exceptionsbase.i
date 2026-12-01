@@ -2,6 +2,7 @@
 %feature("autodoc", "0");
 
 %{
+#include <stdexcept>
 #include "exceptionsbase.h"
 
 static PyObject *pGenericErrorBase;
@@ -97,6 +98,15 @@ PyModule_AddObject(m, "PacketErrorBase", pPacketErrorBase);
     SWIG_fail;
     } catch (const GenericErrorBase& e) {
     PyErr_SetString(pGenericErrorBase, const_cast<char*>(e.what()));
+    SWIG_fail;
+    } catch (const std::invalid_argument& e) {
+    PyErr_SetString(PyExc_ValueError, e.what());
+    SWIG_fail;
+    } catch (const std::out_of_range& e) {
+    PyErr_SetString(PyExc_IndexError, e.what());
+    SWIG_fail;
+    } catch (const std::exception& e) {
+    PyErr_SetString(PyExc_RuntimeError, e.what());
     SWIG_fail;
     }
 };

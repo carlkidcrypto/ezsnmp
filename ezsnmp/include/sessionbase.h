@@ -151,7 +151,8 @@ class SessionBase {
     * @param escape_quotes_in_indexes Shell-escape quote marks in OIDs (-O E) (default: false).
     * @param extended_index_format Print extended index format [x1][x2] (-O X) (default: false).
     * @param dont_print_units Do not print UNITS suffix (-O U) (default: false).
-    * @param output_precision Printf format string for output precision (-O p) (default: "").
+    * @param output_precision Net-SNMP precision fragment for float/double output (-O p), e.g.
+    * ".2" (complete printf formats like "%.2f" are automatically normalized) (default: "").
     * @param regex_oid_matching Use regex matching for OID labels (-I b) (default: false).
     * @param ignore_display_hints Do not apply DISPLAY-HINT (-I h) (default: false).
     * @param dont_check_range Do not check values for ranges on send (-I r) (default: false).
@@ -160,9 +161,14 @@ class SessionBase {
     * false).
     * @param oid_suffix Append suffix to OIDs (-I s) (default: "").
     * @param oid_prefix Prepend prefix to OIDs (-I S) (default: "").
-    * @param mib_allow_underline Allow underline characters in MIB labels (-P u) (default: false).
-    * @param mib_comment_to_eol Treat '--' as comment to end of line (-P c) (default: false).
-    * @param mib_replace_with_latest Replace objects from latest MIB module (-P R) (default: false).
+    * @param mib_allow_underline Allow underline characters in MIB labels (-P u; applied before
+    * initial MIB loading and triggers a MIB reload when differing across sessions) (default:
+    * false).
+    * @param mib_comment_to_eol Treat '--' as comment to end of line (-P c; applied before initial
+    * MIB loading and triggers a MIB reload when differing across sessions) (default: false).
+    * @param mib_replace_with_latest Replace objects from latest MIB module (-P R; applied before
+    * initial MIB loading and triggers a MIB reload when differing across sessions) (default:
+    * false).
     * @param non_repeaters Set non-repeaters to <NUM> (-C n<NUM>) (default: ""). Only applies to
     * GETBULK PDUs.
     * @param walk_dont_check_lexicographic Do not check if returned OIDs are increasing (-C c)

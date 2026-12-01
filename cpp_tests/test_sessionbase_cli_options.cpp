@@ -257,7 +257,7 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    EXPECT_TRUE(has_pair("-O", "E"));
    EXPECT_TRUE(has_pair("-O", "X"));
    EXPECT_TRUE(has_pair("-O", "U"));
-   EXPECT_TRUE(has_pair("-Op", "%.2f"));
+   EXPECT_TRUE(has_pair("-Op", ".2"));
    EXPECT_TRUE(has_pair("-I", "b"));
    EXPECT_TRUE(has_pair("-I", "h"));
    EXPECT_TRUE(has_pair("-I", "r"));

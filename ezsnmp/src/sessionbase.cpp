@@ -514,8 +514,11 @@ void SessionBase::populate_args(SnmpOperation op) {
    };
    append_bool_flags(output_bool_flags);
    if (!m_output_precision.empty()) {
-      m_args.push_back(CML_PARAM_LOOKUP["output_precision"]);
-      m_args.push_back(m_output_precision);
+      std::string const normalized_precision = normalize_output_precision(m_output_precision);
+      if (!normalized_precision.empty()) {
+         m_args.push_back(CML_PARAM_LOOKUP["output_precision"]);
+         m_args.push_back(normalized_precision);
+      }
    }
 
    // Handle -I input options

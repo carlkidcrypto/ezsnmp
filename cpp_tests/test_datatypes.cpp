@@ -400,6 +400,21 @@ TEST_F(ResultConvertedValueTest, HandlesOctetStringConversion) {
    EXPECT_TRUE(std::get<std::vector<unsigned char>>(converted_empty).empty());
 }
 
+TEST_F(ResultConvertedValueTest, HandlesHexStringWithAsciiTextAnnotation) {
+   // Single-line Net-SNMP -Ox -OT output
+   auto converted = result_obj._make_converted_value("Hex-STRING", "48 65 6C 6C 6F  [Hello]");
+   ASSERT_TRUE(std::holds_alternative<std::vector<unsigned char>>(converted));
+   std::vector<unsigned char> expected = {'H', 'e', 'l', 'l', 'o'};
+   EXPECT_EQ(std::get<std::vector<unsigned char>>(converted), expected);
+
+   // Multi-line Net-SNMP -Ox -OT output with brackets inside ASCII annotation
+   auto multiline =
+       result_obj._make_converted_value("Hex-STRING", "41 5B 42  [A[B]\n43 44     [CD]");
+   ASSERT_TRUE(std::holds_alternative<std::vector<unsigned char>>(multiline));
+   std::vector<unsigned char> expected_multi = {'A', '[', 'B', 'C', 'D'};
+   EXPECT_EQ(std::get<std::vector<unsigned char>>(multiline), expected_multi);
+}
+
 TEST_F(ResultConvertedValueTest, HandlesIpAddressConversionError) {
    auto converted = result_obj._make_converted_value("IpAddress", "invalid.ip.address");
    EXPECT_EQ(std::get<std::string>(converted), "invalid.ip.address");

@@ -126,7 +126,7 @@ void snmptrap_optProc(int argc, char *const *argv, int opt) {
 
 int snmptrap(std::vector<std::string> const &args, std::string const &init_app_name) {
    // Reference-counted initialization: only first thread calls init_snmp
-   netsnmp_thread_init(init_app_name);
+   netsnmp_thread_init(init_app_name, args);
 
    int argc;
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -167,6 +167,7 @@ int snmptrap(std::vector<std::string> const &args, std::string const &init_app_n
       inform = 1;
    }
 
+   SessionInputOptions input_opts{};
    // Serialize Net-SNMP global setup: snmp_parse_args modifies shared Net-SNMP
    // global state (option parsing, DS library settings).
    {
@@ -175,9 +176,11 @@ int snmptrap(std::vector<std::string> const &args, std::string const &init_app_n
       /** parse args (also initializes session) */
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
+      InputOptionsResetGuard input_reset_guard;
       snmptrap_optproc_error.clear();
       arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmptrap_optProc,
                               snmptrap_optproc_error);
+      input_opts = capture_net_snmp_input_options();
    }
 
    session.callback = snmp_input;
@@ -273,6 +276,7 @@ int snmptrap(std::vector<std::string> const &args, std::string const &init_app_n
          name_length = MAX_OID_LEN;
          {
             std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+            ScopedInputOptions input_scope(input_opts);
             if (!snmp_parse_oid(argv[arg], name, &name_length)) {
                snmp_perror_exception(argv[arg]);
                goto out;
@@ -333,13 +337,17 @@ int snmptrap(std::vector<std::string> const &args, std::string const &init_app_n
          snprintf(csysuptime, sizeof csysuptime, "%ld", sysuptime);
          trap = csysuptime;
       }
-      snmp_add_var(pdu, objid_sysuptime, OID_LENGTH(objid_sysuptime), 't', trap);
-      if (++arg == argc) {
-         throw GenericErrorBase("Missing trap-oid parameter\n");
-      }
-      if (snmp_add_var(pdu, objid_snmptrap, OID_LENGTH(objid_snmptrap), 'o', argv[arg]) != 0) {
-         snmp_perror_exception(argv[arg]);
-         goto out;
+      {
+         std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+         ScopedInputOptions input_scope(input_opts);
+         snmp_add_var(pdu, objid_sysuptime, OID_LENGTH(objid_sysuptime), 't', trap);
+         if (++arg == argc) {
+            throw GenericErrorBase("Missing trap-oid parameter\n");
+         }
+         if (snmp_add_var(pdu, objid_snmptrap, OID_LENGTH(objid_snmptrap), 'o', argv[arg]) != 0) {
+            snmp_perror_exception(argv[arg]);
+            goto out;
+         }
       }
    }
    arg++;
@@ -352,14 +360,15 @@ int snmptrap(std::vector<std::string> const &args, std::string const &init_app_n
       name_length = MAX_OID_LEN;
       {
          std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+         ScopedInputOptions input_scope(input_opts);
          if (!snmp_parse_oid(argv[arg - 3], name, &name_length)) {
             snmp_perror_exception(argv[arg - 3]);
             goto out;
          }
-      }
-      if (snmp_add_var(pdu, name, name_length, argv[arg - 2][0], argv[arg - 1]) != 0) {
-         snmp_perror_exception(argv[arg - 3]);
-         goto out;
+         if (snmp_add_var(pdu, name, name_length, argv[arg - 2][0], argv[arg - 1]) != 0) {
+            snmp_perror_exception(argv[arg - 3]);
+            goto out;
+         }
       }
    }
 

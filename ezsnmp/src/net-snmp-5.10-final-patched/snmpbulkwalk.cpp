@@ -178,7 +178,7 @@ void snmpbulkwalk_optProc(int, char *const *, int opt) {
 std::vector<Result> snmpbulkwalk(std::vector<std::string> const &args,
                                  std::string const &init_app_name) {
    // Reference-counted initialization: only first thread calls init_snmp
-   netsnmp_thread_init(init_app_name);
+   netsnmp_thread_init(init_app_name, args);
 
    int argc;
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -208,6 +208,7 @@ std::vector<Result> snmpbulkwalk(std::vector<std::string> const &args,
 
    // Captured application-level flags (set under setup mutex, used after)
    int include_requested, print_statistics, dont_check_lexicographic;
+   SessionInputOptions input_opts{};
 
    // Serialize Net-SNMP global setup: resetting DS flags and parsing arguments
    // both modify shared Net-SNMP global state.
@@ -219,6 +220,7 @@ std::vector<Result> snmpbulkwalk(std::vector<std::string> const &args,
       netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_PRINT_STATISTICS, 0);
       netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_DONT_CHECK_LEXICOGRAPHIC,
                              0);
+      InputOptionsResetGuard input_reset_guard;
 
       /*
        * get the common command line arguments
@@ -237,6 +239,7 @@ std::vector<Result> snmpbulkwalk(std::vector<std::string> const &args,
           netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_PRINT_STATISTICS);
       dont_check_lexicographic = netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID,
                                                         NETSNMP_DS_WALK_DONT_CHECK_LEXICOGRAPHIC);
+      input_opts = capture_net_snmp_input_options();
    }
 
    /*
@@ -249,6 +252,7 @@ std::vector<Result> snmpbulkwalk(std::vector<std::string> const &args,
       rootlen = MAX_OID_LEN;
       {
          std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+         ScopedInputOptions input_scope(input_opts);
          if (snmp_parse_oid(argv[arg], root, &rootlen) == NULL) {
             snmp_perror_exception(argv[arg]);
          }

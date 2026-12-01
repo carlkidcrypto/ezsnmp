@@ -116,7 +116,7 @@
 +std::vector<Result> snmpwalk(std::vector<std::string> const &args,
 +                             std::string const &init_app_name) {
 +   // Reference-counted initialization: only first thread calls init_snmp
-+   netsnmp_thread_init(init_app_name);
++   netsnmp_thread_init(init_app_name, args);
 +
 +   int argc;
 +   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -128,7 +128,7 @@
      netsnmp_pdu    *pdu, *response;
      netsnmp_variable_list *vars;
      int             arg;
-@@ -187,49 +187,55 @@
+@@ -187,49 +187,58 @@
      int             running;
      int             status = STAT_ERROR;
      int             check;
@@ -150,6 +150,7 @@
 +   // Captured application-level flags (set under setup mutex, used after)
 +   int include_requested, print_statistics, dont_check_lexicographic;
 +   int time_results, dont_get_requested, time_results_single;
++   SessionInputOptions input_opts{};
  
 -    netsnmp_ds_register_config(ASN_BOOLEAN, "snmpwalk", "printStatistics",
 -			       NETSNMP_DS_APPLICATION_ID, 
@@ -170,6 +171,7 @@
 +      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS, 0);
 +      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_DONT_GET_REQUESTED, 0);
 +      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS_SINGLE, 0);
++      InputOptionsResetGuard input_reset_guard;
  
 -    netsnmp_ds_register_config(ASN_BOOLEAN, "snmpwalk", "timeResults",
 -                               NETSNMP_DS_APPLICATION_ID,
@@ -213,15 +215,17 @@
 +          netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_DONT_GET_REQUESTED);
 +      time_results_single =
 +          netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS_SINGLE);
++      input_opts = capture_net_snmp_input_options();
      }
  
      /*
-@@ -240,10 +246,12 @@
+@@ -240,10 +249,13 @@
           * specified on the command line 
           */
          rootlen = MAX_OID_LEN;
 +      {
 +         std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
++         ScopedInputOptions input_scope(input_opts);
          if (snmp_parse_oid(argv[arg], root, &rootlen) == NULL) {
 -            snmp_perror(argv[arg]);
 -            goto out;
@@ -231,12 +235,13 @@
      } else {
          /*
           * use default value 
-@@ -259,10 +267,12 @@
+@@ -259,10 +271,13 @@
       */
      if ( end_name ) {
          end_len = MAX_OID_LEN;
 +      {
 +         std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
++         ScopedInputOptions input_scope(input_opts);
          if (snmp_parse_oid(end_name, end_oid, &end_len) == NULL) {
 -            snmp_perror(end_name);
 -            goto out;
@@ -246,7 +251,7 @@
      } else {
          memmove(end_oid, root, rootlen*sizeof(oid));
          end_len = rootlen;
-@@ -272,13 +282,12 @@
+@@ -272,13 +287,12 @@
      /*
       * open an SNMP session 
       */
@@ -263,7 +268,7 @@
      }
  
      /*
-@@ -289,17 +298,19 @@
+@@ -289,17 +303,19 @@
  
      running = 1;
  
@@ -291,7 +296,7 @@
      while (running) {
          /*
           * create PDU for GETNEXT request and add object name to request 
-@@ -310,20 +321,23 @@
+@@ -310,20 +326,23 @@
          /*
           * do the request 
           */
@@ -322,7 +327,7 @@
                          /*
                           * not part of this subtree 
                           */
-@@ -331,80 +345,75 @@
+@@ -331,80 +350,75 @@
                          continue;
                      }
                      numprinted++;
@@ -440,7 +445,7 @@
  
      if (numprinted == 0 && status == STAT_SUCCESS) {
          /*
-@@ -412,26 +421,28 @@
+@@ -412,26 +426,28 @@
           * pointed at an only existing instance.  Attempt a GET, just
           * for get measure. 
           */

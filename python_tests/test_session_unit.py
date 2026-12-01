@@ -596,3 +596,14 @@ def test_session_legacy_positional_args_and_errors():
 
     with pytest.raises(TypeError, match="multiple values for argument 'hostname'"):
         Session("127.0.0.1", hostname="localhost")
+
+
+def test_session_grouped_options_invalid_key_and_bool_raise_value_error():
+    import pytest
+    from ezsnmp import Session
+
+    with pytest.raises(ValueError, match="Unknown option 'hostnmae'"):
+        Session(connection_options={"hostnmae": "localhost"})
+
+    with pytest.raises(ValueError, match="Invalid boolean value"):
+        Session(mib_and_output_options={"print_full_oids": "not_a_bool"})

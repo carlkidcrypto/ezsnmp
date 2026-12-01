@@ -53,25 +53,44 @@ Result::ConvertedValue Result::_make_converted_value(std::string const& type,
           [](std::string const& s) { return static_cast<uint64_t>(std::stoull(s)); });
    } else if (type_lower == "hex-string") {
       std::vector<unsigned char> byte_vector;
-      std::stringstream ss(value);
-      std::string byte_str;
 
       // Handle empty value specifically for Hex-STRING as an empty vector
       if (value.empty() || std::all_of(value.begin(), value.end(), ::isspace)) {
          return byte_vector; // Return empty vector for empty/whitespace-only input
       }
 
-      while (ss >> byte_str) {
-         if (byte_str.length() > 2 ||
-             byte_str.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
-            return type + " Conversion Error: Malformed hex part '" + byte_str + "'";
+      // Parse line-by-line so Net-SNMP -O T ASCII annotations (e.g.
+      // "48 65 6C 6C 6F  [Hello]") are stripped before hex byte parsing while
+      // Result::value preserves the full display text.
+      std::istringstream line_stream(value);
+      std::string line;
+      while (std::getline(line_stream, line)) {
+         while (!line.empty() &&
+                (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) {
+            line.pop_back();
+         }
+         if (!line.empty() && line.back() == ']') {
+            size_t const open_bracket = line.find('[');
+            if (open_bracket != std::string::npos && open_bracket > 0 &&
+                (line[open_bracket - 1] == ' ' || line[open_bracket - 1] == '\t')) {
+               line.erase(open_bracket);
+            }
          }
 
-         unsigned int byte_value;
-         std::stringstream converter;
-         converter << std::hex << byte_str;
-         converter >> byte_value;
-         byte_vector.push_back(static_cast<unsigned char>(byte_value));
+         std::istringstream ss(line);
+         std::string byte_str;
+         while (ss >> byte_str) {
+            if (byte_str.length() > 2 ||
+                byte_str.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+               return type + " Conversion Error: Malformed hex part '" + byte_str + "'";
+            }
+
+            unsigned int byte_value = 0;
+            std::stringstream converter;
+            converter << std::hex << byte_str;
+            converter >> byte_value;
+            byte_vector.push_back(static_cast<unsigned char>(byte_value));
+         }
       }
       return byte_vector;
 
