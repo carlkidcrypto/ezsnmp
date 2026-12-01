@@ -18,6 +18,14 @@ Scripts overview
     ``.github/workflows/integration_tests.yml``), parses the embedded performance and
     file-descriptor markdown tables, and writes all eight CSV files plus the RST report.
 
+``collect_valgrind_history.py``
+    **Valgrind history collector.**  Scans GitHub PR comments tagged
+    ``<!-- ezsnmp-homebrew-valgrind -->`` (posted by ``github-actions[bot]`` via
+    ``.github/workflows/tests_homebrew.yml``), parses native leak-check verdicts,
+    ``LEAK SUMMARY:`` byte counts, ``ERROR SUMMARY:`` counts, and raw workflow
+    artifact links, and writes ``data/valgrind_results_history_overview.csv``,
+    ``data/valgrind_results_history_raw.csv``, and ``analysis/valgrind_results_history.rst``.
+
 ``update_recent_slice.py``
     **Utility script.**  Re-derives ``data/integration_test_results_history_recent_N.csv``
     from the canonical ``data/integration_test_results_history_overview.csv``.
@@ -27,7 +35,7 @@ Scripts overview
 Requirements
 ------------
 
-* Python 3.9+ (standard library only — no third-party packages needed)
+* Python 3.11+ (standard library only — no third-party packages needed)
 * A GitHub personal access token with ``repo`` scope (or ``public_repo`` for
   public repos) stored in the ``GITHUB_TOKEN`` environment variable, or passed
   via ``--token``.
