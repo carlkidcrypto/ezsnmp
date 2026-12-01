@@ -438,7 +438,13 @@ class StderrCaptureGuard {
 #endif
    }
 
-   ~StderrCaptureGuard() { restore_and_read(); }
+   ~StderrCaptureGuard() noexcept {
+      if (m_active) {
+         m_active = false;
+         restore_stderr_fd();
+      }
+      cleanup_fds();
+   }
 
    std::string finish() { return restore_and_read(); }
 
@@ -450,7 +456,7 @@ class StderrCaptureGuard {
    int m_saved_fd = -1;
    bool m_active = false;
 
-   void cleanup_fds() {
+   void cleanup_fds() noexcept {
 #ifdef _WIN32
       if (m_pipe[0] >= 0) {
          _close(m_pipe[0]);
@@ -480,11 +486,7 @@ class StderrCaptureGuard {
 #endif
    }
 
-   std::string restore_and_read() {
-      if (!m_active) {
-         return "";
-      }
-      m_active = false;
+   void restore_stderr_fd() noexcept {
       std::fflush(stderr);
 #ifdef _WIN32
       _dup2(m_saved_fd, _fileno(stderr));
@@ -495,6 +497,14 @@ class StderrCaptureGuard {
       close(m_saved_fd);
       m_saved_fd = -1;
 #endif
+   }
+
+   std::string restore_and_read() {
+      if (!m_active) {
+         return "";
+      }
+      m_active = false;
+      restore_stderr_fd();
       std::string captured;
       char buf[512];
 #ifdef _WIN32
