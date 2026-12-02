@@ -13,9 +13,58 @@
 %template(_result_list) std::vector<Result>;
 %template(_string_map) std::map<std::string, std::string>;
 
+// Re-apply fast vector typemaps after %template instantiations so SWIG's
+// default std_vector.i typemaps do not override them.
+EZSNMP_FAST_VECTOR_TYPEMAPS
+
 %{
 #include "sessionbase.h"
 %}
+
+// Disable GIL release/reacquire churn on non-blocking SessionBase accessors.
+// Blocking SNMP I/O (SessionBase ctor, _close, get, get_next, walk, bulk_get,
+// bulk_walk, set) and SNMPv3 credential setters (_set_auth_protocol through
+// _set_boots_time, which acquire g_snmp_v3_operation_mutex via SnmpV3SetterGuard)
+// continue to release the GIL under SWIG -threads.
+%nothread SessionBase::_get_args;
+%nothread SessionBase::_get_hostname;
+%nothread SessionBase::_get_port_number;
+%nothread SessionBase::_get_version;
+%nothread SessionBase::_get_community;
+%nothread SessionBase::_get_auth_protocol;
+%nothread SessionBase::_get_auth_passphrase;
+%nothread SessionBase::_get_security_engine_id;
+%nothread SessionBase::_get_context_engine_id;
+%nothread SessionBase::_get_security_level;
+%nothread SessionBase::_get_context;
+%nothread SessionBase::_get_security_username;
+%nothread SessionBase::_get_privacy_protocol;
+%nothread SessionBase::_get_privacy_passphrase;
+%nothread SessionBase::_get_boots_time;
+%nothread SessionBase::_get_retries;
+%nothread SessionBase::_get_timeout;
+%nothread SessionBase::_get_load_mibs;
+%nothread SessionBase::_get_mib_directories;
+%nothread SessionBase::_get_print_enums_numerically;
+%nothread SessionBase::_get_print_full_oids;
+%nothread SessionBase::_get_print_oids_numerically;
+%nothread SessionBase::_get_print_timeticks_numerically;
+%nothread SessionBase::_get_print_hex_strings;
+%nothread SessionBase::_get_set_max_repeaters_to_num;
+%nothread SessionBase::_set_hostname;
+%nothread SessionBase::_set_port_number;
+%nothread SessionBase::_set_version;
+%nothread SessionBase::_set_community;
+%nothread SessionBase::_set_retries;
+%nothread SessionBase::_set_timeout;
+%nothread SessionBase::_set_load_mibs;
+%nothread SessionBase::_set_mib_directories;
+%nothread SessionBase::_set_print_enums_numerically;
+%nothread SessionBase::_set_print_full_oids;
+%nothread SessionBase::_set_print_oids_numerically;
+%nothread SessionBase::_set_print_timeticks_numerically;
+%nothread SessionBase::_set_print_hex_strings;
+%nothread SessionBase::_set_max_repeaters_to_num;
 
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
