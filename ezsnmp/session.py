@@ -1,5 +1,4 @@
 from .sessionbase import SessionBase
-from .exceptions import _handle_error, GenericError
 from typing import Union
 
 
@@ -124,50 +123,41 @@ class Session(SessionBase):
         # Note that underlying SessionBase object depends on all parameters to be strings.
         # This is the case, since at the end of the day we are building a command line string
         # to pass to the NetSNMP command line tool.
-        try:
+        temp_version = "2c" if version == 2 else str(version)
 
-            temp_version = ""
-            if version == 2:
-                temp_version = "2c"
-            else:
-                temp_version = str(version)
+        # Initialize the SWIG-wrapped C++ SessionBase via super().__init__().
+        # This ensures that calling inherited methods like _get_context() directly
+        # on the Session object works correctly (fixes GitHub issue #656).
+        super().__init__(
+            hostname,
+            str(port_number),
+            temp_version,
+            community,
+            auth_protocol,
+            auth_passphrase,
+            security_engine_id,
+            context_engine_id,
+            security_level,
+            context,
+            security_username,
+            privacy_protocol,
+            privacy_passphrase,
+            boots_time,
+            str(retries),
+            str(timeout),
+            load_mibs,
+            mib_directories,
+            print_enums_numerically,
+            print_full_oids,
+            print_oids_numerically,
+            print_timeticks_numerically,
+            print_hex_strings,
+            "",  # Set to empty string here. We will set it in the bulk methods.
+        )
 
-            # Initialize the SWIG-wrapped C++ SessionBase via super().__init__().
-            # This ensures that calling inherited methods like _get_context() directly
-            # on the Session object works correctly (fixes GitHub issue #656).
-            super().__init__(
-                hostname,
-                str(port_number),
-                temp_version,
-                community,
-                auth_protocol,
-                auth_passphrase,
-                security_engine_id,
-                context_engine_id,
-                security_level,
-                context,
-                security_username,
-                privacy_protocol,
-                privacy_passphrase,
-                boots_time,
-                str(retries),
-                str(timeout),
-                load_mibs,
-                mib_directories,
-                print_enums_numerically,
-                print_full_oids,
-                print_oids_numerically,
-                print_timeticks_numerically,
-                print_hex_strings,
-                "",  # Set to empty string here. We will set it in the bulk methods.
-            )
-
-            # Track the closed state for __del__ and multiple closes
-            self._closed = False
-            self.__set_max_repeaters_to_num = str(set_max_repeaters_to_num)
-
-        except Exception as e:
-            _handle_error(e)
+        # Track the closed state for __del__ and multiple closes
+        self._closed = False
+        self.__set_max_repeaters_to_num = str(set_max_repeaters_to_num)
 
     def __enter__(self):
         """Enter the context manager, returning the session object."""
@@ -203,10 +193,7 @@ class Session(SessionBase):
         """Close the SNMP session and release resources."""
         if not self._closed:
             self._closed = True
-            try:
-                self._close_session()
-            except Exception as e:
-                _handle_error(e)
+            self._close_session()
 
     def _close_session(self):
         return super()._close()
@@ -250,10 +237,7 @@ class Session(SessionBase):
             ...     print("---")
         """
 
-        try:
-            return super().walk(oid)
-        except Exception as e:
-            _handle_error(e)
+        return super().walk(oid)
 
     def bulk_walk(self, oids=None):
         """
@@ -301,13 +285,11 @@ class Session(SessionBase):
             ...     print("---")
         """
 
+        if oids is None:
+            oids = []
+        self.set_max_repeaters_to_num = self.__set_max_repeaters_to_num
         try:
-            if oids is None:
-                oids = []
-            self.set_max_repeaters_to_num = self.__set_max_repeaters_to_num
             return self._bulk_walk(oids)
-        except Exception as e:
-            _handle_error(e)
         finally:
             self.set_max_repeaters_to_num = ""
 
@@ -356,14 +338,9 @@ class Session(SessionBase):
             ...     print("---")
         """
 
-        try:
-            if oids is None:
-                oids = []
-            if not oids:
-                return ()
-            return super().get(oids)
-        except Exception as e:
-            _handle_error(e)
+        if not oids:
+            return ()
+        return super().get(oids)
 
     def get_next(self, oids=None):
         """
@@ -403,14 +380,9 @@ class Session(SessionBase):
             ...     print("---")
         """
 
-        try:
-            if oids is None:
-                oids = []
-            if not oids:
-                return ()
-            return super().get_next(oids)
-        except Exception as e:
-            _handle_error(e)
+        if not oids:
+            return ()
+        return super().get_next(oids)
 
     def bulk_get(self, oids=None):
         """
@@ -452,13 +424,11 @@ class Session(SessionBase):
             ...     print("---")
         """
 
+        if oids is None:
+            oids = []
+        self.set_max_repeaters_to_num = self.__set_max_repeaters_to_num
         try:
-            if oids is None:
-                oids = []
-            self.set_max_repeaters_to_num = self.__set_max_repeaters_to_num
             return self._bulk_get(oids)
-        except Exception as e:
-            _handle_error(e)
         finally:
             self.set_max_repeaters_to_num = ""
 
@@ -511,14 +481,9 @@ class Session(SessionBase):
             ...     print("---")
         """
 
-        try:
-            if oids is None:
-                oids = []
-            if not oids:
-                return ()
-            return self._set(oids)
-        except Exception as e:
-            _handle_error(e)
+        if not oids:
+            return ()
+        return self._set(oids)
 
     def _set(self, oids):
         return super().set(oids)
