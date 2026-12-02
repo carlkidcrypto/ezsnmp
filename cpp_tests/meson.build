@@ -70,6 +70,7 @@ snmpgetnext_src = join_paths(snmp_source_dir, 'snmpgetnext.cpp')
 snmpset_src = join_paths(snmp_source_dir, 'snmpset.cpp')
 snmptranslate_src = join_paths(snmp_source_dir, 'snmptranslate.cpp')
 snmptrap_src = join_paths(snmp_source_dir, 'snmptrap.cpp')
+snmpusm_src = join_paths(snmp_source_dir, 'snmpusm.cpp')
 snmpwalk_src = join_paths(snmp_source_dir, 'snmpwalk.cpp')
 
 common_shim_sources = [
@@ -111,6 +112,7 @@ ezsnmp_shared_objs = static_library(
         snmpset_src,
         snmptranslate_src,
         snmptrap_src,
+        snmpusm_src,
         snmpwalk_src,
     ],
     include_directories: include_dirs,
@@ -233,6 +235,31 @@ test_snmptrap = executable(
     objects: ezsnmp_shared_objs.extract_objects([snmptrap_src] + common_shim_sources),
     include_directories: include_dirs,
     dependencies: common_deps
+)
+
+snmpusm_deps = common_deps
+if host_machine.system() != 'darwin'
+    snmpusm_crypto_dep = dependency('libcrypto', required: false)
+    if not snmpusm_crypto_dep.found()
+        snmpusm_crypto_dep = meson.get_compiler('cpp').find_library('crypto', required: false)
+    endif
+    snmpusm_deps += [snmpusm_crypto_dep]
+endif
+
+test_snmpusm = executable(
+    'test_snmpusm',
+    ['test_snmpusm.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpusm_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: snmpusm_deps
+)
+
+test_snmpusm_shim = executable(
+    'test_snmpusm_shim',
+    ['test_snmpusm_shim.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpusm_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: snmpusm_deps
 )
 
 test_snmpwalk = executable(
@@ -420,40 +447,47 @@ else
   test_env.set('MIBDIRS', '/usr/share/snmp/mibs:/usr/share/snmp/mibs/iana:/usr/share/snmp/mibs/ietf')
 endif
 
-test('datatypes_test', test_datatypes, env: test_env)
-test('helpers_test', test_helpers, env: test_env)
-test('thread_safety_test', test_thread_safety, env: test_env)
-test('sessionbase_test', test_sessionbase, env: test_env)
-test('sessionbase_parameters_test', test_sessionbase_parameters, env: test_env)
-test('sessionbase_v3_guard_shim_test', test_sessionbase_v3_guard_shim, env: test_env)
-test('snmpget_test', test_snmpget, env: test_env)
-test('snmpget_shim_test', test_snmpget_shim, env: test_env)
-test('snmpget_null_shim_test', test_snmpget_null_shim, env: test_env)
-test('snmpgetnext_test', test_snmpgetnext, env: test_env)
-test('snmpgetnext_shim_test', test_snmpgetnext_shim, env: test_env)
-test('snmpgetnext_null_shim_test', test_snmpgetnext_null_shim, env: test_env)
-test('snmpset_test', test_snmpset, env: test_env)
-test('snmpset_null_shim_test', test_snmpset_null_shim, env: test_env)
-test('snmpdf_test', test_snmpdf, env: test_env)
-test('snmptranslate_test', test_snmptranslate, env: test_env)
-test('snmptrap_test', test_snmptrap, env: test_env)
-test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120)
-test('snmpwalk_shim_test', test_snmpwalk_shim, env: test_env)
-test('snmpwalk_null_shim_test', test_snmpwalk_null_shim, env: test_env)
-test('snmpbulkget_test', test_snmpbulkget, env: test_env)
-test('snmpbulkget_shim_test', test_snmpbulkget_shim, env: test_env)
-test('snmpbulkget_null_shim_test', test_snmpbulkget_null_shim, env: test_env)
-test('snmpbulkwalk_test', test_snmpbulkwalk, env: test_env)
-test('snmpbulkwalk_shim_test', test_snmpbulkwalk_shim, env: test_env)
-test('snmpbulkwalk_null_shim_test', test_snmpbulkwalk_null_shim, env: test_env)
-test('exceptionsbase_test', test_exceptionsbase, env: test_env)
-test('helpers_session_perror_shim_test', test_helpers_session_perror_shim, env: test_env)
-test('helpers_branches_shim_test', test_helpers_branches_shim, env: test_env)
-test('helpers_single_sess_perror_shim_test', test_helpers_single_sess_perror_shim, env: test_env)
-test('helpers_snmp_perror_shim_test', test_helpers_snmp_perror_shim, env: test_env)
-test('helpers_connection_error_variants_shim_test', test_helpers_connection_error_variants_shim, env: test_env)
+# Apple Clang's gcov runtime does not lock shared .gcda files across concurrent
+# processes, so parallel test binaries sharing ezsnmp_shared_objs can corrupt
+# .gcda files and SIGSEGV at process exit on macOS coverage builds.
+tests_is_parallel = not (host_machine.system() == 'darwin' and get_option('b_coverage'))
+
+test('datatypes_test', test_datatypes, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_test', test_helpers, env: test_env, is_parallel: tests_is_parallel)
+test('thread_safety_test', test_thread_safety, env: test_env, is_parallel: tests_is_parallel)
+test('sessionbase_test', test_sessionbase, env: test_env, is_parallel: tests_is_parallel)
+test('sessionbase_parameters_test', test_sessionbase_parameters, env: test_env, is_parallel: tests_is_parallel)
+test('sessionbase_v3_guard_shim_test', test_sessionbase_v3_guard_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpget_test', test_snmpget, env: test_env, is_parallel: tests_is_parallel)
+test('snmpget_shim_test', test_snmpget_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpget_null_shim_test', test_snmpget_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpgetnext_test', test_snmpgetnext, env: test_env, is_parallel: tests_is_parallel)
+test('snmpgetnext_shim_test', test_snmpgetnext_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpgetnext_null_shim_test', test_snmpgetnext_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpset_test', test_snmpset, env: test_env, is_parallel: tests_is_parallel)
+test('snmpset_null_shim_test', test_snmpset_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmptrap_test', test_snmptrap, env: test_env, is_parallel: tests_is_parallel)
+test('snmpdf_test', test_snmpdf, env: test_env, is_parallel: tests_is_parallel)
+test('snmptranslate_test', test_snmptranslate, env: test_env, is_parallel: tests_is_parallel)
+test('snmpusm_test', test_snmpusm, env: test_env, is_parallel: tests_is_parallel)
+test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
+test('snmpwalk_shim_test', test_snmpwalk_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpwalk_null_shim_test', test_snmpwalk_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkget_test', test_snmpbulkget, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkget_shim_test', test_snmpbulkget_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkget_null_shim_test', test_snmpbulkget_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkwalk_test', test_snmpbulkwalk, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkwalk_shim_test', test_snmpbulkwalk_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpbulkwalk_null_shim_test', test_snmpbulkwalk_null_shim, env: test_env, is_parallel: tests_is_parallel)
+test('exceptionsbase_test', test_exceptionsbase, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_session_perror_shim_test', test_helpers_session_perror_shim, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_branches_shim_test', test_helpers_branches_shim, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_single_sess_perror_shim_test', test_helpers_single_sess_perror_shim, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_snmp_perror_shim_test', test_helpers_snmp_perror_shim, env: test_env, is_parallel: tests_is_parallel)
+test('helpers_connection_error_variants_shim_test', test_helpers_connection_error_variants_shim, env: test_env, is_parallel: tests_is_parallel)
 
 # New shim tests for coverage improvement
 foreach test_name, exe : new_shim_executables
-    test(test_name + '_test', exe, env: test_env)
+    test(test_name + '_test', exe, env: test_env, is_parallel: tests_is_parallel)
 endforeach

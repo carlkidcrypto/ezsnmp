@@ -170,17 +170,18 @@ jobs:
             export PKG_CONFIG_PATH="/tmp/netsnmp-5.10/lib/pkgconfig:$(brew --prefix net-snmp)/lib/pkgconfig:$(brew --prefix openssl@3)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
             export PATH="/tmp/netsnmp-5.10/bin:$(brew --prefix net-snmp)/bin:$(brew --prefix net-snmp)/sbin:$PATH"
           fi
-          COVERAGE_OPT=""
+          COVERAGE_OPT="-Db_coverage=false"
           if [ "$RUNNER_OS" = "Linux" ]; then
             COVERAGE_OPT="-Db_coverage=true"
           fi
           if [ -f "cpp_tests/build/build.ninja" ]; then
-            meson compile -C cpp_tests/build || (rm -rf cpp_tests/build && meson setup cpp_tests/build cpp_tests $COVERAGE_OPT && meson compile -C cpp_tests/build)
+            meson configure cpp_tests/build $COVERAGE_OPT && meson compile -C cpp_tests/build || (rm -rf cpp_tests/build && meson setup cpp_tests/build cpp_tests $COVERAGE_OPT && meson compile -C cpp_tests/build)
           else
             rm -rf cpp_tests/build
             meson setup cpp_tests/build cpp_tests $COVERAGE_OPT
             meson compile -C cpp_tests/build
           fi
+          find cpp_tests/build -name '*.gcda' -delete
           meson test -C cpp_tests/build --print-errorlogs
 
       - name: Upload C++ coverage to Codecov
