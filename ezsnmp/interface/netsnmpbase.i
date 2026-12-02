@@ -11,6 +11,10 @@
 %template(_string_list) std::vector<std::string>;
 %template(_result_list) std::vector<Result>;
 
+// Re-apply fast vector typemaps after %template instantiations so SWIG's
+// default std_vector.i typemaps do not override them.
+EZSNMP_FAST_VECTOR_TYPEMAPS
+
 %include "snmpbulkget.i"
 %include "snmpbulkwalk.i"
 %include "snmpget.i"
