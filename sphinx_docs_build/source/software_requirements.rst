@@ -65,7 +65,10 @@ agent.
 
 [SNMP-09] The system shall implement SNMP TRAP sending capability.
 
-[SNMP-10] The system shall implement ``snmptranslate`` OID translation and MIB
+[SNMP-10] The system shall implement ``snmpdf`` disk space usage reporting
+via HOST-RESOURCES-MIB and UCD-SNMP-MIB.
+
+[SNMP-11] The system shall implement ``snmptranslate`` OID translation and MIB
 query capability.
 
 Python API
@@ -79,8 +82,7 @@ automatically release resources on exit.
 
 [API-03] The system shall expose low-level functional wrappers (``snmpget``,
 ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``, ``snmpset``,
-``snmptranslate``, ``snmptrap``) that accept raw Net-SNMP CLI-style argument
-lists.
+``snmpdf``, ``snmptranslate``, ``snmptrap``) that accept raw Net-SNMP CLI-style argument lists.
 
 [API-04] Each SNMP operation shall return results as a sequence of ``Result`` objects containing the
 following fields: ``oid``, ``index``, ``type``, ``value``, and ``converted_value``.
@@ -129,10 +131,10 @@ and ``UnknownObjectIDError``.
 [ERR-03] The system shall handle all internal operational, parsing, parameter
 validation, and Net-SNMP CLI-style errors across all core C++ operations
 (``snmpget``, ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``,
-``snmpset``, ``snmptranslate``, and ``snmptrap``) by throwing typed C++
-exceptions (such as ``GenericErrorBase``, ``ParseErrorBase``, or
-``PacketErrorBase``) that propagate directly into Python exceptions, eliminating
-calls to ``printf``, ``fprintf(stderr, ...)``, and process ``exit()``.
+``snmpset``, ``snmpdf``, ``snmptranslate``, and ``snmptrap``) by throwing typed C++ exceptions
+(such as ``GenericErrorBase``, ``ParseErrorBase``, or ``PacketErrorBase``) that
+propagate directly into Python exceptions, eliminating calls to ``printf``,
+``fprintf(stderr, ...)``, and process ``exit()``.
 
 [ERR-04] The system shall provide centralized C++ error helper functions
 (``throw_type_value_error``, ``throw_missing_value_error``, ``throw_generic_error_from_snmp``) to
