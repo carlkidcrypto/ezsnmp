@@ -64,6 +64,7 @@ thread_safety_src = join_paths(snmp_source_dir, '../thread_safety.cpp')
 sessionbase_src = join_paths(snmp_source_dir, '../sessionbase.cpp')
 snmpbulkget_src = join_paths(snmp_source_dir, 'snmpbulkget.cpp')
 snmpbulkwalk_src = join_paths(snmp_source_dir, 'snmpbulkwalk.cpp')
+snmpdf_src = join_paths(snmp_source_dir, 'snmpdf.cpp')
 snmpget_src = join_paths(snmp_source_dir, 'snmpget.cpp')
 snmpgetnext_src = join_paths(snmp_source_dir, 'snmpgetnext.cpp')
 snmpset_src = join_paths(snmp_source_dir, 'snmpset.cpp')
@@ -104,6 +105,7 @@ ezsnmp_shared_objs = static_library(
         sessionbase_src,
         snmpbulkget_src,
         snmpbulkwalk_src,
+        snmpdf_src,
         snmpget_src,
         snmpgetnext_src,
         snmpset_src,
@@ -229,6 +231,14 @@ test_snmpstatus_stat_error_shim = executable(
     'test_snmpstatus_stat_error_shim',
     ['test_snmpstatus_stat_error_shim.cpp'],
     objects: ezsnmp_shared_objs.extract_objects([snmpstatus_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmpdf = executable(
+    'test_snmpdf',
+    ['test_snmpdf.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpdf_src] + common_shim_sources),
     include_directories: include_dirs,
     dependencies: common_deps
 )
@@ -440,6 +450,7 @@ test('snmpgetnext_shim_test', test_snmpgetnext_shim, env: test_env)
 test('snmpgetnext_null_shim_test', test_snmpgetnext_null_shim, env: test_env)
 test('snmpset_test', test_snmpset, env: test_env)
 test('snmpset_null_shim_test', test_snmpset_null_shim, env: test_env)
+test('snmpdf_test', test_snmpdf, env: test_env)
 test('snmpstatus_test', test_snmpstatus, env: test_env)
 test('snmpstatus_parse_args_shim_test', test_snmpstatus_parse_args_shim, env: test_env)
 test('snmpstatus_stat_error_shim_test', test_snmpstatus_stat_error_shim, env: test_env)
