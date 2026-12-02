@@ -296,6 +296,27 @@ class Session(SessionBase):
         """
         return super()._get_args()
 
+    @property
+    def non_repeaters(self):
+        """Get the number of non-repeaters for GETBULK PDUs.
+
+        :type: str
+        """
+        return super()._get_non_repeaters()
+
+    @non_repeaters.setter
+    def non_repeaters(self, value: Union[str, int]):
+        """Set the number of non-repeaters for GETBULK PDUs.
+
+        Accepts either ``str`` or ``int`` and normalizes to ``str`` before
+        delegating to ``SessionBase._set_non_repeaters``.
+
+        :param value: The number of non-repeaters. Only applies to bulk_walk
+            and bulk_get operations.
+        :type value: Union[str, int]
+        """
+        super()._set_non_repeaters(str(value))
+
     def close(self):
         """Close the SNMP session and release resources."""
         if not self._closed:

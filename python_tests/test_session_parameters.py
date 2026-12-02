@@ -892,7 +892,7 @@ def test_session_new_output_input_mib_cli_args():
         "-O",
         "a",
         "-Op",
-        "%.3f",
+        ".3",
         "-I",
         "b",
         "-Is",
