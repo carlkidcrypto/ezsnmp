@@ -148,12 +148,17 @@ def test_gather_macos_configuration_uses_explicit_netsnmp_config(
 
     cfg = build_utils.gather_build_configuration()
 
-    assert cfg["incdirs"] == ["ezsnmp/include/", "/custom/openssl/include"]
+    assert cfg["incdirs"] == [
+        "ezsnmp/include/",
+        "/opt/homebrew/Cellar/ezsnmp/2.5.0/include",
+        "/custom/openssl/include",
+    ]
     assert cfg["libdirs"] == [
         "/custom/openssl/lib",
         "/opt/homebrew/Cellar/ezsnmp/2.5.0/lib",
     ]
     assert cfg["libs"] == ["netsnmp", "crypto"]
+    assert cfg["extra_objects"] == []
     assert cfg["system_netsnmp_version"] == "5.10.rc1"
     assert cfg["homebrew_netsnmp_version"] is None
 

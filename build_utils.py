@@ -437,6 +437,7 @@ def gather_windows_build_configuration():
     return {
         "compile_args": compile_args,
         "link_args": [],
+        "extra_objects": [],
         "libs": libraries,
         "libdirs": library_dirs + openssl_library_dirs,
         "incdirs": ["ezsnmp/include/"] + include_dirs + openssl_include_dirs,
@@ -467,7 +468,7 @@ def is_netsnmp_5_10_or_newer(version_str):
 
 
 def ensure_vendored_netsnmp_install(repo_root=None):
-    """Ensure Net-SNMP 5.10 is built from the shallow third_party/net-snmp sub-repo.
+    """Ensure Net-SNMP 5.10 is built statically from the shallow third_party/net-snmp sub-repo.
 
     Returns the path to the local ``net-snmp-config`` binary under
     ``third_party/net-snmp-install/bin/net-snmp-config``.
@@ -475,8 +476,9 @@ def ensure_vendored_netsnmp_install(repo_root=None):
     root = Path(repo_root).resolve() if repo_root else Path(__file__).resolve().parent
     install_prefix = root / "third_party" / "net-snmp-install"
     config_bin = install_prefix / "bin" / "net-snmp-config"
+    static_lib = install_prefix / "lib" / "libnetsnmp.a"
 
-    if config_bin.is_file() and os.access(config_bin, os.X_OK):
+    if config_bin.is_file() and os.access(config_bin, os.X_OK) and static_lib.is_file():
         try:
             ver = (
                 _default_check_output([str(config_bin), "--version"], stderr=DEVNULL)
@@ -502,6 +504,7 @@ def ensure_vendored_netsnmp_install(repo_root=None):
 
     env = os.environ.copy()
     env["PREFIX"] = str(install_prefix)
+    env["EZSNMP_NETSNMP_STATIC"] = "1"
     if hasattr(os, "geteuid") and os.geteuid() != 0:
         env["SKIP_PKG_INSTALL"] = "1"
 
@@ -509,6 +512,10 @@ def ensure_vendored_netsnmp_install(repo_root=None):
 
     if not (config_bin.is_file() and os.access(config_bin, os.X_OK)):
         raise RuntimeError(f"Vendored Net-SNMP 5.10 build did not produce {config_bin}")
+    if not static_lib.is_file():
+        raise RuntimeError(
+            f"Vendored Net-SNMP 5.10 static build did not produce {static_lib}"
+        )
     return str(config_bin)
 
 
@@ -527,9 +534,6 @@ def ensure_netsnmp_5_10_configuration(cfg, repo_root=None):
         return cfg
 
     config_bin = ensure_vendored_netsnmp_install(repo_root=repo_root)
-    install_prefix = str(Path(config_bin).resolve().parent.parent)
-    include_dir = os.path.join(install_prefix, "include")
-    lib_dir = os.path.join(install_prefix, "lib")
 
     prev_env = os.environ.get("EZSNMP_NETSNMP_CONFIG")
     os.environ["EZSNMP_NETSNMP_CONFIG"] = config_bin
@@ -540,14 +544,6 @@ def ensure_netsnmp_5_10_configuration(cfg, repo_root=None):
             os.environ.pop("EZSNMP_NETSNMP_CONFIG", None)
         else:
             os.environ["EZSNMP_NETSNMP_CONFIG"] = prev_env
-
-    if include_dir not in updated_cfg["incdirs"]:
-        updated_cfg["incdirs"].append(include_dir)
-    if lib_dir not in updated_cfg["libdirs"]:
-        updated_cfg["libdirs"].insert(0, lib_dir)
-    rpath_flag = f"-Wl,-rpath,{lib_dir}"
-    if rpath_flag not in updated_cfg["link_args"]:
-        updated_cfg["link_args"].append(rpath_flag)
 
     return updated_cfg
 
@@ -562,6 +558,7 @@ def gather_build_configuration():
     in_tree = False
     compile_args = ["/std:c++17", "/EHsc"] if platform == "win32" else ["-std=c++17"]
     link_args = []
+    extra_objects = []
     libs = []
     libdirs = []
     incdirs = []
@@ -682,20 +679,81 @@ def gather_build_configuration():
                     netsnmp_incdir = "/usr/include/net-snmp"
                     incdirs.append(netsnmp_incdir)
                     break
-        elif (
-            configured_net_snmp_cmd
-            and "third_party/net-snmp-install" in configured_net_snmp_cmd
-        ):
-            install_prefix = str(Path(configured_net_snmp_cmd).resolve().parent.parent)
-            vendored_inc = os.path.join(install_prefix, "include")
-            vendored_lib = os.path.join(install_prefix, "lib")
-            if vendored_inc not in incdirs:
-                incdirs.append(vendored_inc)
-            if vendored_lib not in libdirs:
-                libdirs.insert(0, vendored_lib)
-            rpath_flag = f"-Wl,-rpath,{vendored_lib}"
-            if rpath_flag not in link_args:
-                link_args.append(rpath_flag)
+        elif configured_net_snmp_cmd:
+            resolved_config = Path(configured_net_snmp_cmd).resolve()
+            if resolved_config.parent.name == "bin":
+                install_prefix = str(resolved_config.parent.parent)
+            else:
+                install_prefix = None
+                for directory in libdirs:
+                    dir_path = Path(directory)
+                    if dir_path.name in ("lib", "lib64"):
+                        install_prefix = str(dir_path.parent)
+                        break
+
+            is_vendored = "third_party/net-snmp-install" in str(
+                configured_net_snmp_cmd
+            ).replace("\\", "/")
+
+            if install_prefix:
+                prefix_inc = os.path.join(install_prefix, "include")
+                if (
+                    prefix_inc != "/usr/include"
+                    and prefix_inc not in incdirs
+                    and os.path.isdir(prefix_inc)
+                ):
+                    incdirs.append(prefix_inc)
+
+                shared_lib_name = (
+                    "libnetsnmp.dylib" if platform == "darwin" else "libnetsnmp.so"
+                )
+                candidate_libdirs = [
+                    os.path.join(install_prefix, "lib"),
+                    os.path.join(install_prefix, "lib64"),
+                ]
+                prefix_lib = next(
+                    (
+                        candidate
+                        for candidate in candidate_libdirs
+                        if os.path.isfile(os.path.join(candidate, "libnetsnmp.a"))
+                        or os.path.isfile(os.path.join(candidate, shared_lib_name))
+                    ),
+                    next(
+                        (
+                            candidate
+                            for candidate in candidate_libdirs
+                            if os.path.isdir(candidate)
+                        ),
+                        candidate_libdirs[0],
+                    ),
+                )
+
+                static_lib = os.path.join(prefix_lib, "libnetsnmp.a")
+                shared_lib = os.path.join(prefix_lib, shared_lib_name)
+
+                if os.path.isfile(static_lib) and (
+                    is_vendored or not os.path.isfile(shared_lib)
+                ):
+                    if static_lib not in extra_objects:
+                        extra_objects.append(static_lib)
+                    libs = [lib for lib in libs if lib != "netsnmp"]
+                else:
+                    if os.path.isdir(prefix_lib) and prefix_lib not in libdirs:
+                        libdirs.insert(0, prefix_lib)
+                    standard_libdirs = {
+                        "/lib",
+                        "/lib64",
+                        "/usr/lib",
+                        "/usr/lib64",
+                        "/usr/local/lib",
+                        "/usr/local/lib64",
+                    }
+                    if prefix_lib not in standard_libdirs and (
+                        is_vendored or os.path.isfile(shared_lib)
+                    ):
+                        rpath_flag = f"-Wl,-rpath,{prefix_lib}"
+                        if rpath_flag not in link_args:
+                            link_args.append(rpath_flag)
 
     openssl_include_dirs = split_env_list(
         get_first_env("EZSNMP_OPENSSL_INCLUDE_DIR", "OPENSSL_INCLUDE_DIR")
@@ -716,6 +774,7 @@ def gather_build_configuration():
         "in_tree": in_tree,
         "compile_args": compile_args,
         "link_args": link_args,
+        "extra_objects": extra_objects,
         "libs": libs,
         "libdirs": libdirs,
         "incdirs": incdirs,
