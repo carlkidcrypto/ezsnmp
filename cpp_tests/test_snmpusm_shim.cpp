@@ -13,6 +13,10 @@
 
 #if !defined(_WIN32)
 #include <dlfcn.h>
+#include <execinfo.h>
+#include <unistd.h>
+
+#include <csignal>
 #endif
 
 #include <cstring>
@@ -258,9 +262,21 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
    }
 }
 
+#if !defined(_WIN32)
+void sigsegv_backtrace_handler(int sig) {
+   void *frames[64];
+   int n = backtrace(frames, 64);
+   backtrace_symbols_fd(frames, n, STDERR_FILENO);
+   std::_Exit(128 + sig);
+}
+#endif
+
 class SnmpUsmShimTest : public ::testing::Test {
   protected:
    void SetUp() override {
+#if !defined(_WIN32)
+      std::signal(SIGSEGV, sigsegv_backtrace_handler);
+#endif
       g_dh_get_mode = DhGetMode::kSuccess;
       g_set_mode = SetMode::kSuccess;
    }
