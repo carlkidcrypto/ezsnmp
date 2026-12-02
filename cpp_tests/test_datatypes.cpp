@@ -766,3 +766,39 @@ TEST_F(ResultConvertedValueTest, HandlesDoubleConvertedValueToString) {
    // std::to_string of a double contains a decimal point
    EXPECT_NE(s.find('.'), std::string::npos);
 }
+
+// Test lowercase hex nibbles and single-nibble hex tokens
+TEST_F(ResultConvertedValueTest, HandlesLowercaseAndSingleNibbleHexString) {
+   auto converted = result_obj._make_converted_value("Hex-STRING", "0a ff b c 1d");
+   std::vector<unsigned char> expected = {0x0a, 0xff, 0x0b, 0x0c, 0x1d};
+   EXPECT_EQ(std::get<std::vector<unsigned char>>(converted), expected);
+}
+
+// Test malformed second nibble in a two-character hex token (valid first nibble, invalid second)
+TEST_F(ResultConvertedValueTest, HandlesHexStringMalformedSecondNibble) {
+   auto converted = result_obj._make_converted_value("Hex-STRING", "00 1G");
+   ASSERT_TRUE(std::holds_alternative<std::string>(converted));
+   EXPECT_EQ(std::get<std::string>(converted),
+             "Hex-STRING Conversion Error: Malformed hex part '1G'");
+}
+
+// Test leading whitespace before signed/unsigned numeric values
+TEST_F(ResultConvertedValueTest, HandlesNumericWithLeadingWhitespace) {
+   auto neg = result_obj._make_converted_value("INTEGER", "   -42");
+   EXPECT_EQ(std::get<int>(neg), -42);
+
+   auto pos = result_obj._make_converted_value("Gauge32", "\t 123 units");
+   EXPECT_EQ(std::get<uint32_t>(pos), 123U);
+}
+
+// Test non-numeric, empty, and unclosed parentheses in numeric values
+TEST_F(ResultConvertedValueTest, HandlesNonNumericAndUnclosedParentheses) {
+   auto second_paren = result_obj._make_converted_value("INTEGER", "foo(bar)(7)");
+   EXPECT_EQ(std::get<int>(second_paren), 7);
+
+   auto empty_paren = result_obj._make_converted_value("INTEGER", "  42 ()");
+   EXPECT_EQ(std::get<int>(empty_paren), 42);
+
+   auto unclosed_paren = result_obj._make_converted_value("INTEGER", "42 (123");
+   EXPECT_EQ(std::get<int>(unclosed_paren), 42);
+}
