@@ -95,7 +95,7 @@ for VERSION in "$@"; do
     # Use the same list of tools
     tools=(
         "snmpwalk" "snmpget" "snmpset" "snmptrap"
-        "snmpbulkwalk" "snmpbulkget" "snmpgetnext" "snmpdf"
+        "snmpbulkwalk" "snmpbulkget" "snmpgetnext" "snmpdf" "snmpusm"
     )
 
     # Change into the source directory to apply patches correctly
