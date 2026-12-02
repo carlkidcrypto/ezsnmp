@@ -1,43 +1,78 @@
 #include "datatypes.h"
 
 #include <algorithm>
-#include <cctype>   // For ::isspace, ::isxdigit
-#include <iomanip>  // For std::setfill, std::setw
-#include <iostream> // For debug prints
-#include <regex>    // For regex parsing of numeric values
-#include <sstream>
+#include <cctype> // For ::isspace, ::isdigit
 #include <string>
+#include <string_view>
+
+namespace {
+
+inline int hex_nibble(unsigned char c) noexcept {
+   if (c >= '0' && c <= '9') {
+      return c - '0';
+   }
+   if (c >= 'a' && c <= 'f') {
+      return 10 + (c - 'a');
+   }
+   if (c >= 'A' && c <= 'F') {
+      return 10 + (c - 'A');
+   }
+   return -1;
+}
+
+inline std::string_view extract_numeric_view(std::string_view val_str) noexcept {
+   // 1. Match first "(<digits>)" anywhere in val_str (e.g. "up(1)", "Timeticks: (60000) ...")
+   std::size_t pos = 0;
+   while ((pos = val_str.find('(', pos)) != std::string_view::npos) {
+      std::size_t const start = pos + 1;
+      std::size_t end = start;
+      while (end < val_str.size() && std::isdigit(static_cast<unsigned char>(val_str[end]))) {
+         ++end;
+      }
+      if (end > start && end < val_str.size() && val_str[end] == ')') {
+         return val_str.substr(start, end - start);
+      }
+      pos = start;
+   }
+
+   // 2. Match optional leading whitespace, optional '-', then one or more digits
+   std::size_t i = 0;
+   while (i < val_str.size() && std::isspace(static_cast<unsigned char>(val_str[i]))) {
+      ++i;
+   }
+   std::size_t const start = i;
+   if (i < val_str.size() && val_str[i] == '-') {
+      ++i;
+   }
+   std::size_t const digit_start = i;
+   while (i < val_str.size() && std::isdigit(static_cast<unsigned char>(val_str[i]))) {
+      ++i;
+   }
+   if (i > digit_start) {
+      return val_str.substr(start, i - start);
+   }
+
+   return val_str;
+}
+
+} // namespace
 
 Result::ConvertedValue Result::_make_converted_value(std::string const& type,
                                                      std::string const& value) {
    // Convert type to lower case for case-insensitive comparison
    std::string type_lower = type;
-   std::transform(type_lower.begin(), type_lower.end(), type_lower.begin(), ::tolower);
-
-   // Helper to extract numeric part from strings like "up(1)" or "60000 milli-seconds" or "42"
-   auto extract_numeric_value = [](std::string const& val_str) -> std::string {
-      std::smatch match;
-      // Try to match numbers inside parentheses, or just a number at the beginning
-      if (std::regex_search(val_str, match, std::regex("\\((\\d+)\\)"))) {
-         return match[1].str();
-      } else if (std::regex_search(val_str, match,
-                                   std::regex("^\\s*(-?\\d+)"))) { // Match optional leading space,
-                                                                   // optional minus, then digits
-         return match[1].str();
-      }
-      return val_str; // Fallback to direct value if no specific pattern matched
-   };
+   std::transform(type_lower.begin(), type_lower.end(), type_lower.begin(),
+                  [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
    // Helper lambda for numeric conversions to reduce code duplication
    auto convert_numeric = [&](auto stox_func) -> Result::ConvertedValue {
-      std::string numeric_str = extract_numeric_value(value);
-      if (numeric_str.empty()) {
-         if (value.empty()) {
-            return type + " Conversion Error: Empty value for numeric type";
-         }
+      std::string_view const numeric_view = extract_numeric_view(value);
+      if (numeric_view.empty() && value.empty()) {
+         return type + " Conversion Error: Empty value for numeric type";
       }
       try {
-         return stox_func(numeric_str);
+         // Numeric strings fit in SSO (<= 22 chars) so this avoids heap allocation.
+         return stox_func(std::string(numeric_view));
       } catch (std::exception const& e) {
          return type + " Conversion Error: " + e.what();
       }
@@ -53,25 +88,41 @@ Result::ConvertedValue Result::_make_converted_value(std::string const& type,
           [](std::string const& s) { return static_cast<uint64_t>(std::stoull(s)); });
    } else if (type_lower == "hex-string") {
       std::vector<unsigned char> byte_vector;
-      std::stringstream ss(value);
-      std::string byte_str;
+      std::size_t const n = value.size();
+      byte_vector.reserve(n / 3 + 1);
 
-      // Handle empty value specifically for Hex-STRING as an empty vector
-      if (value.empty() || std::all_of(value.begin(), value.end(), ::isspace)) {
-         return byte_vector; // Return empty vector for empty/whitespace-only input
-      }
-
-      while (ss >> byte_str) {
-         if (byte_str.length() > 2 ||
-             byte_str.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
-            return type + " Conversion Error: Malformed hex part '" + byte_str + "'";
+      std::size_t i = 0;
+      while (i < n) {
+         while (i < n && std::isspace(static_cast<unsigned char>(value[i]))) {
+            ++i;
          }
-
-         unsigned int byte_value;
-         std::stringstream converter;
-         converter << std::hex << byte_str;
-         converter >> byte_value;
-         byte_vector.push_back(static_cast<unsigned char>(byte_value));
+         if (i >= n) {
+            break;
+         }
+         std::size_t const tok_start = i;
+         while (i < n && !std::isspace(static_cast<unsigned char>(value[i]))) {
+            ++i;
+         }
+         std::size_t const tok_len = i - tok_start;
+         if (tok_len > 2) {
+            return type + " Conversion Error: Malformed hex part '" +
+                   value.substr(tok_start, tok_len) + "'";
+         }
+         int const hi = hex_nibble(static_cast<unsigned char>(value[tok_start]));
+         if (hi < 0) {
+            return type + " Conversion Error: Malformed hex part '" +
+                   value.substr(tok_start, tok_len) + "'";
+         }
+         unsigned char byte_val = static_cast<unsigned char>(hi);
+         if (tok_len == 2) {
+            int const lo = hex_nibble(static_cast<unsigned char>(value[tok_start + 1]));
+            if (lo < 0) {
+               return type + " Conversion Error: Malformed hex part '" +
+                      value.substr(tok_start, tok_len) + "'";
+            }
+            byte_val = static_cast<unsigned char>((hi << 4) | lo);
+         }
+         byte_vector.push_back(byte_val);
       }
       return byte_vector;
 
@@ -118,19 +169,25 @@ std::string Result::_converted_value_to_string() const {
           } else if constexpr (std::is_same_v<T, std::string>) {
              return arg;
           } else if constexpr (std::is_same_v<T, std::vector<unsigned char>>) {
-             // Convert bytes to hex string representation
-             std::ostringstream oss;
-             oss << "bytes[" << arg.size() << "]: ";
-             for (size_t i = 0; i < std::min(arg.size(), size_t(32)); ++i) {
-                oss << std::hex << std::setfill('0') << std::setw(2) << static_cast<int>(arg[i]);
-                if (i < std::min(arg.size(), size_t(32)) - 1) {
-                   oss << " ";
+             static constexpr char kHex[] = "0123456789abcdef";
+             std::size_t const shown = std::min(arg.size(), std::size_t(32));
+             std::string out;
+             out.reserve(16 + shown * 3 + 3);
+             out += "bytes[";
+             out += std::to_string(arg.size());
+             out += "]: ";
+             for (std::size_t i = 0; i < shown; ++i) {
+                if (i > 0) {
+                   out.push_back(' ');
                 }
+                unsigned char const b = arg[i];
+                out.push_back(kHex[b >> 4]);
+                out.push_back(kHex[b & 0x0F]);
              }
              if (arg.size() > 32) {
-                oss << "...";
+                out += "...";
              }
-             return oss.str();
+             return out;
           } else {
              return "<variant holds unexpected type>";
           }
