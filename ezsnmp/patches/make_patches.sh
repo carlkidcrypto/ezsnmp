@@ -53,6 +53,7 @@ for VERSION in "$@"; do
         "snmpgetnext"
         "snmpdf"
         "snmpstatus"
+        "snmpusm"
     )
 
     # 4. Loop through the tools and generate a versioned patch file for each

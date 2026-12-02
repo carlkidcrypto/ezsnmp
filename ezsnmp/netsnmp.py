@@ -3,6 +3,7 @@ from .netsnmpbase import (
     snmpbulkwalk as netsnmp_snmpbulkwalk,
     snmpdf as netsnmp_snmpdf,
     snmpstatus as netsnmp_snmpstatus,
+    snmpusm as netsnmp_snmpusm,
     snmpget as netsnmp_snmpget,
     snmpgetnext as netsnmp_snmpgetnext,
     snmpset as netsnmp_snmpset,
@@ -357,3 +358,40 @@ def snmpstatus(netsnmp_args=[], init_app_name="ezsnmp_snmpstatus"):
         >>> snmpstatus(["-v", "2c", "-c", "public", "localhost:11161"])
     """
     return netsnmp_snmpstatus(netsnmp_args, init_app_name)
+
+
+def snmpusm(netsnmp_args=[], init_app_name="ezsnmp_snmpusm"):
+    """
+    Perform an SNMPv3 USM user management operation using the provided arguments.
+
+    This function uses the `netsnmp_snmpusm` function to create, delete,
+    activate, deactivate, clone, or change keys/passphrases for SNMPv3 USM
+    users.
+
+    :param netsnmp_args: The arguments required for the snmpusm operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of status/output strings from the USM operation
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is `ConnectionErrorBase`
+    :raises GenericError: If the exception type is `GenericErrorBase`
+    :raises NoSuchInstanceError: If the exception type is `NoSuchInstanceErrorBase`
+    :raises NoSuchNameError: If the exception type is `NoSuchNameErrorBase`
+    :raises NoSuchObjectError: If the exception type is `NoSuchObjectErrorBase`
+    :raises PacketError: If the exception type is `PacketErrorBase`
+    :raises ParseError: If the exception type is `ParseErrorBase`
+    :raises TimeoutError: If the exception type is `TimeoutErrorBase`
+    :raises UndeterminedTypeError: If the exception type is `UndeterminedTypeErrorBase`
+    :raises UnknownObjectIDError: If the exception type is `UnknownObjectIDErrorBase`
+    :raises Exception: If the exception type does not match any of the above
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpusm
+        >>> snmpusm(["-v3", "-u", "admin", "-l", "authPriv", "-a", "SHA",
+        ...          "-A", "authpass1", "-x", "AES", "-X", "privpass1",
+        ...          "localhost", "create", "newuser", "admin"])
+        ('User successfully created.',)
+    """
+    return netsnmp_snmpusm(netsnmp_args, init_app_name)

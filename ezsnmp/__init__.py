@@ -39,6 +39,7 @@ from .netsnmp import (
     snmpset,
     snmpstatus,
     snmptrap,
+    snmpusm,
     snmpwalk,
 )
 from .session import Session
