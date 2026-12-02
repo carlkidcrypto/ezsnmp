@@ -7,7 +7,6 @@ from .netsnmpbase import (
     snmptrap as netsnmp_snmptrap,
     snmpwalk as netsnmp_snmpwalk,
 )
-from .exceptions import _handle_error
 
 
 def snmpget(netsnmp_args=[], init_app_name="ezsnmp_snmpget"):
@@ -47,11 +46,7 @@ def snmpget(netsnmp_args=[], init_app_name="ezsnmp_snmpget"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpget(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpget(netsnmp_args, init_app_name)
 
 
 def snmpgetnext(netsnmp_args=[], init_app_name="ezsnmp_snmpgetnext"):
@@ -91,11 +86,7 @@ def snmpgetnext(netsnmp_args=[], init_app_name="ezsnmp_snmpgetnext"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpgetnext(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpgetnext(netsnmp_args, init_app_name)
 
 
 def snmpwalk(netsnmp_args=[], init_app_name="ezsnmp_snmpwalk"):
@@ -135,11 +126,7 @@ def snmpwalk(netsnmp_args=[], init_app_name="ezsnmp_snmpwalk"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpwalk(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpwalk(netsnmp_args, init_app_name)
 
 
 def snmpbulkget(netsnmp_args=[], init_app_name="ezsnmp_snmpbulkget"):
@@ -179,11 +166,7 @@ def snmpbulkget(netsnmp_args=[], init_app_name="ezsnmp_snmpbulkget"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpbulkget(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpbulkget(netsnmp_args, init_app_name)
 
 
 def snmpbulkwalk(netsnmp_args=[], init_app_name="ezsnmp_snmpbulkwalk"):
@@ -223,11 +206,7 @@ def snmpbulkwalk(netsnmp_args=[], init_app_name="ezsnmp_snmpbulkwalk"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpbulkwalk(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpbulkwalk(netsnmp_args, init_app_name)
 
 
 def snmpset(netsnmp_args=[], init_app_name="ezsnmp_snmpset"):
@@ -267,11 +246,7 @@ def snmpset(netsnmp_args=[], init_app_name="ezsnmp_snmpset"):
         >>> print("Value:", result[0].value)
         >>> print("Type:", result[0].type)
     """
-    try:
-        result = netsnmp_snmpset(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmpset(netsnmp_args, init_app_name)
 
 
 def snmptrap(netsnmp_args=[], init_app_name="ezsnmp_snmptrap"):
@@ -309,8 +284,4 @@ def snmptrap(netsnmp_args=[], init_app_name="ezsnmp_snmptrap"):
         >>> result = snmptrap(netsnmp_args)
         >>> print("Return code:", result)  # 0 on success
     """
-    try:
-        result = netsnmp_snmptrap(netsnmp_args, init_app_name)
-        return result
-    except Exception as e:
-        _handle_error(e)
+    return netsnmp_snmptrap(netsnmp_args, init_app_name)

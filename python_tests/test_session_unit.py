@@ -276,28 +276,18 @@ def test_session_del_swallows_close_exception():
         s.__del__()
 
 
-def test_session_to_dict_optional_prop_attribute_error():
-    """Test that to_dict() sets None for optional props that raise AttributeError.
-
-    Uses a subclass to avoid SWIG metaclass interference that occurs when
-    unittest.mock.patch.object attempts to restore a class-level property on a
-    SWIG-generated base class (the setter is invoked with the class as ``self``
-    instead of an instance, causing a TypeError).
-    """
-
-    class _BrokenLoadMibsSession(Session):
-        @property
-        def load_mibs(self):
-            raise AttributeError("not implemented")
-
-        @load_mibs.setter
-        def load_mibs(self, value):
-            # Delegate to base-class setter so __init__ can write the default value
-            super()._set_load_mibs(value)
-
-    s = _BrokenLoadMibsSession(version="3")
+def test_session_to_dict_includes_all_optional_props():
+    """Test that native SessionBase.to_dict() returns all core and optional fields."""
+    s = Session(version="3", load_mibs="IF-MIB", print_oids_numerically=True)
     d = s.to_dict()
-    assert d["load_mibs"] is None
+    assert d["load_mibs"] == "IF-MIB"
+    assert d["print_oids_numerically"] is True
+    assert d["print_full_oids"] is False
+    assert d["print_enums_numerically"] is False
+    assert d["print_timeticks_numerically"] is False
+    assert d["print_hex_strings"] is False
+    assert "mib_directories" in d
+    assert "set_max_repeaters_to_num" in d
 
 
 def test_session_version_2_converts_to_2c():
@@ -381,4 +371,15 @@ def test_session_property_setters_extended():
     s.set_max_repeaters_to_num = "20"
     assert s.set_max_repeaters_to_num == "20"
 
+    del s
+
+
+def test_session_hostname_setter_conflicting_port_raises_parse_error():
+    """Assigning a hostname with an embedded port when port_number is set raises a catchable parse error."""
+    s = Session(port_number="161", version="2c")
+    with pytest.raises(Exception) as exc_info:
+        s.hostname = "localhost:162"
+    assert isinstance(exc_info.value, ParseError) or (
+        type(exc_info.value).__name__ == "ParseErrorBase"
+    )
     del s
