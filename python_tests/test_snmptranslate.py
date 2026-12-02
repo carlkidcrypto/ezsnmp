@@ -219,9 +219,17 @@ def test_print_tree_unknown_numeric_oid():
 
 def test_sequential_oid_reports_do_not_leak_styles():
     """Test that sequential -Tl, -To, -Ts, -Tz, and -Tt calls return only the requested style."""
+    # Net-SNMP MIB trees (especially with IETF/IANA MIBs loaded) can contain
+    # synthetic/anonymous intermediate nodes (e.g. `#1(1)` or empty label), so
+    # validate labeled-OID `.label(subid)` structure without assuming strict ASCII
+    # alphanumeric labels while still rejecting -To/-Ts/-Tz/-Tt formats.
+    tl_pattern = re.compile(r"^(\.[^().\s]*\(\d+\))+$")
+
     tl_lines = snmptranslate(["-Tl"])[0].splitlines()
     assert len(tl_lines) > 0
-    assert all(re.match(r"^(\.[A-Za-z0-9_-]+\(\d+\))+$", line) for line in tl_lines)
+    assert any(line.startswith(".iso(1)") for line in tl_lines)
+    bad_tl = [line for line in tl_lines if not tl_pattern.match(line)]
+    assert not bad_tl, f"Unexpected -Tl lines: {bad_tl[:5]}"
 
     to_lines = snmptranslate(["-To"])[0].splitlines()
     assert len(to_lines) > 0
@@ -244,9 +252,7 @@ def test_sequential_oid_reports_do_not_leak_styles():
 
     # Combined styles in one call still work, and do not leak into the next call
     combined_lines = snmptranslate(["-Tl", "-To"])[0].splitlines()
-    assert any(
-        re.match(r"^(\.[A-Za-z0-9_-]+\(\d+\))+$", line) for line in combined_lines
-    )
+    assert any(tl_pattern.match(line) for line in combined_lines)
     assert any(re.match(r"^(\.\d+)+$", line) for line in combined_lines)
 
     to_after_combined = snmptranslate(["-To"])[0].splitlines()
