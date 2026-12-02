@@ -52,6 +52,7 @@ for VERSION in "$@"; do
         "snmpbulkget"
         "snmpgetnext"
         "snmpdf"
+        "snmpstatus"
         "snmptranslate"
         "snmpusm"
     )

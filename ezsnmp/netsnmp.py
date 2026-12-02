@@ -2,6 +2,7 @@ from .netsnmpbase import (
     snmpbulkget as netsnmp_snmpbulkget,
     snmpbulkwalk as netsnmp_snmpbulkwalk,
     snmpdf as netsnmp_snmpdf,
+    snmpstatus as netsnmp_snmpstatus,
     snmptranslate as netsnmp_snmptranslate,
     snmpusm as netsnmp_snmpusm,
     snmpget as netsnmp_snmpget,
@@ -323,6 +324,41 @@ def snmpdf(netsnmp_args=[], init_app_name="ezsnmp_snmpdf"):
         ('Description              Size (kB)            Used       Available Used%', ...)
     """
     return netsnmp_snmpdf(netsnmp_args, init_app_name)
+
+
+def snmpstatus(netsnmp_args=[], init_app_name="ezsnmp_snmpstatus"):
+    """
+    Retrieve status information from an SNMP network entity using the provided
+    arguments.
+
+    This function uses the `netsnmp_snmpstatus` function to query system
+    description, uptime, IP packet statistics, and interface status/packet
+    counters.
+
+    :param netsnmp_args: The arguments required for the snmpstatus operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of formatted status summary lines
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is `ConnectionErrorBase`
+    :raises GenericError: If the exception type is `GenericErrorBase`
+    :raises NoSuchInstanceError: If the exception type is `NoSuchInstanceErrorBase`
+    :raises NoSuchNameError: If the exception type is `NoSuchNameErrorBase`
+    :raises NoSuchObjectError: If the exception type is `NoSuchObjectErrorBase`
+    :raises PacketError: If the exception type is `PacketErrorBase`
+    :raises ParseError: If the exception type is `ParseErrorBase`
+    :raises TimeoutError: If the exception type is `TimeoutErrorBase`
+    :raises UndeterminedTypeError: If the exception type is `UndeterminedTypeErrorBase`
+    :raises UnknownObjectIDError: If the exception type is `UnknownObjectIDErrorBase`
+    :raises Exception: If the exception type does not match any of the above
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpstatus
+        >>> snmpstatus(["-v", "2c", "-c", "public", "localhost:11161"])
+    """
+    return netsnmp_snmpstatus(netsnmp_args, init_app_name)
 
 
 def snmptranslate(netsnmp_args=[], init_app_name="ezsnmp_snmptranslate"):
