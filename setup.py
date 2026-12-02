@@ -213,6 +213,7 @@ class SwigBuildExt(build_ext):
                         "macros": [list(m) for m in macros],
                         "include_dirs": inc_dirs,
                         "extra_args": extra_args,
+                        "extra_objects": list(ext.extra_objects or []),
                     }
                     for ext, _, macros, inc_dirs, extra_args in ext_configs
                 ],
@@ -225,7 +226,12 @@ class SwigBuildExt(build_ext):
         exts_to_build = []
         for ext, sources, macros, inc_dirs, extra_args in ext_configs:
             ext_path = self.get_ext_fullpath(ext.name)
-            ext_deps = sources + list(ext.depends or []) + header_files
+            ext_deps = (
+                sources
+                + list(ext.depends or [])
+                + list(ext.extra_objects or [])
+                + header_files
+            )
             if sig_valid and is_up_to_date([ext_path], ext_deps):
                 print(f"skipping '{ext.name}' extension (up-to-date)")
                 continue
@@ -494,6 +500,7 @@ def build_extensions(cfg: dict):
     ] + netsnmp_versioned_sources
     compile_args = cfg["compile_args"]
     link_args = cfg["link_args"]
+    extra_objects = cfg.get("extra_objects", [])
     libdirs = cfg["libdirs"]
     incdirs = cfg["incdirs"]
     libs = cfg["libs"]
@@ -509,6 +516,7 @@ def build_extensions(cfg: dict):
             libraries=libs,
             extra_compile_args=compile_args,
             extra_link_args=link_args,
+            extra_objects=extra_objects,
         ),
         Extension(
             name="ezsnmp._exceptionsbase",
@@ -521,6 +529,7 @@ def build_extensions(cfg: dict):
             libraries=libs,
             extra_compile_args=compile_args,
             extra_link_args=link_args,
+            extra_objects=extra_objects,
         ),
         Extension(
             name="ezsnmp._netsnmpbase",
@@ -530,6 +539,7 @@ def build_extensions(cfg: dict):
             libraries=libs,
             extra_compile_args=compile_args,
             extra_link_args=link_args,
+            extra_objects=extra_objects,
         ),
         Extension(
             name="ezsnmp._sessionbase",
@@ -539,6 +549,7 @@ def build_extensions(cfg: dict):
             libraries=libs,
             extra_compile_args=compile_args,
             extra_link_args=link_args,
+            extra_objects=extra_objects,
         ),
     ]
 
