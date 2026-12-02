@@ -27,22 +27,10 @@ from ezsnmp.exceptions import (
     UnknownObjectIDError,
 )
 
-# ---------------------------------------------------------------------------
-# Mock C++ base exception types (mirror the pattern in test_exceptions.py)
-# ---------------------------------------------------------------------------
-
-
-class ConnectionErrorBase(Exception):
-    pass
-
-
-class GenericErrorBase(Exception):
-    pass
-
-
-class PacketErrorBase(Exception):
-    pass
-
+# C++ now raises ezsnmp.exceptions.* directly from exceptionsbase.i
+ConnectionErrorBase = ConnectionError
+GenericErrorBase = GenericError
+PacketErrorBase = PacketError
 
 # ---------------------------------------------------------------------------
 # snmpget

@@ -81,8 +81,12 @@ Getting Started
 Please check out the `EzSnmp documentation <https://carlkidcrypto.github.io/ezsnmp/>`_. Published Python wheels for
 Linux (``manylinux`` and ``musllinux``), macOS, and Windows (AMD64, x86, and ARM64) are completely self-contained and
 bundle Net-SNMP 5.10 so ``pip install ezsnmp`` works out of the box without requiring users to install Net-SNMP. For
-source builds (``pip install .``), EzSnmp automatically shallow-clones and builds Net-SNMP 5.10 under
-``third_party/net-snmp`` when Net-SNMP 5.10+ is not already installed on the system.
+source builds (``pip install .``), EzSnmp automatically shallow-clones and statically builds Net-SNMP 5.10 under
+``third_party/net-snmp`` (linking ``libnetsnmp.a`` directly into the extension with no build-tree ``rpath``) when
+Net-SNMP 5.10+ is not already installed on the system, so the built extensions and wheels remain self-contained across
+multi-stage Docker builds and wheel caches. To build against a prebuilt Net-SNMP 5.10+ installation instead of the
+automatic vendored build, set ``EZSNMP_NETSNMP_CONFIG=/path/to/net-snmp-config`` (and optionally
+``EZSNMP_AUTO_BUILD_NETSNMP=0`` to disable automatic vendored builds).
 
 Code Coverage
 -------------
