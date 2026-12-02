@@ -248,7 +248,12 @@ def test_sequential_oid_reports_do_not_leak_styles():
 
     tt_lines = snmptranslate(["-Tt"])[0].splitlines()
     assert len(tt_lines) > 0
-    assert all("type=" in line and not line.startswith(".") for line in tt_lines)
+    # IETF/IANA MIBs may contain multi-line UNITS clauses whose continuation
+    # lines omit "type="; verify -Tt entries are present and no -Tl/-To/-Ts/-Tz
+    # style lines leaked into -Tt output.
+    assert any("type=" in line for line in tt_lines)
+    assert not any(line.startswith(".") for line in tt_lines)
+    assert not any(line.startswith('"') and '\t\t\t"' in line for line in tt_lines)
 
     # Combined styles in one call still work, and do not leak into the next call
     combined_lines = snmptranslate(["-Tl", "-To"])[0].splitlines()
