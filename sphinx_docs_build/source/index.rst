@@ -81,9 +81,21 @@ declarations.
 
 Installation via Building net-snmp from Source
 ----------------------------------------------
-If your OS doesn't ship with net-snmp 5.10 or newer, please follow instructions
-provided on the `net-snmp install page <https://www.net-snmp.org/docs/INSTALL.html>`_
-to build and install net-snmp on your system.
+If your OS doesn't ship with net-snmp 5.10 or newer, source builds (``pip install --no-binary ezsnmp .``)
+automatically shallow-clone and statically build Net-SNMP 5.10 under ``third_party/net-snmp`` (linking
+``libnetsnmp.a`` directly into the compiled extensions without embedding a build-tree ``rpath``), so resulting
+installs and wheels stay self-contained across multi-stage Docker builds and wheel caches.
+
+If you prefer to build against a prebuilt Net-SNMP 5.10+ installation (for example, following the
+`net-snmp install page <https://www.net-snmp.org/docs/INSTALL.html>`_ into ``/opt/net-snmp``), point
+``EZSNMP_NETSNMP_CONFIG`` to its ``net-snmp-config`` binary (the prefix's ``bin/`` directory does not need to
+be on ``PATH``) and set ``EZSNMP_AUTO_BUILD_NETSNMP=0`` to disable the automatic vendored build:
+
+.. code-block:: bash
+
+    EZSNMP_NETSNMP_CONFIG=/opt/net-snmp/bin/net-snmp-config \
+    EZSNMP_AUTO_BUILD_NETSNMP=0 \
+    pip install --no-binary ezsnmp .
 
 You'll also need to ensure that you have the following packages installed so
 that EzSnmp installs correctly:
