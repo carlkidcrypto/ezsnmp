@@ -91,3 +91,23 @@ def test_security_engine_id_getter(sess_v3_md5_des):
     # Get security_engine_id
     engine_id = sess.security_engine_id
     assert isinstance(engine_id, str) or engine_id is None
+
+
+def test_get_args_preserves_non_utf8_bytes():
+    """_get_args() must decode non-UTF-8 bytes via SWIG's surrogateescape policy."""
+    sess = Session(
+        hostname="127.0.0.1",
+        port_number=1,
+        community="public",
+        version=2,
+        retries=0,
+        timeout=1,
+    )
+    try:
+        with pytest.raises(Exception):
+            sess.set(["sysContact.0", "s", b"\xff"])
+        args = sess._get_args()
+        assert isinstance(args, tuple)
+        assert "\udcff" in args
+    finally:
+        sess.close()
