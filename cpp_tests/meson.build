@@ -64,6 +64,7 @@ thread_safety_src = join_paths(snmp_source_dir, '../thread_safety.cpp')
 sessionbase_src = join_paths(snmp_source_dir, '../sessionbase.cpp')
 snmpbulkget_src = join_paths(snmp_source_dir, 'snmpbulkget.cpp')
 snmpbulkwalk_src = join_paths(snmp_source_dir, 'snmpbulkwalk.cpp')
+snmpdf_src = join_paths(snmp_source_dir, 'snmpdf.cpp')
 snmpget_src = join_paths(snmp_source_dir, 'snmpget.cpp')
 snmpgetnext_src = join_paths(snmp_source_dir, 'snmpgetnext.cpp')
 snmpset_src = join_paths(snmp_source_dir, 'snmpset.cpp')
@@ -104,6 +105,7 @@ ezsnmp_shared_objs = static_library(
         sessionbase_src,
         snmpbulkget_src,
         snmpbulkwalk_src,
+        snmpdf_src,
         snmpget_src,
         snmpgetnext_src,
         snmpset_src,
@@ -205,6 +207,14 @@ test_snmpset = executable(
     'test_snmpset',
     ['test_snmpset.cpp'],
     objects: ezsnmp_shared_objs.extract_objects([snmpset_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmpdf = executable(
+    'test_snmpdf',
+    ['test_snmpdf.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpdf_src] + common_shim_sources),
     include_directories: include_dirs,
     dependencies: common_deps
 )
@@ -447,6 +457,7 @@ test('snmpgetnext_null_shim_test', test_snmpgetnext_null_shim, env: test_env, is
 test('snmpset_test', test_snmpset, env: test_env, is_parallel: tests_is_parallel)
 test('snmpset_null_shim_test', test_snmpset_null_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmptrap_test', test_snmptrap, env: test_env, is_parallel: tests_is_parallel)
+test('snmpdf_test', test_snmpdf, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_test', test_snmpusm, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
