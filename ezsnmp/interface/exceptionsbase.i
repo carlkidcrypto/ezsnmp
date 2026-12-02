@@ -21,46 +21,37 @@ static PyObject *pPacketErrorBase;
 
 
 %init %{
+{
+    PyObject *exc_mod = PyImport_ImportModule("ezsnmp.exceptions");
+    auto load_exc = [&](const char *pub_name, const char *base_name,
+                        const char *fallback_fqn, PyObject *parent) -> PyObject * {
+        PyObject *cls = nullptr;
+        if (exc_mod) {
+            cls = PyObject_GetAttrString(exc_mod, pub_name);
+        }
+        if (!cls) {
+            PyErr_Clear();
+            cls = PyErr_NewException(fallback_fqn, parent, NULL);
+        }
+        if (cls) {
+            Py_INCREF(cls);
+            PyModule_AddObject(m, base_name, cls);
+        }
+        return cls;
+    };
 
-pGenericErrorBase = PyErr_NewException("_exceptionsbase.GenericErrorBase", NULL, NULL);
-Py_INCREF(pGenericErrorBase);
-PyModule_AddObject(m, "GenericErrorBase", pGenericErrorBase);
-
-pConnectionErrorBase = PyErr_NewException("_exceptionsbase.ConnectionErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pConnectionErrorBase);
-PyModule_AddObject(m, "ConnectionErrorBase", pConnectionErrorBase);
-
-pTimeoutErrorBase = PyErr_NewException("_exceptionsbase.TimeoutErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pTimeoutErrorBase);
-PyModule_AddObject(m, "TimeoutErrorBase", pTimeoutErrorBase);
-
-pUnknownObjectIDErrorBase = PyErr_NewException("_exceptionsbase.UnknownObjectIDErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pUnknownObjectIDErrorBase);
-PyModule_AddObject(m, "UnknownObjectIDErrorBase", pUnknownObjectIDErrorBase);
-
-pNoSuchNameErrorBase = PyErr_NewException("_exceptionsbase.NoSuchNameErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pNoSuchNameErrorBase);
-PyModule_AddObject(m, "NoSuchNameErrorBase", pNoSuchNameErrorBase);
-
-pNoSuchObjectErrorBase = PyErr_NewException("_exceptionsbase.NoSuchObjectErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pNoSuchObjectErrorBase);
-PyModule_AddObject(m, "NoSuchObjectErrorBase", pNoSuchObjectErrorBase);
-
-pNoSuchInstanceErrorBase = PyErr_NewException("_exceptionsbase.NoSuchInstanceErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pNoSuchInstanceErrorBase);
-PyModule_AddObject(m, "NoSuchInstanceErrorBase", pNoSuchInstanceErrorBase);
-
-pUndeterminedTypeErrorBase = PyErr_NewException("_exceptionsbase.UndeterminedTypeErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pUndeterminedTypeErrorBase);
-PyModule_AddObject(m, "UndeterminedTypeErrorBase", pUndeterminedTypeErrorBase);
-
-pParseErrorBase = PyErr_NewException("_exceptionsbase.ParseErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pParseErrorBase);
-PyModule_AddObject(m, "ParseErrorBase", pParseErrorBase);
-
-pPacketErrorBase = PyErr_NewException("_exceptionsbase.PacketErrorBase", pGenericErrorBase, NULL);
-Py_INCREF(pPacketErrorBase);
-PyModule_AddObject(m, "PacketErrorBase", pPacketErrorBase);
+    pGenericErrorBase = load_exc("GenericError", "GenericErrorBase", "_exceptionsbase.GenericErrorBase", NULL);
+    pConnectionErrorBase = load_exc("ConnectionError", "ConnectionErrorBase", "_exceptionsbase.ConnectionErrorBase", pGenericErrorBase);
+    pTimeoutErrorBase = load_exc("TimeoutError", "TimeoutErrorBase", "_exceptionsbase.TimeoutErrorBase", pGenericErrorBase);
+    pUnknownObjectIDErrorBase = load_exc("UnknownObjectIDError", "UnknownObjectIDErrorBase", "_exceptionsbase.UnknownObjectIDErrorBase", pGenericErrorBase);
+    pNoSuchNameErrorBase = load_exc("NoSuchNameError", "NoSuchNameErrorBase", "_exceptionsbase.NoSuchNameErrorBase", pGenericErrorBase);
+    pNoSuchObjectErrorBase = load_exc("NoSuchObjectError", "NoSuchObjectErrorBase", "_exceptionsbase.NoSuchObjectErrorBase", pGenericErrorBase);
+    pNoSuchInstanceErrorBase = load_exc("NoSuchInstanceError", "NoSuchInstanceErrorBase", "_exceptionsbase.NoSuchInstanceErrorBase", pGenericErrorBase);
+    pUndeterminedTypeErrorBase = load_exc("UndeterminedTypeError", "UndeterminedTypeErrorBase", "_exceptionsbase.UndeterminedTypeErrorBase", pGenericErrorBase);
+    pParseErrorBase = load_exc("ParseError", "ParseErrorBase", "_exceptionsbase.ParseErrorBase", pGenericErrorBase);
+    pPacketErrorBase = load_exc("PacketError", "PacketErrorBase", "_exceptionsbase.PacketErrorBase", pGenericErrorBase);
+    Py_XDECREF(exc_mod);
+}
 %}
 
 

@@ -128,20 +128,10 @@ def test_session_set_calls_internal_set_with_oids():
 
 
 def test_session_set_propagates_known_exception():
-    """set() calls _handle_error when self._set() raises a known C++ error.
-
-    When _set() raises an exception whose class-name embeds a recognised
-    C++ base name, _handle_error() converts it to the matching Python
-    exception. This covers the ``except Exception as e: _handle_error(e)``
-    branch inside Session.set().
-    """
-
-    class ConnectionErrorBase(Exception):
-        """Mock for the C++ ConnectionErrorBase SWIG wrapper."""
-
+    """set() propagates C++ exceptions directly as ezsnmp.exceptions types."""
     s = make_session()
     with unittest.mock.patch.object(
-        s, "_set", side_effect=ConnectionErrorBase("mock set failure")
+        s, "_set", side_effect=ConnectionError("mock set failure")
     ):
         with pytest.raises(ConnectionError) as exc_info:
             s.set(["1.3.6.1.2.1.1.1.0", "s", "test"])
@@ -155,23 +145,13 @@ def test_session_set_propagates_known_exception():
 
 
 def test_session_close_propagates_known_exception():
-    """close() calls _handle_error when super()._close() raises a known C++ error.
-
-    When _close() raises an exception whose class-name embeds a recognised
-    C++ base name, _handle_error() converts it to the matching Python exception.
-    This test covers the ``except Exception as e: _handle_error(e)`` branch
-    inside Session.close().
-    """
-
-    class ConnectionErrorBase(Exception):
-        """Mock for the C++ ConnectionErrorBase SWIG wrapper."""
-
+    """close() propagates C++ exceptions directly as ezsnmp.exceptions types."""
     s = make_session()
     # Manually mark as not closed so the close() body is entered.
     s._closed = False
 
     with unittest.mock.patch.object(
-        s, "_close_session", side_effect=ConnectionErrorBase("mock close failure")
+        s, "_close_session", side_effect=ConnectionError("mock close failure")
     ):
         with pytest.raises(ConnectionError) as exc_info:
             s.close()
