@@ -13,10 +13,6 @@
 
 #if !defined(_WIN32)
 #include <dlfcn.h>
-#include <execinfo.h>
-#include <unistd.h>
-
-#include <csignal>
 #endif
 
 #include <cstring>
@@ -59,9 +55,11 @@ std::vector<std::vector<u_char>> g_last_set_octets;
 #if !defined(_WIN32)
 int g_fail_pdu_create_type = -1;
 bool g_fail_pdu_get_after_set = false;
+#if !defined(__APPLE__)
 int g_fail_dh_size_on_call = 0;
 int g_dh_size_call_count = 0;
 bool g_force_leading_zero_dh_pubkey = false;
+#endif
 bool g_fail_default_authtype = false;
 int g_fail_generate_ku_on_call = 0;
 int g_generate_ku_call_count = 0;
@@ -262,21 +260,9 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
    }
 }
 
-#if !defined(_WIN32)
-void sigsegv_backtrace_handler(int sig) {
-   void *frames[64];
-   int n = backtrace(frames, 64);
-   backtrace_symbols_fd(frames, n, STDERR_FILENO);
-   std::_Exit(128 + sig);
-}
-#endif
-
 class SnmpUsmShimTest : public ::testing::Test {
   protected:
    void SetUp() override {
-#if !defined(_WIN32)
-      std::signal(SIGSEGV, sigsegv_backtrace_handler);
-#endif
       g_dh_get_mode = DhGetMode::kSuccess;
       g_set_mode = SetMode::kSuccess;
    }
@@ -1250,30 +1236,14 @@ extern "C" netsnmp_pdu *snmp_pdu_create(int type) {
    return real_fn(type);
 }
 
-namespace {
-
-void *resolve_crypto_symbol(char const *name) {
-   void *sym = dlsym(RTLD_NEXT, name);
-   if (sym != nullptr) {
-      return sym;
-   }
-   Dl_info info{};
-   if (dladdr(reinterpret_cast<void const *>(&DH_get_2048_256), &info) != 0 &&
-       info.dli_fname != nullptr) {
-      void *handle = dlopen(info.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
-      if (handle != nullptr) {
-         sym = dlsym(handle, name);
-         dlclose(handle);
-      }
-   }
-   return sym;
-}
-
-} // namespace
-
+// ELF dlsym(RTLD_NEXT) interposition of libcrypto DH symbols is not safe under
+// macOS Mach-O two-level namespaces (where DH_generate_key crashes with SIGSEGV).
+// These fault-injection shims and their 2 unit tests run on Linux where C++
+// coverage is measured.
+#if !defined(__APPLE__)
 extern "C" int DH_size(DH const *dh) {
    using fn_t = int (*)(DH const *);
-   static fn_t real_fn = reinterpret_cast<fn_t>(resolve_crypto_symbol("DH_size"));
+   static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "DH_size"));
    if (real_fn == nullptr) {
       return 0;
    }
@@ -1289,7 +1259,7 @@ extern "C" int DH_size(DH const *dh) {
 
 extern "C" int DH_generate_key(DH *dh) {
    using fn_t = int (*)(DH *);
-   static fn_t real_fn = reinterpret_cast<fn_t>(resolve_crypto_symbol("DH_generate_key"));
+   static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "DH_generate_key"));
    if (real_fn == nullptr) {
       return 0;
    }
@@ -1305,6 +1275,7 @@ extern "C" int DH_generate_key(DH *dh) {
    }
    return real_fn(dh);
 }
+#endif /* !defined(__APPLE__) */
 
 extern "C" oid const *get_default_authtype(size_t *len) {
    using fn_t = oid const *(*)(size_t *);
@@ -1439,6 +1410,7 @@ TEST_F(SnmpUsmShimTest, TestFaultInjectionPduCreateGetFailureInChangekeyThrows) 
    EXPECT_THROW(snmpusm(ck_args, "shim"), GenericErrorBase);
 }
 
+#if !defined(__APPLE__)
 TEST_F(SnmpUsmShimTest, TestFaultInjectionDhSizeZeroThrows) {
    struct Guard {
       ~Guard() {
@@ -1491,6 +1463,7 @@ TEST_F(SnmpUsmShimTest, TestFaultInjectionDhSizeZeroThrows) {
       }
    }
 }
+#endif /* !defined(__APPLE__) */
 
 TEST_F(SnmpUsmShimTest, TestFaultInjectionDefaultAuthTypeNullThrows) {
    struct Guard {
@@ -1597,6 +1570,7 @@ TEST_F(SnmpUsmShimTest, TestFaultInjectionExtendKulFailureThrows) {
    EXPECT_THROW(snmpusm(extend_args, "shim"), GenericErrorBase);
 }
 
+#if !defined(__APPLE__)
 TEST_F(SnmpUsmShimTest, TestChangekeyLeadingZeroLocalPubkeyPadded) {
    struct Guard {
       ~Guard() { g_force_leading_zero_dh_pubkey = false; }
@@ -1642,4 +1616,5 @@ TEST_F(SnmpUsmShimTest, TestChangekeyLeadingZeroLocalPubkeyPadded) {
    }
    EXPECT_NE(g_last_set_octets[0][511], 0x00u);
 }
+#endif /* !defined(__APPLE__) */
 #endif
