@@ -68,6 +68,7 @@ snmpdf_src = join_paths(snmp_source_dir, 'snmpdf.cpp')
 snmpget_src = join_paths(snmp_source_dir, 'snmpget.cpp')
 snmpgetnext_src = join_paths(snmp_source_dir, 'snmpgetnext.cpp')
 snmpset_src = join_paths(snmp_source_dir, 'snmpset.cpp')
+snmpstatus_src = join_paths(snmp_source_dir, 'snmpstatus.cpp')
 snmptrap_src = join_paths(snmp_source_dir, 'snmptrap.cpp')
 snmpusm_src = join_paths(snmp_source_dir, 'snmpusm.cpp')
 snmpwalk_src = join_paths(snmp_source_dir, 'snmpwalk.cpp')
@@ -109,6 +110,7 @@ ezsnmp_shared_objs = static_library(
         snmpget_src,
         snmpgetnext_src,
         snmpset_src,
+        snmpstatus_src,
         snmptrap_src,
         snmpusm_src,
         snmpwalk_src,
@@ -231,6 +233,30 @@ test_snmpset = executable(
     'test_snmpset',
     ['test_snmpset.cpp'],
     objects: ezsnmp_shared_objs.extract_objects([snmpset_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmpstatus = executable(
+    'test_snmpstatus',
+    ['test_snmpstatus.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpstatus_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmpstatus_parse_args_shim = executable(
+    'test_snmpstatus_parse_args_shim',
+    ['test_snmpstatus_parse_args_shim.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpstatus_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmpstatus_stat_error_shim = executable(
+    'test_snmpstatus_stat_error_shim',
+    ['test_snmpstatus_stat_error_shim.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpstatus_src] + common_shim_sources),
     include_directories: include_dirs,
     dependencies: common_deps
 )
@@ -485,6 +511,9 @@ test('snmpset_test', test_snmpset, env: test_env, is_parallel: tests_is_parallel
 test('snmpset_null_shim_test', test_snmpset_null_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmptrap_test', test_snmptrap, env: test_env, is_parallel: tests_is_parallel)
 test('snmpdf_test', test_snmpdf, env: test_env, is_parallel: tests_is_parallel)
+test('snmpstatus_test', test_snmpstatus, env: test_env, is_parallel: tests_is_parallel)
+test('snmpstatus_parse_args_shim_test', test_snmpstatus_parse_args_shim, env: test_env, is_parallel: tests_is_parallel)
+test('snmpstatus_stat_error_shim_test', test_snmpstatus_stat_error_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_test', test_snmpusm, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
