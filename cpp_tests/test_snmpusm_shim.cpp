@@ -126,12 +126,23 @@ netsnmp_pdu *make_dh_get_response(DhGetMode mode) {
                  static_cast<size_t>(der_len));
    OPENSSL_free(der_buf);
 
-   DH_generate_key(server_dh);
+   if (!DH_generate_key(server_dh)) {
+      DH_free(server_dh);
+      return resp;
+   }
    BIGNUM const *pub_key = nullptr;
    DH_get0_key(server_dh, &pub_key, nullptr);
    int dh_bytes = DH_size(server_dh);
+   if (pub_key == nullptr || dh_bytes <= 0) {
+      DH_free(server_dh);
+      return resp;
+   }
    std::vector<u_char> pub_buf(static_cast<size_t>(dh_bytes), 0);
    int pub_len = BN_num_bytes(pub_key);
+   if (pub_len > dh_bytes) {
+      DH_free(server_dh);
+      return resp;
+   }
    BN_bn2bin(pub_key, pub_buf.data() + (dh_bytes - pub_len));
    DH_free(server_dh);
 
@@ -1223,9 +1234,30 @@ extern "C" netsnmp_pdu *snmp_pdu_create(int type) {
    return real_fn(type);
 }
 
+namespace {
+
+void *resolve_crypto_symbol(char const *name) {
+   void *sym = dlsym(RTLD_NEXT, name);
+   if (sym != nullptr) {
+      return sym;
+   }
+   Dl_info info{};
+   if (dladdr(reinterpret_cast<void const *>(&DH_get_2048_256), &info) != 0 &&
+       info.dli_fname != nullptr) {
+      void *handle = dlopen(info.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
+      if (handle != nullptr) {
+         sym = dlsym(handle, name);
+         dlclose(handle);
+      }
+   }
+   return sym;
+}
+
+} // namespace
+
 extern "C" int DH_size(DH const *dh) {
    using fn_t = int (*)(DH const *);
-   static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "DH_size"));
+   static fn_t real_fn = reinterpret_cast<fn_t>(resolve_crypto_symbol("DH_size"));
    if (real_fn == nullptr) {
       return 0;
    }
@@ -1241,7 +1273,7 @@ extern "C" int DH_size(DH const *dh) {
 
 extern "C" int DH_generate_key(DH *dh) {
    using fn_t = int (*)(DH *);
-   static fn_t real_fn = reinterpret_cast<fn_t>(dlsym(RTLD_NEXT, "DH_generate_key"));
+   static fn_t real_fn = reinterpret_cast<fn_t>(resolve_crypto_symbol("DH_generate_key"));
    if (real_fn == nullptr) {
       return 0;
    }
