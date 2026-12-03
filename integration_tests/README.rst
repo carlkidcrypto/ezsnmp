@@ -103,36 +103,17 @@ If a directory is provided, the log file is named snmp_fd_test_output.log.
 test_swig_perf.py
 ~~~~~~~~~~~~~~~~~
 
-Runs reproducible SWIG/C++ performance benchmarks covering issues ``#1578``–``#1582``
-(zero-allocation ``datatypes.cpp`` numeric & ``Hex-STRING`` parsing, ``%nothread``
-accessors, ``std::vector`` typemaps, native ``SessionBase`` properties & special
-methods, and direct public C++ exceptions).
+Runs SWIG/C++ hot-path performance benchmarks.
 
 Usage:
 
 .. code:: bash
 
-    # In-memory hot-path benchmarks (5 trials, median/min/max)
-    python3 test_swig_perf.py
+    python3 test_swig_perf.py [--live-snmp]
 
-    # Emit machine-readable JSON output
-    python3 test_swig_perf.py --repeats 5 --json
-
-    # Include live snmpd multi-OID get and bulk_walk benchmarks (localhost:11161)
-    python3 test_swig_perf.py --live-snmp
-
-Optional log destination (matching ``test_file_descriptors.py``):
-
-.. code:: bash
-
-    python3 test_swig_perf.py --live-snmp /path/to/log_dir
-    python3 test_swig_perf.py --live-snmp /path/to/custom_log.log
-
-If a directory is provided, the log file is named ``swig_perf_test_output.log``.
-Set ``EZSNMP_PERF_REPEATS`` to override the default number of trials (5).
-Results are included in ``summarize_logs.py`` output and automatically aggregated
-into the PR summary comments posted by the native and Docker integration test
-workflows.
+For full options, log summarization, and CI PR summary reporting, see the
+`Development Guide <../sphinx_docs_build/source/development.rst>`_
+(published at https://carlkidcrypto.github.io/ezsnmp/development.html).
 
 All Tests
 ---------
