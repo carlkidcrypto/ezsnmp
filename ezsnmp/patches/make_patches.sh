@@ -54,6 +54,7 @@ for VERSION in "$@"; do
         "snmpdf"
         "snmpstatus"
         "snmptable"
+        "snmptranslate"
         "snmpusm"
     )
 
