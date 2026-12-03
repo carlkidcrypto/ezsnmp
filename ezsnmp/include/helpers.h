@@ -233,4 +233,31 @@ void clear_net_snmp_library_data();
  */
 void snmp_check_null_response(netsnmp_pdu const *response);
 
+/**
+ * @brief Invokes snmp_parse_args() while capturing Net-SNMP diagnostics into ParseErrorBase.
+ *
+ * Pre-validates invalid CLI options (such as invalid -v version values) and installs a
+ * scoped Net-SNMP logging callback (NETSNMP_LOGHANDLER_CALLBACK) for the duration of
+ * snmp_parse_args() so Net-SNMP diagnostics are captured into ParseErrorBase without
+ * redirecting the process-wide stderr file descriptor or risking pipe buffer deadlocks.
+ * Callers must hold g_netsnmp_setup_mutex.
+ *
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @param session Net-SNMP session struct to populate.
+ * @param localOpts Application-specific option string (e.g. "C:").
+ * @param proc Application-specific option callback.
+ * @param optproc_error Error string populated by @p proc on failure.
+ * @return Index of the first non-option argument returned by snmp_parse_args().
+ * @throws ParseErrorBase if @p optproc_error is non-empty, pre-validation fails, or
+ *         snmp_parse_args() returns NETSNMP_PARSE_ARGS_ERROR,
+ *         NETSNMP_PARSE_ARGS_SUCCESS_EXIT, or NETSNMP_PARSE_ARGS_ERROR_USAGE.
+ */
+int ezsnmp_parse_args(int argc,
+                      char *const *argv,
+                      netsnmp_session *session,
+                      char const *localOpts,
+                      void (*proc)(int, char *const *, int),
+                      std::string const &optproc_error);
+
 #endif // HELPERS_H

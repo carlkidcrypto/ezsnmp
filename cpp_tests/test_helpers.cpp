@@ -2,6 +2,7 @@
 
 #include "exceptionsbase.h"
 #include "helpers.h"
+#include "thread_safety.h"
 
 class ParseResultsTest : public ::testing::Test {
   protected:
@@ -744,4 +745,110 @@ TEST_F(SockCleanupGuardTest, CleansUpOnScopeExit) {
    EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT), 0);
    EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_NUMERIC_ENUM), 0);
    EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NUMERIC_TIMETICKS), 0);
+}
+
+TEST_F(ParseResultsTest, TestExtendedIndexFormatBracketedNumericAndStringIndexes) {
+   std::vector<std::string> inputs = {
+       "IF-MIB::ifDescr[1] = STRING: lo",
+       "SNMP-VIEW-BASED-ACM-MIB::vacmGroupName[1][\"public\"] = STRING: mygroup",
+       "IP-MIB::ipNetToPhysicalPhysAddress[16][ipv4][\"192.168.1.181\"] = STRING: "
+       "de:ad:be:ef:4f:c8",
+       "NS-MIB::entry[\"a]b\"] = INTEGER: 7"};
+
+   auto results = parse_results(inputs);
+   ASSERT_EQ(results.size(), 4u);
+
+   EXPECT_EQ(results[0].oid, "IF-MIB::ifDescr");
+   EXPECT_EQ(results[0].index, "1");
+   EXPECT_EQ(results[0].type, "STRING");
+   EXPECT_EQ(results[0].value, "lo");
+
+   EXPECT_EQ(results[1].oid, "SNMP-VIEW-BASED-ACM-MIB::vacmGroupName");
+   EXPECT_EQ(results[1].index, "1.\"public\"");
+   EXPECT_EQ(results[1].value, "mygroup");
+
+   EXPECT_EQ(results[2].oid, "IP-MIB::ipNetToPhysicalPhysAddress");
+   EXPECT_EQ(results[2].index, "16.ipv4.\"192.168.1.181\"");
+   EXPECT_EQ(results[2].value, "de:ad:be:ef:4f:c8");
+
+   EXPECT_EQ(results[3].oid, "NS-MIB::entry");
+   EXPECT_EQ(results[3].index, "\"a]b\"");
+   EXPECT_EQ(std::get<int>(results[3].converted_value), 7);
+}
+
+TEST(EzsnmpParseArgsTest, OversizedInvalidVersionThrowsWithoutBlocking) {
+   std::string huge_version(100000, '9');
+   std::vector<std::string> args = {"-v", huge_version, "-c", "public", "localhost"};
+   int argc = 0;
+   auto argv = create_argv(args, argc);
+   netsnmp_session session = {};
+   SnmpSessionCleanupGuard guard(&session);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "C:", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
+             EXPECT_NE(msg.find("Invalid version specified after -v flag:"), std::string::npos);
+             EXPECT_NE(msg.find("..."), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST(FormattingIntegrationTest, OutputPrecisionFormatsOpaqueFloatWithoutLiteralSpecifiers) {
+   netsnmp_thread_init("test_output_precision");
+
+   oid test_oid[] = {1, 3, 6, 1, 4, 1, 8072, 1, 1, 0};
+   float val = 3.14159f;
+   netsnmp_variable_list var{};
+   var.type = ASN_OPAQUE_FLOAT;
+   var.val.floatVal = &val;
+   var.val_len = sizeof(val);
+
+   for (std::string const& prec : {std::string(".2"), std::string("%.2f")}) {
+      SessionFormattingOptions opts{};
+      opts.print_oids_numerically = true;
+      opts.output_precision = prec;
+      FormattingScope scope(opts);
+
+      std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
+      EXPECT_NE(formatted.find("3.14"), std::string::npos) << "formatted=" << formatted;
+      EXPECT_EQ(formatted.find("%"), std::string::npos) << "formatted=" << formatted;
+   }
+
+   netsnmp_thread_cleanup("test_output_precision");
+}
+
+TEST(FormattingIntegrationTest, HexWithAsciiTextAnnotationConvertsToExpectedBytes) {
+   netsnmp_thread_init("test_hex_text");
+
+   // Use an enterprise OID with no MIB DISPLAY-HINT so Net-SNMP honors -O x -O T
+   oid test_oid[] = {1, 3, 6, 1, 4, 1, 8072, 1, 1, 0};
+   unsigned char payload[] = {'H', 'e', 'l', 'l', 'o'};
+   netsnmp_variable_list var{};
+   var.type = ASN_OCTET_STR;
+   var.val.string = payload;
+   var.val_len = sizeof(payload);
+
+   SessionFormattingOptions opts{};
+   opts.print_oids_numerically = true;
+   opts.print_hex_strings = true;
+   opts.print_hex_text = true;
+   FormattingScope scope(opts);
+
+   std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
+   Result parsed = parse_result(formatted);
+
+   EXPECT_EQ(parsed.type, "Hex-STRING");
+   EXPECT_NE(parsed.value.find("[Hello]"), std::string::npos) << "value=" << parsed.value;
+   ASSERT_TRUE(std::holds_alternative<std::vector<unsigned char>>(parsed.converted_value))
+       << "converted=" << parsed._converted_value_to_string();
+   std::vector<unsigned char> expected = {'H', 'e', 'l', 'l', 'o'};
+   EXPECT_EQ(std::get<std::vector<unsigned char>>(parsed.converted_value), expected);
+
+   netsnmp_thread_cleanup("test_hex_text");
 }

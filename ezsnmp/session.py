@@ -1,5 +1,51 @@
+import warnings
+from typing import Any, Dict, Optional, Union
+
 from .sessionbase import SessionBase
-from typing import Union
+
+_LEGACY_PARAM_SPECS = (
+    ("hostname", "connection"),
+    ("port_number", "connection"),
+    ("version", "connection"),
+    ("community", "connection"),
+    ("auth_protocol", "v3"),
+    ("auth_passphrase", "v3"),
+    ("security_engine_id", "v3"),
+    ("context_engine_id", "v3"),
+    ("security_level", "v3"),
+    ("context", "v3"),
+    ("security_username", "v3"),
+    ("privacy_protocol", "v3"),
+    ("privacy_passphrase", "v3"),
+    ("boots_time", "v3"),
+    ("retries", "connection"),
+    ("timeout", "connection"),
+    ("load_mibs", "mib"),
+    ("mib_directories", "mib"),
+    ("print_enums_numerically", "mib"),
+    ("print_full_oids", "mib"),
+    ("print_oids_numerically", "mib"),
+    ("print_timeticks_numerically", "mib"),
+    ("print_hex_strings", "mib"),
+    ("set_max_repeaters_to_num", "operation"),
+)
+_LEGACY_PARAM_GROUPS = dict(_LEGACY_PARAM_SPECS)
+
+
+def _normalize_option_value(key: str, value: Any) -> str:
+    """Convert a Python option value into the string representation expected by SessionBase."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if key == "version" and value == 2:
+        return "2c"
+    return str(value)
+
+
+def _normalize_option_map(options: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    """Normalize an optional dict of session options into ``dict[str, str]``."""
+    if not options:
+        return {}
+    return {str(k): _normalize_option_value(str(k), v) for k, v in options.items()}
 
 
 class Session(SessionBase):
@@ -24,140 +70,201 @@ class Session(SessionBase):
 
         from ezsnmp import Session
 
-        with Session(hostname='localhost', community='public', version=2) as session:
-            results = session.get(['sysDescr.0', 'sysLocation.0'])
+        with Session(
+            connection_options={
+                "hostname": "localhost",
+                "community": "public",
+                "version": 2,
+            }
+        ) as session:
+            results = session.get(["sysDescr.0", "sysLocation.0"])
             for item in results:
                 print(item.oid, item.value)
     """
 
     def __init__(
         self,
-        hostname: str = "localhost",
-        port_number: Union[str, int] = "",
-        version: Union[str, int] = "3",
-        community: str = "public",
-        auth_protocol: str = "",
-        auth_passphrase: str = "",
-        security_engine_id: str = "",
-        context_engine_id: str = "",
-        security_level: str = "",
-        context: str = "",
-        security_username: str = "",
-        privacy_protocol: str = "",
-        privacy_passphrase: str = "",
-        boots_time: str = "",
-        retries: Union[str, int] = "3",
-        timeout: Union[str, int] = "1",
-        load_mibs: str = "",
-        mib_directories: str = "",
-        print_enums_numerically: bool = False,
-        print_full_oids: bool = False,
-        print_oids_numerically: bool = False,
-        print_timeticks_numerically: bool = False,
-        print_hex_strings: bool = False,
-        set_max_repeaters_to_num: Union[str, int] = "10",
+        connection_options: Optional[Dict[str, Any]] = None,
+        v3_options: Optional[Dict[str, Any]] = None,
+        mib_and_output_options: Optional[Dict[str, Any]] = None,
+        operation_options: Optional[Dict[str, Any]] = None,
+        *legacy_args: Any,
+        **legacy_kwargs: Any,
     ):
-        """Initialize the Session object with NetSNMP session parameters.
+        """Initialize the Session object with grouped NetSNMP session options.
 
-        :param hostname: The hostname or IP address of the SNMP agent.
-        :type hostname: str
-        :param port_number: The port number of the SNMP agent.
-        :type port_number: Union[str, int]
-        :param version: The SNMP version to use. All of the following forms are
-            accepted and equivalent for SNMPv2c:
+        :param connection_options: Connection and transport options dictionary.
+            Supported keys:
 
-            - Integer ``2`` — automatically converted to ``"2c"`` internally.
-            - String ``"2"`` — passed through as-is; net-snmp accepts ``-v 2``.
-            - String ``"2c"`` — the canonical form; passed through as-is.
+            - ``hostname`` (``str``): Hostname or IP address of the SNMP agent.
+            - ``port_number`` (``Union[str, int]``): Port number of the SNMP agent.
+            - ``version`` (``Union[str, int]``): SNMP version (``1`` / ``"1"``,
+              ``2`` / ``"2"`` / ``"2c"`` where integer ``2`` is converted to
+              ``"2c"``, or ``3`` / ``"3"``).
+            - ``community`` (``str``): Community string for SNMPv1/v2c.
+            - ``retries`` (``Union[str, int]``): Number of retries.
+            - ``timeout`` (``Union[str, int]``): Timeout value in seconds.
+        :type connection_options: Optional[Dict[str, Any]]
+        :param v3_options: SNMPv3 authentication, privacy, and context options
+            dictionary. Supported keys:
 
-            For other versions use ``1`` / ``"1"`` (SNMPv1) or ``3`` / ``"3"``
-            (SNMPv3).
-        :type version: Union[str, int]
-        :param community: The community string for SNMPv1/v2c.
-        :type community: str
-        :param auth_protocol: The authentication protocol (e.g., "MD5", "SHA").
-        :type auth_protocol: str
-        :param auth_passphrase: The authentication passphrase.
-        :type auth_passphrase: str
-        :param security_engine_id: The security engine ID.
-        :type security_engine_id: str
-        :param context_engine_id: The context engine ID.
-        :type context_engine_id: str
-        :param security_level: The security level (e.g., "noAuthNoPriv", "authNoPriv", "authPriv").
-        :type security_level: str
-        :param context: The SNMPv3 context name used to identify a collection of management information (SNMPv3 only).
-        :type context: str
-        :param security_username: The security username.
-        :type security_username: str
-        :param privacy_protocol: The privacy protocol (e.g., "DES", "AES").
-        :type privacy_protocol: str
-        :param privacy_passphrase: The privacy passphrase.
-        :type privacy_passphrase: str
-        :param boots_time: The SNMPv3 authoritative engine boots and time, formatted
-            as "BOOTS,TIME" (e.g., "1,100"). Used to synchronize with the agent's
-            time window.
-        :type boots_time: str
-        :param retries: The number of retries.
-        :type retries: Union[str, int]
-        :param timeout: The timeout value in seconds.
-        :type timeout: Union[str, int]
-        :param load_mibs: Comma-separated string of MIB modules to load.
-        :type load_mibs: str
-        :param mib_directories: Comma-separated string of directories to search for MIB files.
-        :type mib_directories: str
-        :param print_enums_numerically: Whether to print enums numerically.
-        :type print_enums_numerically: bool
-        :param print_full_oids: Whether to print full OIDs.
-        :type print_full_oids: bool
-        :param print_oids_numerically: Whether to print OIDs numerically.
-        :type print_oids_numerically: bool
-        :param print_timeticks_numerically: Whether to print timeticks numerically.
-        :type print_timeticks_numerically: bool
-        :param print_hex_strings: Whether to print OCTET STRING values in hex format.
-        :type print_hex_strings: bool
-        :param set_max_repeaters_to_num: The maximum number of repeaters for GETBULK PDUs. Defaults to 10. Only applies to :meth:`bulk_get` and :meth:`bulk_walk`.
-        :type set_max_repeaters_to_num: Union[str, int]
+            - ``auth_protocol`` (``str``): Authentication protocol (e.g., ``"MD5"``, ``"SHA"``).
+            - ``auth_passphrase`` (``str``): Authentication passphrase.
+            - ``security_engine_id`` (``str``): Security engine ID.
+            - ``context_engine_id`` (``str``): Context engine ID.
+            - ``security_level`` (``str``): Security level (e.g., ``"noAuthNoPriv"``, ``"authNoPriv"``, ``"authPriv"``).
+            - ``context`` (``str``): SNMPv3 context name.
+            - ``security_username`` (``str``): Security username.
+            - ``privacy_protocol`` (``str``): Privacy protocol (e.g., ``"DES"``, ``"AES"``).
+            - ``privacy_passphrase`` (``str``): Privacy passphrase.
+            - ``boots_time`` (``str``): Authoritative engine boots and time (``"BOOTS,TIME"``).
+        :type v3_options: Optional[Dict[str, Any]]
+        :param mib_and_output_options: MIB loading, input parsing, and output
+            formatting options dictionary. Supported keys:
 
+            - ``load_mibs`` (``str``): Comma-separated MIB modules to load.
+            - ``mib_directories`` (``str``): Comma-separated MIB search directories.
+            - ``print_enums_numerically`` (``bool``): Print enums numerically.
+            - ``print_full_oids`` (``bool``): Print full OIDs.
+            - ``print_oids_numerically`` (``bool``): Print OIDs numerically.
+            - ``print_timeticks_numerically`` (``bool``): Print timeticks numerically.
+            - ``print_hex_strings`` (``bool``): Print OCTET STRING values in hex.
+            - ``print_oid_suffix_only`` (``bool``): Print only the last symbolic OID element (``-O s``).
+            - ``print_oid_module_name`` (``bool``): Print module name plus last symbolic element (``-O S``).
+            - ``print_oid_ucd_style`` (``bool``): Print OIDs in UCD-style (``-O u``).
+            - ``print_ascii_strings`` (``bool``): Print strings as ASCII (``-O a``).
+            - ``print_leading_zero_hex`` (``bool``): Print leading zeroes in hex strings (``-O 0``).
+            - ``print_hex_text`` (``bool``): Print ASCII text alongside hex output (``-O T``).
+            - ``dont_breakdown_oids`` (``bool``): Disable OID index breakdown (``-O b``).
+            - ``escape_quotes_in_indexes`` (``bool``): Escape quotes in string indexes (``-O E``).
+            - ``extended_index_format`` (``bool``): Print indexes in bracketed extended format (``-O X``).
+            - ``dont_print_units`` (``bool``): Suppress MIB units in output (``-O U``).
+            - ``output_precision`` (``str``): Net-SNMP precision fragment for float/double output (``-O p``), e.g. ``".2"`` (complete printf formats like ``"%.2f"`` are automatically normalized to ``".2"``).
+            - ``regex_oid_matching`` (``bool``): Enable regex OID matching (``-I b``).
+            - ``ignore_display_hints`` (``bool``): Ignore MIB DISPLAY-HINTs on input (``-I h``).
+            - ``dont_check_range`` (``bool``): Disable range checks on input values (``-I r``).
+            - ``random_access_oid`` (``bool``): Enable random-access OID lookup (``-I R``).
+            - ``read_ucd_style_oid`` (``bool``): Read OIDs relative to UCD default prefix (``-I u``).
+            - ``oid_suffix`` (``str``): Suffix to append to input OIDs (``-I s``).
+            - ``oid_prefix`` (``str``): Prefix to prepend to input OIDs (``-I S``).
+            - ``mib_allow_underline`` (``bool``): Allow underscores in MIB labels (``-P u``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
+            - ``mib_comment_to_eol`` (``bool``): Treat ``--`` MIB comments as extending to EOL (``-P c``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
+            - ``mib_replace_with_latest`` (``bool``): Replace duplicate MIB objects with latest definition (``-P R``). Applied before initial MIB loading; changing ``-P`` flags on a later session reloads the cached MIB tree.
+        :type mib_and_output_options: Optional[Dict[str, Any]]
+        :param operation_options: SNMP operation behavior options dictionary.
+            Supported keys:
+
+            - ``set_max_repeaters_to_num`` (``Union[str, int]``): Max repeaters for GETBULK PDUs (defaults to ``10``; applies to :meth:`bulk_get` and :meth:`bulk_walk`).
+            - ``non_repeaters`` (``Union[str, int]``): Non-repeaters for GETBULK PDUs (``-C n``).
+            - ``walk_dont_check_lexicographic`` (``bool``): Disable lexicographical OID checks during walks (``-C c``).
+            - ``walk_include_requested`` (``bool``): Include requested OID in walk results (``-C i``).
+            - ``walk_dont_get_requested`` (``bool``): Skip GET fallback when walk returns nothing (``-C I``).
+            - ``walk_end_oid`` (``str``): OID at which to stop walking (``-C E``).
+            - ``dont_fix_pdus`` (``bool``): Disable PDU error fixing on GET/GETNEXT (``-C f``).
+        :type operation_options: Optional[Dict[str, Any]]
+        :param legacy_args: Deprecated legacy flat positional arguments.
+        :param legacy_kwargs: Deprecated legacy flat keyword arguments.
+
+        .. deprecated::
+            Passing individual flat positional or keyword parameters to
+            ``Session.__init__()`` is deprecated and will be removed in a
+            future release. Pass grouped dictionaries (``connection_options``,
+            ``v3_options``, ``mib_and_output_options``, ``operation_options``)
+            instead.
         """
+
+        first_four = (
+            connection_options,
+            v3_options,
+            mib_and_output_options,
+            operation_options,
+        )
+        is_legacy_positional = bool(legacy_args) or any(
+            arg is not None and not isinstance(arg, dict) for arg in first_four
+        )
+
+        if is_legacy_positional:
+            if legacy_args:
+                positional_legacy = first_four + legacy_args
+            else:
+                end = len(first_four)
+                while end > 0 and first_four[end - 1] is None:
+                    end -= 1
+                positional_legacy = first_four[:end]
+
+            if len(positional_legacy) > len(_LEGACY_PARAM_SPECS):
+                raise TypeError(
+                    f"Session.__init__() takes at most {len(_LEGACY_PARAM_SPECS)} positional "
+                    f"arguments ({len(positional_legacy)} given)"
+                )
+
+            conn_opts: Dict[str, str] = {}
+            v3_opts: Dict[str, str] = {}
+            mib_opts: Dict[str, str] = {}
+            op_opts: Dict[str, str] = {}
+        else:
+            positional_legacy = ()
+            conn_opts = _normalize_option_map(connection_options)
+            v3_opts = _normalize_option_map(v3_options)
+            mib_opts = _normalize_option_map(mib_and_output_options)
+            op_opts = _normalize_option_map(operation_options)
+
+        group_targets = {
+            "connection": conn_opts,
+            "v3": v3_opts,
+            "mib": mib_opts,
+            "operation": op_opts,
+        }
+
+        used_legacy_params = False
+        seen_legacy_names = set()
+
+        for (param_name, group_name), val in zip(
+            _LEGACY_PARAM_SPECS, positional_legacy
+        ):
+            used_legacy_params = True
+            seen_legacy_names.add(param_name)
+            group_targets[group_name][param_name] = _normalize_option_value(
+                param_name, val
+            )
+
+        for key, val in legacy_kwargs.items():
+            group_name = _LEGACY_PARAM_GROUPS.get(key)
+            if group_name is None:
+                raise TypeError(
+                    f"Session.__init__() got an unexpected keyword argument '{key}'"
+                )
+            if key in seen_legacy_names:
+                raise TypeError(
+                    f"Session.__init__() got multiple values for argument '{key}'"
+                )
+            used_legacy_params = True
+            seen_legacy_names.add(key)
+            group_targets[group_name][key] = _normalize_option_value(key, val)
+
+        if used_legacy_params:
+            warnings.warn(
+                "Passing individual flat parameters to Session.__init__() is deprecated and "
+                "will be removed in a future release. Pass grouped dictionaries "
+                "(connection_options, v3_options, mib_and_output_options, operation_options) "
+                "instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         # Note that underlying SessionBase object depends on all parameters to be strings.
         # This is the case, since at the end of the day we are building a command line string
         # to pass to the NetSNMP command line tool.
-        temp_version = "2c" if version == 2 else str(version)
+        max_repeaters = op_opts.pop("set_max_repeaters_to_num", "10")
 
         # Initialize the SWIG-wrapped C++ SessionBase via super().__init__().
         # This ensures that calling inherited methods like _get_context() directly
         # on the Session object works correctly (fixes GitHub issue #656).
-        super().__init__(
-            hostname,
-            str(port_number),
-            temp_version,
-            community,
-            auth_protocol,
-            auth_passphrase,
-            security_engine_id,
-            context_engine_id,
-            security_level,
-            context,
-            security_username,
-            privacy_protocol,
-            privacy_passphrase,
-            boots_time,
-            str(retries),
-            str(timeout),
-            load_mibs,
-            mib_directories,
-            print_enums_numerically,
-            print_full_oids,
-            print_oids_numerically,
-            print_timeticks_numerically,
-            print_hex_strings,
-            "",  # Set to empty string here. We will set it in the bulk methods.
-        )
+        super().__init__(conn_opts, v3_opts, mib_opts, op_opts)
 
         # Track the closed state for __del__ and multiple closes
         self._closed = False
-        self.__set_max_repeaters_to_num = str(set_max_repeaters_to_num)
+        self.__set_max_repeaters_to_num = max_repeaters
 
     def __enter__(self):
         """Enter the context manager, returning the session object."""
@@ -188,6 +295,27 @@ class Session(SessionBase):
         :type: tuple
         """
         return super()._get_args()
+
+    @property
+    def non_repeaters(self):
+        """Get the number of non-repeaters for GETBULK PDUs.
+
+        :type: str
+        """
+        return super()._get_non_repeaters()
+
+    @non_repeaters.setter
+    def non_repeaters(self, value: Union[str, int]):
+        """Set the number of non-repeaters for GETBULK PDUs.
+
+        Accepts either ``str`` or ``int`` and normalizes to ``str`` before
+        delegating to ``SessionBase._set_non_repeaters``.
+
+        :param value: The number of non-repeaters. Only applies to bulk_walk
+            and bulk_get operations.
+        :type value: Union[str, int]
+        """
+        super()._set_non_repeaters(str(value))
 
     def close(self):
         """Close the SNMP session and release resources."""

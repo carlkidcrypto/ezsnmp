@@ -111,7 +111,7 @@ void snmpset_optProc(int, char *const *, int opt) {
 std::vector<Result> snmpset(std::vector<std::string> const &args,
                             std::string const &init_app_name) {
    // Reference-counted initialization: only first thread calls init_snmp
-   netsnmp_thread_init(init_app_name);
+   netsnmp_thread_init(init_app_name, args);
 
    int argc;
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -143,6 +143,7 @@ std::vector<Result> snmpset(std::vector<std::string> const &args,
    static char posixly_correct_env[] = "POSIXLY_CORRECT=1";
    putenv(posixly_correct_env);
 
+   SessionInputOptions input_opts{};
    // Serialize Net-SNMP global setup: snmp_parse_args modifies shared Net-SNMP
    // global state (option parsing, DS library settings).
    {
@@ -153,24 +154,11 @@ std::vector<Result> snmpset(std::vector<std::string> const &args,
        */
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
+      InputOptionsResetGuard input_reset_guard;
       snmpset_optproc_error.clear();
-      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpset_optProc);
-      if (!snmpset_optproc_error.empty()) {
-         throw ParseErrorBase(snmpset_optproc_error);
-      }
-      switch (arg) {
-         case NETSNMP_PARSE_ARGS_ERROR:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
-
-         case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_SUCCESS_EXIT");
-
-         case NETSNMP_PARSE_ARGS_ERROR_USAGE:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE");
-
-         default:
-            break;
-      }
+      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpset_optProc,
+                              snmpset_optproc_error);
+      input_opts = capture_net_snmp_input_options();
    }
 
    if (arg >= argc) {
@@ -244,6 +232,7 @@ std::vector<Result> snmpset(std::vector<std::string> const &args,
    std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu_guard(pdu);
    {
       std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+      ScopedInputOptions input_scope(input_opts);
       for (count = 0; count < current_name; count++) {
          name_length = MAX_OID_LEN;
          if (snmp_parse_oid(names[count], name, &name_length) == NULL) {

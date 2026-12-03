@@ -91,7 +91,7 @@
 -    netsnmp_session session, *ss = NULL;
 +int snmptrap(std::vector<std::string> const &args, std::string const &init_app_name) {
 +   // Reference-counted initialization: only first thread calls init_snmp
-+   netsnmp_thread_init(init_app_name);
++   netsnmp_thread_init(init_app_name, args);
 +
 +   int argc;
 +   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -101,7 +101,7 @@
      netsnmp_pdu    *pdu, *response;
      oid             name[MAX_OID_LEN];
      size_t          name_length;
-@@ -132,35 +145,54 @@
+@@ -132,34 +145,42 @@
      char           *specific = NULL, *description = NULL, *agent = NULL;
      in_addr_t      *pdu_in_addr_t;
  #endif
@@ -133,6 +133,7 @@
          inform = 1;
 +   }
  
++   SessionInputOptions input_opts{};
 +   // Serialize Net-SNMP global setup: snmp_parse_args modifies shared Net-SNMP
 +   // global state (option parsing, DS library settings).
 +   {
@@ -140,35 +141,27 @@
 +
      /** parse args (also initializes session) */
 -    switch (arg = snmp_parse_args(argc, argv, &session, "C:", optProc)) {
-+      netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
-+      netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
-+      snmptrap_optproc_error.clear();
-+      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmptrap_optProc);
-+      if (!snmptrap_optproc_error.empty()) {
-+         throw ParseErrorBase(snmptrap_optproc_error);
-+      }
-+      switch (arg) {
-     case NETSNMP_PARSE_ARGS_ERROR:
+-    case NETSNMP_PARSE_ARGS_ERROR:
 -        goto out;
-+            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
-+
-     case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+-    case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
 -        exitval = 0;
 -        goto out;
-+            throw ParseErrorBase("NETSNMP_PARSE_ARGS_SUCCESS_EXIT");
-+
-     case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+-    case NETSNMP_PARSE_ARGS_ERROR_USAGE:
 -        usage();
 -        goto out;
-+            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE");
-     default:
-         break;
+-    default:
+-        break;
++      netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
++      netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
++      InputOptionsResetGuard input_reset_guard;
++      snmptrap_optproc_error.clear();
++      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmptrap_optProc,
++                              snmptrap_optproc_error);
++      input_opts = capture_net_snmp_input_options();
      }
-+   }
  
      session.callback = snmp_input;
-     session.callback_magic = NULL;
-@@ -173,10 +205,8 @@
+@@ -173,10 +194,8 @@
  
      /* if we don't have a contextEngineID set via command line
         arguments, use our internal engineID as the context. */
@@ -181,7 +174,7 @@
      }
  
      if (session.version == SNMP_VERSION_3 && !inform) {
-@@ -200,10 +230,8 @@
+@@ -200,10 +219,8 @@
          /*
           * pick our own engineID 
           */
@@ -194,7 +187,7 @@
          }
  
          /*
-@@ -212,100 +240,93 @@
+@@ -212,100 +229,94 @@
           * boots and time...  I'll cause a not-in-time-window report to
           * be sent back to this machine. 
           */
@@ -264,6 +257,7 @@
              name_length = MAX_OID_LEN;
 +         {
 +            std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
++            ScopedInputOptions input_scope(input_opts);
              if (!snmp_parse_oid(argv[arg], name, &name_length)) {
 -                snmp_perror(argv[arg]);
 -                usage();
@@ -325,7 +319,7 @@
      } else
  #endif
      {
-@@ -314,13 +335,11 @@
+@@ -314,13 +325,11 @@
  
          pdu = snmp_pdu_create(inform ? SNMP_MSG_INFORM : SNMP_MSG_TRAP2);
          if ( !pdu ) {
@@ -342,29 +336,34 @@
          }
          trap = argv[arg];
          if (*trap == 0) {
-@@ -328,17 +347,12 @@
+@@ -328,63 +337,63 @@
              snprintf(csysuptime, sizeof csysuptime, "%ld", sysuptime);
              trap = csysuptime;
          }
 -        snmp_add_var(pdu, objid_sysuptime,
 -                     OID_LENGTH(objid_sysuptime), 't', trap);
-+      snmp_add_var(pdu, objid_sysuptime, OID_LENGTH(objid_sysuptime), 't', trap);
++      {
++         std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
++         ScopedInputOptions input_scope(input_opts);
++         snmp_add_var(pdu, objid_sysuptime, OID_LENGTH(objid_sysuptime), 't', trap);
          if (++arg == argc) {
 -            fprintf(stderr, "Missing trap-oid parameter\n");
 -            usage();
 -            goto out;
-+         throw GenericErrorBase("Missing trap-oid parameter\n");
++            throw GenericErrorBase("Missing trap-oid parameter\n");
          }
 -        if (snmp_add_var
 -            (pdu, objid_snmptrap, OID_LENGTH(objid_snmptrap),
 -             'o', argv[arg]) != 0) {
 -            snmp_perror(argv[arg]);
-+      if (snmp_add_var(pdu, objid_snmptrap, OID_LENGTH(objid_snmptrap), 'o', argv[arg]) != 0) {
-+         snmp_perror_exception(argv[arg]);
++         if (snmp_add_var(pdu, objid_snmptrap, OID_LENGTH(objid_snmptrap), 'o', argv[arg]) != 0) {
++            snmp_perror_exception(argv[arg]);
              goto out;
          }
      }
-@@ -347,44 +361,44 @@
++   }
+     arg++;
+ 
      while (arg < argc) {
          arg += 3;
          if (arg > argc) {
@@ -376,6 +375,7 @@
          name_length = MAX_OID_LEN;
 +      {
 +         std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
++         ScopedInputOptions input_scope(input_opts);
          if (!snmp_parse_oid(argv[arg - 3], name, &name_length)) {
 -            snmp_perror(argv[arg - 3]);
 +            snmp_perror_exception(argv[arg - 3]);
@@ -385,12 +385,12 @@
 -            (pdu, name, name_length, argv[arg - 2][0],
 -             argv[arg - 1]) != 0) {
 -            snmp_perror(argv[arg - 3]);
-+      }
-+      if (snmp_add_var(pdu, name, name_length, argv[arg - 2][0], argv[arg - 1]) != 0) {
-+         snmp_perror_exception(argv[arg - 3]);
++         if (snmp_add_var(pdu, name, name_length, argv[arg - 2][0], argv[arg - 1]) != 0) {
++            snmp_perror_exception(argv[arg - 3]);
              goto out;
          }
      }
++   }
  
 -    if (inform)
 +   pdu_guard.release();

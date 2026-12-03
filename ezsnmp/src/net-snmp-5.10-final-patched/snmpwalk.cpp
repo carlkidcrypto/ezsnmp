@@ -165,7 +165,7 @@ void snmpwalk_optProc(int, char *const *argv, int opt) {
 std::vector<Result> snmpwalk(std::vector<std::string> const &args,
                              std::string const &init_app_name) {
    // Reference-counted initialization: only first thread calls init_snmp
-   netsnmp_thread_init(init_app_name);
+   netsnmp_thread_init(init_app_name, args);
 
    int argc;
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -198,6 +198,7 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
    // Captured application-level flags (set under setup mutex, used after)
    int include_requested, print_statistics, dont_check_lexicographic;
    int time_results, dont_get_requested, time_results_single;
+   SessionInputOptions input_opts{};
 
    // Serialize Net-SNMP global setup: resetting DS flags and parsing arguments
    // both modify shared Net-SNMP global state.
@@ -212,6 +213,7 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
       netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS, 0);
       netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_DONT_GET_REQUESTED, 0);
       netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS_SINGLE, 0);
+      InputOptionsResetGuard input_reset_guard;
 
       /*
        * get the common command line arguments
@@ -219,23 +221,8 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
       snmpwalk_optproc_error.clear();
-      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpwalk_optProc);
-      if (!snmpwalk_optproc_error.empty()) {
-         throw ParseErrorBase(snmpwalk_optproc_error);
-      }
-      switch (arg) {
-         case NETSNMP_PARSE_ARGS_ERROR:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
-
-         case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_SUCCESS_EXIT");
-
-         case NETSNMP_PARSE_ARGS_ERROR_USAGE:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE");
-
-         default:
-            break;
-      }
+      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpwalk_optProc,
+                              snmpwalk_optproc_error);
 
       // Capture flags while still holding the setup mutex so no other thread
       // can reset them before we read their values for this invocation.
@@ -251,6 +238,7 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
           netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_DONT_GET_REQUESTED);
       time_results_single =
           netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_WALK_TIME_RESULTS_SINGLE);
+      input_opts = capture_net_snmp_input_options();
    }
 
    /*
@@ -263,6 +251,7 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
       rootlen = MAX_OID_LEN;
       {
          std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+         ScopedInputOptions input_scope(input_opts);
          if (snmp_parse_oid(argv[arg], root, &rootlen) == NULL) {
             snmp_perror_exception(argv[arg]);
          }
@@ -284,6 +273,7 @@ std::vector<Result> snmpwalk(std::vector<std::string> const &args,
       end_len = MAX_OID_LEN;
       {
          std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+         ScopedInputOptions input_scope(input_opts);
          if (snmp_parse_oid(end_name, end_oid, &end_len) == NULL) {
             snmp_perror_exception(end_name);
          }

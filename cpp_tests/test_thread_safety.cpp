@@ -164,3 +164,70 @@ TEST_F(ThreadSafetyTest, TestRepeatedSingleRequestCyclesAndSessionCleanupGuard) 
       EXPECT_FALSE(g_netsnmp_initialized.load());
    }
 }
+
+TEST_F(ThreadSafetyTest, NormalizeOutputPrecision) {
+   EXPECT_EQ(normalize_output_precision(""), "");
+   EXPECT_EQ(normalize_output_precision(".2"), ".2");
+   EXPECT_EQ(normalize_output_precision("8.2"), "8.2");
+   EXPECT_EQ(normalize_output_precision("%.2f"), ".2");
+   EXPECT_EQ(normalize_output_precision("%.3lf"), ".3");
+   EXPECT_EQ(normalize_output_precision("%8.2F"), "8.2");
+}
+
+TEST_F(ThreadSafetyTest, ExtractAndApplyMibParserOptionsFromArgs) {
+   std::vector<std::string> args = {"-v", "2c", "-c", "-Pu", "-P", "u", "-Pc", "-PR", "localhost"};
+   auto opts = extract_mib_parser_options_from_args(args);
+   EXPECT_TRUE(opts.mib_allow_underline);
+   EXPECT_TRUE(opts.mib_comment_to_eol);
+   EXPECT_TRUE(opts.mib_replace_with_latest);
+
+   // Ensure -P value belonging to -c community string is ignored
+   std::vector<std::string> comm_only = {"-v", "2c", "-c", "-Pu", "localhost"};
+   auto default_opts = extract_mib_parser_options_from_args(comm_only);
+   EXPECT_FALSE(default_opts.mib_allow_underline);
+   EXPECT_FALSE(default_opts.mib_comment_to_eol);
+   EXPECT_FALSE(default_opts.mib_replace_with_latest);
+
+   // Verify netsnmp_thread_init with differing -P flags applies and reloads cleanly
+   netsnmp_thread_init("test_mib_parser", {"-P", "u"});
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL), 1);
+   netsnmp_thread_cleanup("test_mib_parser");
+
+   netsnmp_thread_init("test_mib_parser", {});
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL), 0);
+   netsnmp_thread_cleanup("test_mib_parser");
+}
+
+TEST_F(ThreadSafetyTest, ScopedInputOptionsRestoresDefaultsOnExitAndException) {
+   SessionInputOptions opts{};
+   opts.regex_oid_matching = true;
+   opts.ignore_display_hints = true;
+   opts.dont_check_range = true;
+   opts.random_access_oid = true;
+   opts.read_ucd_style_oid = true;
+   opts.oid_suffix = ".0";
+   opts.oid_prefix = ".iso";
+
+   try {
+      ScopedInputOptions scope(opts);
+      auto captured = capture_net_snmp_input_options();
+      EXPECT_TRUE(captured.regex_oid_matching);
+      EXPECT_TRUE(captured.ignore_display_hints);
+      EXPECT_TRUE(captured.dont_check_range);
+      EXPECT_TRUE(captured.random_access_oid);
+      EXPECT_TRUE(captured.read_ucd_style_oid);
+      EXPECT_EQ(captured.oid_suffix, ".0");
+      EXPECT_EQ(captured.oid_prefix, ".iso");
+      throw std::runtime_error("simulated OID parse failure");
+   } catch (std::runtime_error const&) {
+   }
+
+   auto restored = capture_net_snmp_input_options();
+   EXPECT_FALSE(restored.regex_oid_matching);
+   EXPECT_FALSE(restored.ignore_display_hints);
+   EXPECT_FALSE(restored.dont_check_range);
+   EXPECT_FALSE(restored.random_access_oid);
+   EXPECT_FALSE(restored.read_ucd_style_oid);
+   EXPECT_EQ(restored.oid_suffix, "");
+   EXPECT_EQ(restored.oid_prefix, "");
+}
