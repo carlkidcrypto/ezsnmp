@@ -233,7 +233,10 @@ void apply_mib_directories(std::vector<std::string> const &dir_specs, TranslateD
    for (std::string const &dir_spec : dir_specs) {
       setenv("MIBDIRS", dir_spec.c_str(), 1);
       netsnmp_set_mib_directory(dir_spec.c_str());
+#ifndef _WIN32
+      // netsnmp_fixup_mib_directory() expands Unix $HOME and is not exported by Windows netsnmp.dll
       netsnmp_fixup_mib_directory();
+#endif
    }
    char const *effective_dirs = netsnmp_get_mib_directory();
    if (effective_dirs != nullptr) {
@@ -265,7 +268,11 @@ void apply_mib_modules(std::vector<std::string> const &module_specs) {
          }
       }
    }
+#ifndef _WIN32
+   // adopt_orphans() is not exported by Windows netsnmp.dll;
+   // read_all_mibs/read_mib/netsnmp_read_module already adopt orphans internally.
    adopt_orphans();
+#endif
 }
 
 void append_parent_labeledoid(std::ostringstream &oss, struct tree *tp) {
