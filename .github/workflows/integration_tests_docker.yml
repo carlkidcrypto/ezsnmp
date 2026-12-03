@@ -411,7 +411,7 @@ jobs:
 
           perf_metrics = {}
           perf_order = []
-          perf_re = re.compile(r'^\s*([a-zA-Z0-9_]+)\s+median=\s*([\d.]+)ms\s*\(min=\s*([\d.]+)ms,\s*max=\s*([\d.]+)ms\)')
+          perf_re = re.compile(r'^\s*([a-zA-Z0-9_]+)\s+median=\s*([\d.]+)s\s*\(min=\s*([\d.]+)s,\s*max=\s*([\d.]+)s(?:,\s*avg=\s*([\d.]+)s)?\)')
           for root, dirs, files in os.walk('.'):
               for file in sorted(files):
                   if file.startswith('test_swig_perf_') and file.endswith('.log'):
@@ -419,29 +419,28 @@ jobs:
                           for line in f:
                               pm = perf_re.search(line)
                               if pm:
-                                  metric, med_s, min_s, max_s = pm.groups()
+                                  metric, med_s, min_s, max_s, avg_s = pm.groups()
                                   if metric not in perf_metrics:
-                                      perf_metrics[metric] = {'median': [], 'min': [], 'max': []}
+                                      perf_metrics[metric] = {'avg': [], 'min': [], 'max': []}
                                       perf_order.append(metric)
-                                  perf_metrics[metric]['median'].append(float(med_s))
+                                  perf_metrics[metric]['avg'].append(float(avg_s if avg_s is not None else med_s))
                                   perf_metrics[metric]['min'].append(float(min_s))
                                   perf_metrics[metric]['max'].append(float(max_s))
 
           if perf_metrics:
               summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks\n\n'
               summary += '<details>\n<summary>\u26a1 SWIG/C++ Perf Details (aggregated across all distributions)</summary>\n\n'
-              summary += '| Metric | Samples | Min (ms) | Median (ms) | Avg (ms) | Max (ms) | StdDev \U0001f4ca |\n'
-              summary += '|--------|---------|----------|-------------|----------|----------|----------|\n'
+              summary += '| Metric | Samples | Min (s) | Max (s) | Avg (s) | StdDev \U0001f4ca |\n'
+              summary += '|--------|---------|---------|---------|---------|----------|\n'
               for metric in perf_order:
                   g = perf_metrics[metric]
-                  meds = g['median']
+                  avgs = g['avg']
                   min_v = min(g['min'])
                   max_v = max(g['max'])
-                  sd_str = f'{statistics.stdev(meds):.2f}' if len(meds) > 1 else 'N/A'
+                  sd_str = f'{statistics.stdev(avgs):.6f}' if len(avgs) > 1 else 'N/A'
                   summary += (
-                      f'| {metric} | {len(meds)} | {min_v:.2f} | '
-                      f'{statistics.median(meds):.2f} | {statistics.mean(meds):.2f} | '
-                      f'{max_v:.2f} | {sd_str} |\n'
+                      f'| {metric} | {len(avgs)} | {min_v:.6f} | '
+                      f'{max_v:.6f} | {statistics.mean(avgs):.6f} | {sd_str} |\n'
                   )
               summary += '\n</details>\n\n\u2705 SWIG/C++ performance benchmarks completed successfully\n'
           else:

@@ -223,19 +223,22 @@ def aggregate_fd_records(records: List[Dict[str, object]]) -> List[List[str]]:
 def parse_swig_perf_records(path: Path) -> List[Dict[str, object]]:
     records: List[Dict[str, object]] = []
     metric_re = re.compile(
-        r"^\s*([a-zA-Z0-9_]+)\s+median=\s*([0-9.]+)ms\s*\(min=\s*([0-9.]+)ms,\s*max=\s*([0-9.]+)ms\)",
+        r"^\s*([a-zA-Z0-9_]+)\s+median=\s*([0-9.]+)s\s*\(min=\s*([0-9.]+)s,\s*max=\s*([0-9.]+)s(?:,\s*avg=\s*([0-9.]+)s)?\)",
         re.I,
     )
     with path.open("r", errors="ignore") as fh:
         for line in fh:
             m = metric_re.search(line)
             if m:
+                med_val = float(m.group(2))
+                avg_val = float(m.group(5)) if m.group(5) is not None else med_val
                 records.append(
                     {
                         "metric": m.group(1),
-                        "median_ms": float(m.group(2)),
-                        "min_ms": float(m.group(3)),
-                        "max_ms": float(m.group(4)),
+                        "median_s": med_val,
+                        "min_s": float(m.group(3)),
+                        "max_s": float(m.group(4)),
+                        "avg_s": avg_val,
                     }
                 )
     return records
@@ -247,24 +250,24 @@ def aggregate_swig_perf_records(records: List[Dict[str, object]]) -> List[List[s
     for rec in records:
         metric = str(rec["metric"])
         if metric not in grouped:
-            grouped[metric] = {"median_ms": [], "min_ms": [], "max_ms": []}
+            grouped[metric] = {"median_s": [], "min_s": [], "max_s": [], "avg_s": []}
             order.append(metric)
-        for field in ("median_ms", "min_ms", "max_ms"):
+        for field in ("median_s", "min_s", "max_s", "avg_s"):
             if field in rec:
                 grouped[metric][field].append(float(rec[field]))
 
     rows: List[List[str]] = []
     for metric in order:
         g = grouped[metric]
-        med_vals = g["median_ms"]
-        min_vals = g["min_ms"]
-        max_vals = g["max_ms"]
-        count = len(med_vals)
-        avg_med = f"{mean(med_vals):.2f}" if med_vals else "-"
-        min_v = f"{min(min_vals):.2f}" if min_vals else "-"
-        max_v = f"{max(max_vals):.2f}" if max_vals else "-"
-        sd_v = f"{pstdev(med_vals):.2f}" if count > 1 else "0.00"
-        rows.append([metric, str(count), min_v, avg_med, max_v, sd_v])
+        avg_vals = g["avg_s"] or g["median_s"]
+        min_vals = g["min_s"]
+        max_vals = g["max_s"]
+        count = len(avg_vals)
+        min_v = f"{min(min_vals):.6f}" if min_vals else "-"
+        max_v = f"{max(max_vals):.6f}" if max_vals else "-"
+        avg_v = f"{mean(avg_vals):.6f}" if avg_vals else "-"
+        sd_v = f"{pstdev(avg_vals):.6f}" if count > 1 else "0.000000"
+        rows.append([metric, str(count), min_v, max_v, avg_v, sd_v])
     return rows
 
 
@@ -667,10 +670,10 @@ def main():
         perf_headers = [
             "metric",
             "samples",
-            "min_ms",
-            "mean_median_ms",
-            "max_ms",
-            "stddev_ms",
+            "min_s",
+            "max_s",
+            "avg_s",
+            "stddev_s",
         ]
         perf_rows = aggregate_swig_perf_records(swig_perf_records_all)
         for line in format_table(perf_rows, perf_headers).splitlines():

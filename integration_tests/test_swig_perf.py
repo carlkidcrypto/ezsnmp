@@ -84,8 +84,8 @@ def run_once(
     vector_iterations: int,
     live_snmp: bool = False,
     live_iterations: int = 25,
-) -> dict[str, float]:
-    """Execute one full benchmark pass and return timings in milliseconds."""
+) -> tuple[dict[str, float], int | None]:
+    """Execute one full benchmark pass and return timings in seconds plus optional walk varbind count."""
     _ensure_ezsnmp_importable()
     from ezsnmp import GenericError, ParseError, Result, Session, netsnmp
 
@@ -99,7 +99,7 @@ def run_once(
     t0 = time.perf_counter()
     for _ in range(iterations):
         r_num.update_converted_value()
-    conv_numeric_ms = (time.perf_counter() - t0) * 1000.0
+    conv_numeric_s = time.perf_counter() - t0
 
     # #1578: Result.update_converted_value() — Hex-STRING
     r_hex = Result()
@@ -111,13 +111,13 @@ def run_once(
     t0 = time.perf_counter()
     for _ in range(iterations):
         r_hex.update_converted_value()
-    conv_hex_ms = (time.perf_counter() - t0) * 1000.0
+    conv_hex_s = time.perf_counter() - t0
 
     # #1579: Result 5-field read tuple (exact PR #1584 repro)
     t0 = time.perf_counter()
     for _ in range(iterations):
         _ = (r_num.oid, r_num.index, r_num.type, r_num.value, r_num.converted_value)
-    fields_ms = (time.perf_counter() - t0) * 1000.0
+    fields_s = time.perf_counter() - t0
 
     s = Session(hostname="localhost", community="public", version=2)
     try:
@@ -125,25 +125,25 @@ def run_once(
         t0 = time.perf_counter()
         for _ in range(iterations):
             _ = s.hostname
-        prop_ms = (time.perf_counter() - t0) * 1000.0
+        prop_s = time.perf_counter() - t0
 
         # #1579 / #1581: Session.to_dict() (exact PR #1584 / #1587 repro)
         t0 = time.perf_counter()
         for _ in range(dict_iterations):
             _ = s.to_dict()
-        to_dict_ms = (time.perf_counter() - t0) * 1000.0
+        to_dict_s = time.perf_counter() - t0
 
         # #1581: Session.__str__() + Session.__repr__()
         t0 = time.perf_counter()
         for _ in range(dict_iterations):
             _ = (str(s), repr(s))
-        str_repr_ms = (time.perf_counter() - t0) * 1000.0
+        str_repr_s = time.perf_counter() - t0
 
         # #1580: std::vector<std::string> output conversion via _get_args()
         t0 = time.perf_counter()
         for _ in range(vector_iterations):
             _ = s._get_args()
-        vec_out_ms = (time.perf_counter() - t0) * 1000.0
+        vec_out_s = time.perf_counter() - t0
     finally:
         s.close()
 
@@ -156,18 +156,19 @@ def run_once(
                 netsnmp.snmpget(bad_args)
             except ParseError:
                 pass
-        direct_exc_ms = (time.perf_counter() - t0) * 1000.0
+        direct_exc_s = time.perf_counter() - t0
 
     metrics: dict[str, float] = {
-        "conv_numeric_ms": conv_numeric_ms,
-        "conv_hex_ms": conv_hex_ms,
-        "fields_ms": fields_ms,
-        "prop_ms": prop_ms,
-        "to_dict_ms": to_dict_ms,
-        "str_repr_ms": str_repr_ms,
-        "vec_out_ms": vec_out_ms,
-        "direct_exc_ms": direct_exc_ms,
+        "conv_numeric_s": conv_numeric_s,
+        "conv_hex_s": conv_hex_s,
+        "fields_s": fields_s,
+        "prop_s": prop_s,
+        "to_dict_s": to_dict_s,
+        "str_repr_s": str_repr_s,
+        "vec_out_s": vec_out_s,
+        "direct_exc_s": direct_exc_s,
     }
+    live_walk_varbinds: int | None = None
 
     # Optional live snmpd benchmark (exercises #1580 std::vector<Result> move-construct + multi-OID input)
     if live_snmp:
@@ -192,20 +193,20 @@ def run_once(
             for _ in range(live_iterations):
                 res = live_sess.get(oids)
                 assert len(res) == len(oids)
-            metrics["live_multi_get_ms"] = (time.perf_counter() - t0) * 1000.0
+            metrics["live_multi_get_s"] = time.perf_counter() - t0
 
             t0 = time.perf_counter()
             for _ in range(live_iterations):
                 res = live_sess.bulk_walk("system")
                 assert len(res) >= len(sample_walk)
-            metrics["live_bulk_walk_ms"] = (time.perf_counter() - t0) * 1000.0
-            metrics["live_walk_varbinds"] = float(len(sample_walk))
+            metrics["live_bulk_walk_s"] = time.perf_counter() - t0
+            live_walk_varbinds = len(sample_walk)
         except (GenericError, OSError) as exc:
             print(f"[SWIG Perf] Live snmpd benchmark skipped: {exc}", file=sys.stderr)
         finally:
             live_sess.close()
 
-    return metrics
+    return metrics, live_walk_varbinds
 
 
 def run_benchmark(
@@ -217,7 +218,7 @@ def run_benchmark(
     live_snmp: bool = False,
     live_iterations: int = 25,
 ) -> dict[str, Any]:
-    """Run *repeats* trials after a brief warmup and aggregate median/min/max."""
+    """Run *repeats* trials after a brief warmup and aggregate min/max/avg/median in seconds."""
     # Warmup pass (small) to populate caches/imports
     run_once(
         iterations=min(1000, iterations),
@@ -227,8 +228,10 @@ def run_benchmark(
         live_snmp=False,
     )
 
-    trials: list[dict[str, float]] = [
-        run_once(
+    trials: list[dict[str, float]] = []
+    live_walk_varbinds: int | None = None
+    for _ in range(repeats):
+        trial_metrics, vb_count = run_once(
             iterations=iterations,
             dict_iterations=dict_iterations,
             error_iterations=error_iterations,
@@ -236,16 +239,18 @@ def run_benchmark(
             live_snmp=live_snmp,
             live_iterations=live_iterations,
         )
-        for _ in range(repeats)
-    ]
+        trials.append(trial_metrics)
+        if vb_count is not None:
+            live_walk_varbinds = vb_count
 
     summary: dict[str, dict[str, float]] = {}
     for key in trials[0]:
         vals = [t[key] for t in trials if key in t]
         summary[key] = {
-            "median": round(statistics.median(vals), 2),
-            "min": round(min(vals), 2),
-            "max": round(max(vals), 2),
+            "min": round(min(vals), 6),
+            "max": round(max(vals), 6),
+            "avg": round(statistics.mean(vals), 6),
+            "median": round(statistics.median(vals), 6),
         }
 
     return {
@@ -258,6 +263,7 @@ def run_benchmark(
         "repeats": repeats,
         "live_snmp": live_snmp,
         "live_iterations": live_iterations if live_snmp else 0,
+        "live_walk_varbinds": live_walk_varbinds,
         "metrics": summary,
     }
 
@@ -363,16 +369,20 @@ def main(argv: list[str] | None = None) -> int:
         ),
         (
             f"[SWIG Perf] PR-compat summary: "
-            f"conv={m['conv_numeric_ms']['median']:.1f}ms "
-            f"fields={m['fields_ms']['median']:.1f}ms "
-            f"prop={m['prop_ms']['median']:.1f}ms "
-            f"to_dict={m['to_dict_ms']['median']:.1f}ms"
+            f"conv={m['conv_numeric_s']['median']:.6f}s "
+            f"fields={m['fields_s']['median']:.6f}s "
+            f"prop={m['prop_s']['median']:.6f}s "
+            f"to_dict={m['to_dict_s']['median']:.6f}s"
         ),
     ]
+    if result.get("live_walk_varbinds") is not None:
+        lines.append(
+            f"[SWIG Perf] Live snmpd walk varbinds: {result['live_walk_varbinds']}"
+        )
     for key, stats in m.items():
         lines.append(
-            f"  {key:<20} median={stats['median']:7.2f}ms "
-            f"(min={stats['min']:.2f}ms, max={stats['max']:.2f}ms)"
+            f"  {key:<20} median={stats['median']:.6f}s "
+            f"(min={stats['min']:.6f}s, max={stats['max']:.6f}s, avg={stats['avg']:.6f}s)"
         )
     lines.append(f"swig_perf: Total execution time: {total_execution_time:.6f} seconds")
 

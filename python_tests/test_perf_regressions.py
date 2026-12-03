@@ -383,14 +383,14 @@ def test_swig_perf_integration_log_and_summary_contract(tmp_path: Path) -> None:
     assert len(rows) == 8
     metric_names = {row[0] for row in rows}
     assert {
-        "conv_numeric_ms",
-        "conv_hex_ms",
-        "fields_ms",
-        "prop_ms",
-        "to_dict_ms",
-        "str_repr_ms",
-        "vec_out_ms",
-        "direct_exc_ms",
+        "conv_numeric_s",
+        "conv_hex_s",
+        "fields_s",
+        "prop_s",
+        "to_dict_s",
+        "str_repr_s",
+        "vec_out_s",
+        "direct_exc_s",
     } <= metric_names
 
     # 3. JSON output mode writes valid JSON with total_execution_time_s
@@ -414,4 +414,4 @@ def test_swig_perf_integration_log_and_summary_contract(tmp_path: Path) -> None:
     assert rc_json == 0
     payload = json.loads(json_out.read_text(encoding="utf-8"))
     assert "total_execution_time_s" in payload
-    assert "conv_numeric_ms" in payload["metrics"]
+    assert "conv_numeric_s" in payload["metrics"]
