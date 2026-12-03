@@ -262,7 +262,7 @@ jobs:
         id: pytest-coverage
         uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
         with:
-          title: Pytest Coverage Report - Native
+          title: Pytest Test Report - Native
           unique-id-for-comment: native-tests
           hide-badge: true
           hide-report: true
@@ -290,9 +290,20 @@ jobs:
                   report = decoded
           except (json.JSONDecodeError, ValueError):
               pass
-          # Strip blank lines inside markdown table to prevent broken table rendering
+          # Strip blank lines and drop empty Coverage column (tracked in Codecov)
           lines = [line.strip() for line in report.splitlines() if line.strip()]
-          report = '\n'.join(lines)
+          cov_idx = None
+          cleaned = []
+          for line in lines:
+              if line.startswith('|') and line.endswith('|'):
+                  cells = [c.strip() for c in line.strip('|').split('|')]
+                  if cov_idx is None and 'Coverage' in cells:
+                      cov_idx = cells.index('Coverage')
+                  if cov_idx is not None and cov_idx < len(cells):
+                      cells.pop(cov_idx)
+                  line = '| ' + ' | '.join(cells) + ' |'
+              cleaned.append(line)
+          report = '\n'.join(cleaned)
           delimiter = 'GHADELIMITER'
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f'report<<{delimiter}\n')
@@ -320,7 +331,7 @@ jobs:
           edit-mode: replace
           body: |
             <!-- pytest-coverage-native -->
-            ## Pytest Coverage Report - Native 🐍
+            ## Pytest Test Report - Native 🐍
             <details>
             <summary>📊 Test Results (click to expand)</summary>
 
@@ -332,7 +343,7 @@ jobs:
         uses: peter-evans/commit-comment@f6d60c65d05bb59f750fa51ad3de1d443ba0eb52 # v4
         with:
           body: |
-            ## Pytest Coverage Report - Native 🐍
+            ## Pytest Test Report - Native 🐍
             <details>
             <summary>📊 Test Results (click to expand)</summary>
 
