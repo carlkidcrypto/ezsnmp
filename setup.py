@@ -484,6 +484,7 @@ def build_extensions(cfg: dict):
         f"{snmp_source_path}/snmpset.cpp",
         f"{snmp_source_path}/snmpstatus.cpp",
         f"{snmp_source_path}/snmptable.cpp",
+        f"{snmp_source_path}/snmptranslate.cpp",
         f"{snmp_source_path}/snmptrap.cpp",
         f"{snmp_source_path}/snmpusm.cpp",
     ]

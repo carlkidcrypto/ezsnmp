@@ -70,6 +70,7 @@ snmpgetnext_src = join_paths(snmp_source_dir, 'snmpgetnext.cpp')
 snmpset_src = join_paths(snmp_source_dir, 'snmpset.cpp')
 snmpstatus_src = join_paths(snmp_source_dir, 'snmpstatus.cpp')
 snmptable_src = join_paths(snmp_source_dir, 'snmptable.cpp')
+snmptranslate_src = join_paths(snmp_source_dir, 'snmptranslate.cpp')
 snmptrap_src = join_paths(snmp_source_dir, 'snmptrap.cpp')
 snmpusm_src = join_paths(snmp_source_dir, 'snmpusm.cpp')
 snmpwalk_src = join_paths(snmp_source_dir, 'snmpwalk.cpp')
@@ -113,6 +114,7 @@ ezsnmp_shared_objs = static_library(
         snmpset_src,
         snmpstatus_src,
         snmptable_src,
+        snmptranslate_src,
         snmptrap_src,
         snmpusm_src,
         snmpwalk_src,
@@ -243,6 +245,14 @@ test_snmptable = executable(
     'test_snmptable',
     ['test_snmptable.cpp'],
     objects: ezsnmp_shared_objs.extract_objects([snmptable_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_snmptranslate = executable(
+    'test_snmptranslate',
+    ['test_snmptranslate.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmptranslate_src] + common_shim_sources),
     include_directories: include_dirs,
     dependencies: common_deps
 )
@@ -499,6 +509,7 @@ test('snmpstatus_test', test_snmpstatus, env: test_env, is_parallel: tests_is_pa
 test('snmpstatus_parse_args_shim_test', test_snmpstatus_parse_args_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpstatus_stat_error_shim_test', test_snmpstatus_stat_error_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmptable_test', test_snmptable, env: test_env, is_parallel: tests_is_parallel)
+test('snmptranslate_test', test_snmptranslate, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_test', test_snmpusm, env: test_env, is_parallel: tests_is_parallel)
 test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
