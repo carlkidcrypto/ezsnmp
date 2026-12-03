@@ -428,7 +428,7 @@ jobs:
                                   perf_metrics[metric]['max'].append(float(max_s))
 
           if perf_metrics:
-              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks (#1578-#1582)\n\n'
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks\n\n'
               summary += '<details>\n<summary>\u26a1 SWIG/C++ Perf Details (aggregated across all distributions)</summary>\n\n'
               summary += '| Metric | Samples | Min (ms) | Median (ms) | Avg (ms) | Max (ms) | StdDev \U0001f4ca |\n'
               summary += '|--------|---------|----------|-------------|----------|----------|----------|\n'
