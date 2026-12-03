@@ -53,6 +53,8 @@ void netsnmp_thread_init(std::string const& app_name) {
       std::lock_guard<std::mutex> mib_lock(g_netsnmp_mib_mutex);
       /* completely disable logging otherwise it will default to stderr */
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
+      /* retain MIB descriptions during initial MIB parsing so snmptranslate -Td works */
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_SAVE_MIB_DESCRS, 1);
       g_netsnmp_app_name = app_name.empty() ? "ezsnmp" : app_name;
       init_snmp(g_netsnmp_app_name.c_str());
       g_netsnmp_library_active = true;
