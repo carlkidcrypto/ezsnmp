@@ -22,6 +22,7 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %include "snmpgetnext.i"
 %include "snmpset.i"
 %include "snmpstatus.i"
+%include "snmptable.i"
 %include "snmptranslate.i"
 %include "snmptrap.i"
 %include "snmpusm.i"

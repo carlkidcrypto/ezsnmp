@@ -38,6 +38,7 @@ from .netsnmp import (
     snmpgetnext,
     snmpset,
     snmpstatus,
+    snmptable,
     snmptranslate,
     snmptrap,
     snmpusm,

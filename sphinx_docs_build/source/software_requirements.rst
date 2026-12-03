@@ -74,7 +74,10 @@ capability.
 [SNMP-12] The system shall implement ``snmpstatus`` network entity status
 querying capability.
 
-[SNMP-13] The system shall implement ``snmptranslate`` OID translation and MIB
+[SNMP-13] The system shall implement ``snmptable`` SNMP table retrieval and
+formatting capability.
+
+[SNMP-14] The system shall implement ``snmptranslate`` OID translation and MIB
 query capability.
 
 Python API
@@ -88,7 +91,7 @@ automatically release resources on exit.
 
 [API-03] The system shall expose low-level functional wrappers (``snmpget``,
 ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``, ``snmpset``,
-``snmpdf``, ``snmpstatus``, ``snmptranslate``, ``snmpusm``, ``snmptrap``) that accept raw Net-SNMP CLI-style argument lists.
+``snmpdf``, ``snmpstatus``, ``snmptable``, ``snmptranslate``, ``snmpusm``, ``snmptrap``) that accept raw Net-SNMP CLI-style argument lists.
 
 [API-04] Each SNMP operation shall return results as a sequence of ``Result`` objects containing the
 following fields: ``oid``, ``index``, ``type``, ``value``, and ``converted_value``.
@@ -137,7 +140,7 @@ and ``UnknownObjectIDError``.
 [ERR-03] The system shall handle all internal operational, parsing, parameter
 validation, and Net-SNMP CLI-style errors across all core C++ operations
 (``snmpget``, ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``,
-``snmpset``, ``snmpdf``, ``snmpstatus``, ``snmptranslate``, ``snmpusm``, and ``snmptrap``) by throwing typed C++ exceptions
+``snmpset``, ``snmpdf``, ``snmpstatus``, ``snmptable``, ``snmptranslate``, ``snmpusm``, and ``snmptrap``) by throwing typed C++ exceptions
 (such as ``GenericErrorBase``, ``ParseErrorBase``, or ``PacketErrorBase``) that
 propagate directly into Python exceptions, eliminating calls to ``printf``,
 ``fprintf(stderr, ...)``, and process ``exit()``.
