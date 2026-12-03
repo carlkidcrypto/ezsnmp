@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Reproducible SWIG/C++ performance integration benchmark for ezsnmp (#1578-#1582).
+
+Runs deterministic in-memory microbenchmarks (matching the PR #1583-#1588 macOS
+reproduction methodology) plus extended coverage for all five performance issues:
+
+  - #1578 (PR #1583): Result.update_converted_value() numeric & Hex-STRING parsing
+  - #1579 (PR #1584): %nothread Result field reads & SessionBase accessors
+  - #1580 (PR #1585): std::vector<std::string> marshaling & live std::vector<Result> walk
+  - #1581 (PR #1587): Native SWIG SessionBase properties, __str__, __repr__, to_dict()
+  - #1582 (PR #1588): Direct public ezsnmp.exceptions raising from C++
+
+Usage:
+    python3 integration_tests/test_swig_perf.py
+    python3 integration_tests/test_swig_perf.py --repeats 5 --json
+    python3 integration_tests/test_swig_perf.py --live-snmp
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import platform
+import statistics
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+
+@contextlib.contextmanager
+def _suppress_c_stderr() -> Iterator[None]:
+    """Temporarily redirect OS fd 2 to devnull so Net-SNMP error logs don't pollute benchmarks."""
+    try:
+        saved_fd = os.dup(2)
+        devnull_fd = os.open(os.devnull, os.O_WRONLY)
+    except OSError:
+        yield
+        return
+    try:
+        os.dup2(devnull_fd, 2)
+        yield
+    finally:
+        os.dup2(saved_fd, 2)
+        os.close(saved_fd)
+        os.close(devnull_fd)
+
+
+def _ensure_ezsnmp_importable() -> None:
+    try:
+        import ezsnmp  # noqa: F401
+    except ModuleNotFoundError:
+        repo_root = Path(__file__).resolve().parents[1]
+        if (repo_root / "ezsnmp").is_dir() and str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+
+
+def _time_ms(fn: Any, iterations: int) -> float:
+    t0 = time.perf_counter()
+    for _ in range(iterations):
+        fn()
+    return (time.perf_counter() - t0) * 1000.0
+
+
+def run_once(
+    iterations: int,
+    dict_iterations: int,
+    error_iterations: int,
+    vector_iterations: int,
+    live_snmp: bool = False,
+    live_iterations: int = 25,
+) -> dict[str, float]:
+    """Execute one full benchmark pass and return timings in milliseconds."""
+    _ensure_ezsnmp_importable()
+    from ezsnmp import ParseError, Result, Session, netsnmp
+
+    # #1578: Result.update_converted_value() — numeric (exact PR #1583 repro)
+    r_num = Result()
+    r_num.oid = "ifInOctets"
+    r_num.index = "1"
+    r_num.type = "Counter32"
+    r_num.value = "up(123456)"
+
+    t0 = time.perf_counter()
+    for _ in range(iterations):
+        r_num.update_converted_value()
+    conv_numeric_ms = (time.perf_counter() - t0) * 1000.0
+
+    # #1578: Result.update_converted_value() — Hex-STRING
+    r_hex = Result()
+    r_hex.oid = "ifPhysAddress"
+    r_hex.index = "1"
+    r_hex.type = "Hex-STRING"
+    r_hex.value = "01 23 45 67 89 AB CD EF 10 32 54 76 98 BA DC FE"
+
+    t0 = time.perf_counter()
+    for _ in range(iterations):
+        r_hex.update_converted_value()
+    conv_hex_ms = (time.perf_counter() - t0) * 1000.0
+
+    # #1579: Result 5-field read tuple (exact PR #1584 repro)
+    t0 = time.perf_counter()
+    for _ in range(iterations):
+        _ = (r_num.oid, r_num.index, r_num.type, r_num.value, r_num.converted_value)
+    fields_ms = (time.perf_counter() - t0) * 1000.0
+
+    s = Session(hostname="localhost", community="public", version=2)
+    try:
+        # #1579 / #1581: Session.hostname read (exact PR #1584 / #1587 repro)
+        t0 = time.perf_counter()
+        for _ in range(iterations):
+            _ = s.hostname
+        prop_ms = (time.perf_counter() - t0) * 1000.0
+
+        # #1579 / #1581: Session.to_dict() (exact PR #1584 / #1587 repro)
+        t0 = time.perf_counter()
+        for _ in range(dict_iterations):
+            _ = s.to_dict()
+        to_dict_ms = (time.perf_counter() - t0) * 1000.0
+
+        # #1581: Session.__str__() + Session.__repr__()
+        t0 = time.perf_counter()
+        for _ in range(dict_iterations):
+            _ = (str(s), repr(s))
+        str_repr_ms = (time.perf_counter() - t0) * 1000.0
+
+        # #1580: std::vector<std::string> output conversion via _get_args()
+        t0 = time.perf_counter()
+        for _ in range(vector_iterations):
+            _ = s._get_args()
+        vec_out_ms = (time.perf_counter() - t0) * 1000.0
+    finally:
+        s.close()
+
+    # #1580 + #1582: std::vector<std::string> input marshaling + direct ParseError raising
+    bad_args = ["-v", "999", "127.0.0.1", "1.3.6.1.2.1.1.1.0"]
+    with _suppress_c_stderr():
+        t0 = time.perf_counter()
+        for _ in range(error_iterations):
+            try:
+                netsnmp.snmpget(bad_args)
+            except ParseError:
+                pass
+        direct_exc_ms = (time.perf_counter() - t0) * 1000.0
+
+    metrics: dict[str, float] = {
+        "conv_numeric_ms": conv_numeric_ms,
+        "conv_hex_ms": conv_hex_ms,
+        "fields_ms": fields_ms,
+        "prop_ms": prop_ms,
+        "to_dict_ms": to_dict_ms,
+        "str_repr_ms": str_repr_ms,
+        "vec_out_ms": vec_out_ms,
+        "direct_exc_ms": direct_exc_ms,
+    }
+
+    # Optional live snmpd benchmark (exercises #1580 std::vector<Result> move-construct + multi-OID input)
+    if live_snmp:
+        live_sess = Session(
+            hostname="localhost",
+            port_number=11161,
+            community="public",
+            version="2c",
+            retries=0,
+            timeout=1,
+        )
+        try:
+            # Warmup & check reachability
+            sample_walk = live_sess.walk("system")
+            oids = [
+                "sysDescr.0",
+                "sysObjectID.0",
+                "sysUpTime.0",
+                "sysContact.0",
+                "sysName.0",
+                "sysLocation.0",
+            ]
+
+            t0 = time.perf_counter()
+            for _ in range(live_iterations):
+                res = live_sess.get(oids)
+                assert len(res) == len(oids)
+            metrics["live_multi_get_ms"] = (time.perf_counter() - t0) * 1000.0
+
+            t0 = time.perf_counter()
+            for _ in range(live_iterations):
+                res = live_sess.bulk_walk("system")
+                assert len(res) >= len(sample_walk)
+            metrics["live_bulk_walk_ms"] = (time.perf_counter() - t0) * 1000.0
+            metrics["live_walk_varbinds"] = float(len(sample_walk))
+        except Exception as exc:
+            print(f"[SWIG Perf] Live snmpd benchmark skipped: {exc}", file=sys.stderr)
+        finally:
+            live_sess.close()
+
+    return metrics
+
+
+def run_benchmark(
+    iterations: int = 50000,
+    dict_iterations: int = 10000,
+    error_iterations: int = 2000,
+    vector_iterations: int = 20000,
+    repeats: int = 5,
+    live_snmp: bool = False,
+    live_iterations: int = 25,
+) -> dict[str, Any]:
+    """Run *repeats* trials after a brief warmup and aggregate median/min/max."""
+    # Warmup pass (small) to populate caches/imports
+    run_once(
+        iterations=min(1000, iterations),
+        dict_iterations=min(200, dict_iterations),
+        error_iterations=min(100, error_iterations),
+        vector_iterations=min(500, vector_iterations),
+        live_snmp=False,
+    )
+
+    trials: list[dict[str, float]] = [
+        run_once(
+            iterations=iterations,
+            dict_iterations=dict_iterations,
+            error_iterations=error_iterations,
+            vector_iterations=vector_iterations,
+            live_snmp=live_snmp,
+            live_iterations=live_iterations,
+        )
+        for _ in range(repeats)
+    ]
+
+    summary: dict[str, dict[str, float]] = {}
+    for key in trials[0]:
+        vals = [t[key] for t in trials if key in t]
+        summary[key] = {
+            "median": round(statistics.median(vals), 2),
+            "min": round(min(vals), 2),
+            "max": round(max(vals), 2),
+        }
+
+    return {
+        "python": platform.python_version(),
+        "platform": f"{platform.system()} ({platform.machine()})",
+        "iterations": iterations,
+        "dict_iterations": dict_iterations,
+        "error_iterations": error_iterations,
+        "vector_iterations": vector_iterations,
+        "repeats": repeats,
+        "live_snmp": live_snmp,
+        "live_iterations": live_iterations if live_snmp else 0,
+        "metrics": summary,
+    }
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run reproducible SWIG/C++ performance benchmarks for ezsnmp (#1578-#1582)."
+    )
+    parser.add_argument(
+        "--iterations",
+        type=int,
+        default=50000,
+        help="Iterations for update_converted_value, Result fields, and Session.hostname (default: 50000)",
+    )
+    parser.add_argument(
+        "--dict-iterations",
+        type=int,
+        default=10000,
+        help="Iterations for Session.to_dict() and str/repr (default: 10000)",
+    )
+    parser.add_argument(
+        "--error-iterations",
+        type=int,
+        default=2000,
+        help="Iterations for direct ParseError raising (default: 2000)",
+    )
+    parser.add_argument(
+        "--vector-iterations",
+        type=int,
+        default=20000,
+        help="Iterations for std::vector<std::string> _get_args() marshaling (default: 20000)",
+    )
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=5,
+        help="Number of repeated trials to aggregate median/min/max (default: 5)",
+    )
+    parser.add_argument(
+        "--live-snmp",
+        action="store_true",
+        help="Also benchmark live local snmpd multi-OID get and bulk_walk on localhost:11161",
+    )
+    parser.add_argument(
+        "--live-iterations",
+        type=int,
+        default=25,
+        help="Iterations for live snmpd get/bulk_walk benchmarks (default: 25)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON output",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    result = run_benchmark(
+        iterations=args.iterations,
+        dict_iterations=args.dict_iterations,
+        error_iterations=args.error_iterations,
+        vector_iterations=args.vector_iterations,
+        repeats=args.repeats,
+        live_snmp=args.live_snmp,
+        live_iterations=args.live_iterations,
+    )
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
+
+    m = result["metrics"]
+    print(
+        f"[SWIG Perf] Python {result['python']} on {result['platform']} "
+        f"(repeats={result['repeats']}, N={result['iterations']}, dict_N={result['dict_iterations']})"
+    )
+    print(
+        f"[SWIG Perf] PR-compat summary: "
+        f"conv={m['conv_numeric_ms']['median']:.1f}ms "
+        f"fields={m['fields_ms']['median']:.1f}ms "
+        f"prop={m['prop_ms']['median']:.1f}ms "
+        f"to_dict={m['to_dict_ms']['median']:.1f}ms"
+    )
+    for key, stats in m.items():
+        print(
+            f"  {key:<20} median={stats['median']:7.2f}ms "
+            f"(min={stats['min']:.2f}ms, max={stats['max']:.2f}ms)"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

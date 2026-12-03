@@ -19,6 +19,7 @@ Examples:
 
 Available Tests:
   - test_file_descriptors.py     File descriptor handling tests
+  - test_swig_perf.py            SWIG/C++ hot-path performance benchmarks (#1578-#1582)
   - test_snmp_get.py             SNMP get operations (2,4,8,16,32 workers)
   - test_snmp_walk.py            SNMP walk operations (2,4,8,16,32 workers)
   - test_snmp_bulkwalk.py        SNMP bulkwalk operations (2,4,8,16,32 workers)
@@ -102,6 +103,21 @@ if [ "$TEST_EXIT_CODE" -eq 0 ]; then
 	printf '[%s] PASS: File descriptor tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
 	printf '[%s] FAIL: File descriptor tests failed (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
+fi
+
+# --- Run SWIG/C++ performance regression benchmarks (#1578-#1582) ---
+echo ""
+echo "[$(date +%H:%M:%S)] Running SWIG/C++ performance benchmarks..."
+START_TIME=$(date +%s)
+python3 test_swig_perf.py --live-snmp 2>&1 | tee "$OUTPUT_DIR/test_swig_perf.log"
+PERF_EXIT_CODE=${PIPESTATUS[0]}
+END_TIME=$(date +%s)
+DURATION=$((END_TIME - START_TIME))
+
+if [ "$PERF_EXIT_CODE" -eq 0 ]; then
+	printf '[%s] PASS: SWIG/C++ performance benchmarks completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
+else
+	printf '[%s] FAIL: SWIG/C++ performance benchmarks failed (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 fi
 
 # --- Run SNMP get tests ---

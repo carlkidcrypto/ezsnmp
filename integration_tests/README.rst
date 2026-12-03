@@ -100,6 +100,27 @@ Optional log destination:
 
 If a directory is provided, the log file is named snmp_fd_test_output.log.
 
+test_swig_perf.py
+~~~~~~~~~~~~~~~~~
+
+Runs reproducible SWIG/C++ performance benchmarks covering issues ``#1578``–``#1582``
+(zero-allocation ``datatypes.cpp`` numeric & ``Hex-STRING`` parsing, ``%nothread``
+accessors, ``std::vector`` typemaps, native ``SessionBase`` properties & special
+methods, and direct public C++ exceptions).
+
+Usage:
+
+.. code:: bash
+
+    # In-memory hot-path benchmarks (5 trials, median/min/max)
+    python3 test_swig_perf.py
+
+    # Emit machine-readable JSON output
+    python3 test_swig_perf.py --repeats 5 --json
+
+    # Include live snmpd multi-OID get and bulk_walk benchmarks (localhost:11161)
+    python3 test_swig_perf.py --live-snmp
+
 All Tests
 ---------
 
