@@ -164,6 +164,42 @@ The C++ tests include a compatibility macro ``EZSNMP_SKIP_TEST_AND_RETURN_IF_NO_
 
 For more details on C++ tests, see the `C++ Tests README <../../cpp_tests/README.rst>`_.
 
+Integration Tests & Performance Benchmarks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``integration_tests/`` suite exercises real-world concurrency (threads and
+processes), file descriptor hygiene, and SWIG/C++ hot-path performance against a
+local ``snmpd`` instance:
+
+.. code:: bash
+
+    cd integration_tests
+    bash run_integration_tests.sh
+    python3 summarize_logs.py
+
+To run the SWIG/C++ performance benchmarks (``test_swig_perf.py``) standalone:
+
+.. code:: bash
+
+    # In-memory hot-path benchmarks (5 trials, median/min/max)
+    python3 test_swig_perf.py
+
+    # Emit machine-readable JSON output
+    python3 test_swig_perf.py --repeats 5 --json
+
+    # Include live snmpd multi-OID get and bulk_walk benchmarks (localhost:11161)
+    python3 test_swig_perf.py --live-snmp
+
+    # Write results to a directory (creates swig_perf_test_output.log) or file
+    python3 test_swig_perf.py --live-snmp /path/to/log_dir
+    python3 test_swig_perf.py --live-snmp /path/to/custom_log.log
+
+Set ``EZSNMP_PERF_REPEATS`` to override the default number of trials (5). When
+running the full suite, ``summarize_logs.py`` aggregates ``test_swig_perf.log``
+into ``integration_summary.rst``, and both the native (``integration_tests.yml``)
+and Docker (``integration_tests_docker.yml``) GitHub Actions workflows
+automatically aggregate results into their maintained PR summary comments.
+
 
 Running Tests with Docker
 --------------------------

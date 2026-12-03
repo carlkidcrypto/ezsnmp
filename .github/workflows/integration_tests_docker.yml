@@ -228,6 +228,15 @@ jobs:
               grep -A2 "Running file descriptor tests" "$LOG_FILE" > test_file_descriptors_${{ matrix.distribution }}.log || true
             fi
 
+            # Try to extract test_swig_perf.log from the results directory
+            if [ -n "$OUT_DIR" ]; then
+              docker cp "$CONTAINER_NAME:/ezsnmp/integration_tests/$OUT_DIR/test_swig_perf.log" test_swig_perf_${{ matrix.distribution }}.log 2>/dev/null || \
+              docker cp "$CONTAINER_NAME:$OUT_DIR/test_swig_perf.log" test_swig_perf_${{ matrix.distribution }}.log 2>/dev/null || true
+            fi
+            if [ ! -f "test_swig_perf_${{ matrix.distribution }}.log" ]; then
+              grep -E '^(\[SWIG Perf\]|  [a-zA-Z0-9_]+[[:space:]]+median=|swig_perf:)' "$LOG_FILE" > test_swig_perf_${{ matrix.distribution }}.log || true
+            fi
+
             cd ..
           fi
 
@@ -399,6 +408,43 @@ jobs:
               summary += '\n</details>\n\n\u2705 File descriptor tests completed successfully\n'
           else:
               summary += '### \U0001f4c1 File Descriptor Tests: \u274c No results found\n'
+
+          perf_metrics = {}
+          perf_order = []
+          perf_re = re.compile(r'^\s*([a-zA-Z0-9_]+)\s+median=\s*([\d.]+)s\s*\(min=\s*([\d.]+)s,\s*max=\s*([\d.]+)s(?:,\s*avg=\s*([\d.]+)s)?\)')
+          for root, dirs, files in os.walk('.'):
+              for file in sorted(files):
+                  if file.startswith('test_swig_perf_') and file.endswith('.log'):
+                      with open(os.path.join(root, file), errors='replace') as f:
+                          for line in f:
+                              pm = perf_re.search(line)
+                              if pm:
+                                  metric, med_s, min_s, max_s, avg_s = pm.groups()
+                                  if metric not in perf_metrics:
+                                      perf_metrics[metric] = {'avg': [], 'min': [], 'max': []}
+                                      perf_order.append(metric)
+                                  perf_metrics[metric]['avg'].append(float(avg_s if avg_s is not None else med_s))
+                                  perf_metrics[metric]['min'].append(float(min_s))
+                                  perf_metrics[metric]['max'].append(float(max_s))
+
+          if perf_metrics:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks\n\n'
+              summary += '<details>\n<summary>\u26a1 SWIG/C++ Perf Details (aggregated across all distributions)</summary>\n\n'
+              summary += '| Metric | Samples | Min (s) | Max (s) | Avg (s) | StdDev \U0001f4ca |\n'
+              summary += '|--------|---------|---------|---------|---------|----------|\n'
+              for metric in perf_order:
+                  g = perf_metrics[metric]
+                  avgs = g['avg']
+                  min_v = min(g['min'])
+                  max_v = max(g['max'])
+                  sd_str = f'{statistics.stdev(avgs):.6f}' if len(avgs) > 1 else 'N/A'
+                  summary += (
+                      f'| {metric} | {len(avgs)} | {min_v:.6f} | '
+                      f'{max_v:.6f} | {statistics.mean(avgs):.6f} | {sd_str} |\n'
+                  )
+              summary += '\n</details>\n\n\u2705 SWIG/C++ performance benchmarks completed successfully\n'
+          else:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks: \u274c No results found\n'
 
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
               f.write(summary)

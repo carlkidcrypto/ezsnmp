@@ -323,11 +323,17 @@ jobs:
               # Fallback: grep relevant lines
               grep -A2 "Running file descriptor tests" "$LOG_FILE" > "test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" || true
             fi
+            if [ -n "$OUT_DIR" ] && [ -f "$OUT_DIR/test_swig_perf.log" ]; then
+              cp "$OUT_DIR/test_swig_perf.log" "test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" || true
+            else
+              grep -E '^(\[SWIG Perf\]|  [a-zA-Z0-9_]+[[:space:]]+median=|swig_perf:)' "$LOG_FILE" > "test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" || true
+            fi
             echo "artifactPath1=/home/runner/work/ezsnmp/ezsnmp/integration_tests/total_execution_time_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath2=/home/runner/work/ezsnmp/ezsnmp/integration_tests/usm_unknown_security_name_counter_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath3=/home/runner/work/ezsnmp/ezsnmp/integration_tests/connection_error_counter_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath4=/home/runner/work/ezsnmp/ezsnmp/integration_tests/test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath5=/home/runner/work/ezsnmp/ezsnmp/integration_tests/integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
+            echo "artifactPath6=/home/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
 
           macos: |
             # Resolve the Python that brew installed ezsnmp for and put it first in PATH
@@ -351,11 +357,17 @@ jobs:
               # Fallback: grep relevant lines
               grep -A2 "Running file descriptor tests" "$LOG_FILE" > "test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" || true
             fi
+            if [ -n "$OUT_DIR" ] && [ -f "$OUT_DIR/test_swig_perf.log" ]; then
+              cp "$OUT_DIR/test_swig_perf.log" "test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" || true
+            else
+              grep -E '^(\[SWIG Perf\]|  [a-zA-Z0-9_]+[[:space:]]+median=|swig_perf:)' "$LOG_FILE" > "test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" || true
+            fi
             echo "artifactPath1=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/total_execution_time_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath2=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/usm_unknown_security_name_counter_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath3=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/connection_error_counter_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath4=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath5=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
+            echo "artifactPath6=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
 
       - name: Upload Integration Test Results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v5
@@ -367,6 +379,7 @@ jobs:
             ${{ env.artifactPath3 }}
             ${{ env.artifactPath4 }}
             ${{ env.artifactPath5 }}
+            ${{ env.artifactPath6 }}
 
   pr-summary:
     needs: build-and-integration-test
@@ -496,6 +509,43 @@ jobs:
               summary += '\n</details>\n\n\u2705 File descriptor tests completed successfully\n'
           else:
               summary += '### \U0001f4c1 File Descriptor Tests: \u274c No results found\n'
+
+          perf_metrics = {}
+          perf_order = []
+          perf_re = re.compile(r'^\s*([a-zA-Z0-9_]+)\s+median=\s*([\d.]+)s\s*\(min=\s*([\d.]+)s,\s*max=\s*([\d.]+)s(?:,\s*avg=\s*([\d.]+)s)?\)')
+          for root, dirs, files in os.walk('artifacts'):
+              for file in sorted(files):
+                  if file.startswith('test_swig_perf_') and file.endswith('.log'):
+                      with open(os.path.join(root, file), errors='replace') as f:
+                          for line in f:
+                              pm = perf_re.search(line)
+                              if pm:
+                                  metric, med_s, min_s, max_s, avg_s = pm.groups()
+                                  if metric not in perf_metrics:
+                                      perf_metrics[metric] = {'avg': [], 'min': [], 'max': []}
+                                      perf_order.append(metric)
+                                  perf_metrics[metric]['avg'].append(float(avg_s if avg_s is not None else med_s))
+                                  perf_metrics[metric]['min'].append(float(min_s))
+                                  perf_metrics[metric]['max'].append(float(max_s))
+
+          if perf_metrics:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks\n\n'
+              summary += '<details>\n<summary>\u26a1 SWIG/C++ Perf Details (aggregated across all OSes &amp; Python versions)</summary>\n\n'
+              summary += '| Metric | Samples | Min (s) | Max (s) | Avg (s) | StdDev \U0001f4ca |\n'
+              summary += '|--------|---------|---------|---------|---------|----------|\n'
+              for metric in perf_order:
+                  g = perf_metrics[metric]
+                  avgs = g['avg']
+                  min_v = min(g['min'])
+                  max_v = max(g['max'])
+                  sd_str = f'{statistics.stdev(avgs):.6f}' if len(avgs) > 1 else 'N/A'
+                  summary += (
+                      f'| {metric} | {len(avgs)} | {min_v:.6f} | '
+                      f'{max_v:.6f} | {statistics.mean(avgs):.6f} | {sd_str} |\n'
+                  )
+              summary += '\n</details>\n\n\u2705 SWIG/C++ performance benchmarks completed successfully\n'
+          else:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks: \u274c No results found\n'
 
           with open('integration_test_summary.md', 'w') as f:
               f.write(summary)
