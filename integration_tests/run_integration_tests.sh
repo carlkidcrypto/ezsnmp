@@ -109,7 +109,7 @@ fi
 echo ""
 echo "[$(date +%H:%M:%S)] Running SWIG/C++ performance benchmarks..."
 START_TIME=$(date +%s)
-python3 test_swig_perf.py --live-snmp 2>&1 | tee "$OUTPUT_DIR/test_swig_perf.log"
+python3 test_swig_perf.py --live-snmp "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_swig_perf.log"
 PERF_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))

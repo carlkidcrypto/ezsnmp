@@ -11,9 +11,9 @@ reproduction methodology) plus extended coverage for all five performance issues
   - #1582 (PR #1588): Direct public ezsnmp.exceptions raising from C++
 
 Usage:
-    python3 integration_tests/test_swig_perf.py
+    python3 integration_tests/test_swig_perf.py [LOG_PATH_OR_DIR]
     python3 integration_tests/test_swig_perf.py --repeats 5 --json
-    python3 integration_tests/test_swig_perf.py --live-snmp
+    python3 integration_tests/test_swig_perf.py --live-snmp /path/to/log_dir
 """
 
 from __future__ import annotations
@@ -29,6 +29,18 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+
+try:
+    from globals import SESS_V2_ARGS as _DEFAULT_LIVE_SESS_ARGS
+except ImportError:
+    _DEFAULT_LIVE_SESS_ARGS = {
+        "version": "2c",
+        "hostname": "localhost",
+        "port_number": "11161",
+        "community": "public",
+    }
+
+DEFAULT_REPEATS = max(1, int(os.environ.get("EZSNMP_PERF_REPEATS", "5")))
 
 
 @contextlib.contextmanager
@@ -160,10 +172,7 @@ def run_once(
     # Optional live snmpd benchmark (exercises #1580 std::vector<Result> move-construct + multi-OID input)
     if live_snmp:
         live_sess = Session(
-            hostname="localhost",
-            port_number=11161,
-            community="public",
-            version="2c",
+            **_DEFAULT_LIVE_SESS_ARGS,
             retries=0,
             timeout=1,
         )
@@ -258,6 +267,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description="Run reproducible SWIG/C++ performance benchmarks for ezsnmp (#1578-#1582)."
     )
     parser.add_argument(
+        "log",
+        nargs="?",
+        default=None,
+        help="Optional path to log file or directory to place swig_perf_test_output.log",
+    )
+    parser.add_argument(
         "--iterations",
         type=int,
         default=50000,
@@ -284,8 +299,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--repeats",
         type=int,
-        default=5,
-        help="Number of repeated trials to aggregate median/min/max (default: 5)",
+        default=DEFAULT_REPEATS,
+        help=f"Number of repeated trials to aggregate median/min/max (default: {DEFAULT_REPEATS}, or EZSNMP_PERF_REPEATS)",
     )
     parser.add_argument(
         "--live-snmp",
@@ -306,8 +321,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _resolve_log_path(log_arg: str | None) -> Path | None:
+    if not log_arg:
+        return None
+    p = Path(log_arg)
+    if p.is_dir():
+        return p / "swig_perf_test_output.log"
+    return p
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    start_time = time.perf_counter()
     result = run_benchmark(
         iterations=args.iterations,
         dict_iterations=args.dict_iterations,
@@ -317,27 +342,47 @@ def main(argv: list[str] | None = None) -> int:
         live_snmp=args.live_snmp,
         live_iterations=args.live_iterations,
     )
+    total_execution_time = time.perf_counter() - start_time
+    result["total_execution_time_s"] = round(total_execution_time, 3)
+
+    log_path = _resolve_log_path(args.log)
+
     if args.json:
-        print(json.dumps(result, indent=2))
+        output_text = json.dumps(result, indent=2)
+        print(output_text)
+        if log_path is not None:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text(output_text + "\n", encoding="utf-8")
         return 0
 
     m = result["metrics"]
-    print(
-        f"[SWIG Perf] Python {result['python']} on {result['platform']} "
-        f"(repeats={result['repeats']}, N={result['iterations']}, dict_N={result['dict_iterations']})"
-    )
-    print(
-        f"[SWIG Perf] PR-compat summary: "
-        f"conv={m['conv_numeric_ms']['median']:.1f}ms "
-        f"fields={m['fields_ms']['median']:.1f}ms "
-        f"prop={m['prop_ms']['median']:.1f}ms "
-        f"to_dict={m['to_dict_ms']['median']:.1f}ms"
-    )
+    lines = [
+        (
+            f"[SWIG Perf] Python {result['python']} on {result['platform']} "
+            f"(repeats={result['repeats']}, N={result['iterations']}, dict_N={result['dict_iterations']})"
+        ),
+        (
+            f"[SWIG Perf] PR-compat summary: "
+            f"conv={m['conv_numeric_ms']['median']:.1f}ms "
+            f"fields={m['fields_ms']['median']:.1f}ms "
+            f"prop={m['prop_ms']['median']:.1f}ms "
+            f"to_dict={m['to_dict_ms']['median']:.1f}ms"
+        ),
+    ]
     for key, stats in m.items():
-        print(
+        lines.append(
             f"  {key:<20} median={stats['median']:7.2f}ms "
             f"(min={stats['min']:.2f}ms, max={stats['max']:.2f}ms)"
         )
+    lines.append(f"swig_perf: Total execution time: {total_execution_time:.6f} seconds")
+
+    output_text = "\n".join(lines)
+    print(output_text)
+    if log_path is not None:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(output_text + "\n")
+            fh.flush()
     return 0
 
 

@@ -121,6 +121,19 @@ Usage:
     # Include live snmpd multi-OID get and bulk_walk benchmarks (localhost:11161)
     python3 test_swig_perf.py --live-snmp
 
+Optional log destination (matching ``test_file_descriptors.py``):
+
+.. code:: bash
+
+    python3 test_swig_perf.py --live-snmp /path/to/log_dir
+    python3 test_swig_perf.py --live-snmp /path/to/custom_log.log
+
+If a directory is provided, the log file is named ``swig_perf_test_output.log``.
+Set ``EZSNMP_PERF_REPEATS`` to override the default number of trials (5).
+Results are included in ``summarize_logs.py`` output and automatically aggregated
+into the PR summary comments posted by the native and Docker integration test
+workflows.
+
 All Tests
 ---------
 

@@ -328,3 +328,90 @@ def test_1582_direct_public_exceptions_without_rewrapping() -> None:
             assert type(loop_exc.value) is ParseError
     finally:
         s.close()
+
+
+# ---------------------------------------------------------------------------
+# Integration benchmark harness & summarize_logs.py contract
+# ---------------------------------------------------------------------------
+
+
+def test_swig_perf_integration_log_and_summary_contract(tmp_path: Path) -> None:
+    """Verify test_swig_perf.py writes integration-style logs parseable by summarize_logs.py."""
+    import importlib.util
+    import json
+
+    perf_path = REPO_ROOT / "integration_tests" / "test_swig_perf.py"
+    summ_path = REPO_ROOT / "integration_tests" / "summarize_logs.py"
+
+    perf_spec = importlib.util.spec_from_file_location("test_swig_perf", perf_path)
+    assert perf_spec is not None and perf_spec.loader is not None
+    perf_mod = importlib.util.module_from_spec(perf_spec)
+    perf_spec.loader.exec_module(perf_mod)
+
+    summ_spec = importlib.util.spec_from_file_location("summarize_logs", summ_path)
+    assert summ_spec is not None and summ_spec.loader is not None
+    summ_mod = importlib.util.module_from_spec(summ_spec)
+    summ_spec.loader.exec_module(summ_mod)
+
+    # 1. Positional directory log mode (matching test_file_descriptors.py)
+    rc = perf_mod.main(
+        [
+            str(tmp_path),
+            "--iterations",
+            "100",
+            "--dict-iterations",
+            "50",
+            "--error-iterations",
+            "10",
+            "--vector-iterations",
+            "50",
+            "--repeats",
+            "2",
+        ]
+    )
+    assert rc == 0
+    log_file = tmp_path / "swig_perf_test_output.log"
+    assert log_file.is_file()
+    content = log_file.read_text(encoding="utf-8")
+    assert "[SWIG Perf]" in content
+    assert "swig_perf: Total execution time:" in content
+
+    # 2. summarize_logs.py parses and aggregates all 8 in-memory metrics
+    records = summ_mod.parse_swig_perf_records(log_file)
+    assert len(records) == 8
+    rows = summ_mod.aggregate_swig_perf_records(records)
+    assert len(rows) == 8
+    metric_names = {row[0] for row in rows}
+    assert {
+        "conv_numeric_ms",
+        "conv_hex_ms",
+        "fields_ms",
+        "prop_ms",
+        "to_dict_ms",
+        "str_repr_ms",
+        "vec_out_ms",
+        "direct_exc_ms",
+    } <= metric_names
+
+    # 3. JSON output mode writes valid JSON with total_execution_time_s
+    json_out = tmp_path / "perf.json"
+    rc_json = perf_mod.main(
+        [
+            str(json_out),
+            "--json",
+            "--iterations",
+            "50",
+            "--dict-iterations",
+            "20",
+            "--error-iterations",
+            "5",
+            "--vector-iterations",
+            "20",
+            "--repeats",
+            "1",
+        ]
+    )
+    assert rc_json == 0
+    payload = json.loads(json_out.read_text(encoding="utf-8"))
+    assert "total_execution_time_s" in payload
+    assert "conv_numeric_ms" in payload["metrics"]

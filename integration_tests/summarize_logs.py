@@ -220,6 +220,54 @@ def aggregate_fd_records(records: List[Dict[str, object]]) -> List[List[str]]:
     return rows
 
 
+def parse_swig_perf_records(path: Path) -> List[Dict[str, object]]:
+    records: List[Dict[str, object]] = []
+    metric_re = re.compile(
+        r"^\s*([a-zA-Z0-9_]+)\s+median=\s*([0-9.]+)ms\s*\(min=\s*([0-9.]+)ms,\s*max=\s*([0-9.]+)ms\)",
+        re.I,
+    )
+    with path.open("r", errors="ignore") as fh:
+        for line in fh:
+            m = metric_re.search(line)
+            if m:
+                records.append(
+                    {
+                        "metric": m.group(1),
+                        "median_ms": float(m.group(2)),
+                        "min_ms": float(m.group(3)),
+                        "max_ms": float(m.group(4)),
+                    }
+                )
+    return records
+
+
+def aggregate_swig_perf_records(records: List[Dict[str, object]]) -> List[List[str]]:
+    grouped: Dict[str, Dict[str, List[float]]] = {}
+    order: List[str] = []
+    for rec in records:
+        metric = str(rec["metric"])
+        if metric not in grouped:
+            grouped[metric] = {"median_ms": [], "min_ms": [], "max_ms": []}
+            order.append(metric)
+        for field in ("median_ms", "min_ms", "max_ms"):
+            if field in rec:
+                grouped[metric][field].append(float(rec[field]))
+
+    rows: List[List[str]] = []
+    for metric in order:
+        g = grouped[metric]
+        med_vals = g["median_ms"]
+        min_vals = g["min_ms"]
+        max_vals = g["max_ms"]
+        count = len(med_vals)
+        avg_med = f"{mean(med_vals):.2f}" if med_vals else "-"
+        min_v = f"{min(min_vals):.2f}" if min_vals else "-"
+        max_v = f"{max(max_vals):.2f}" if max_vals else "-"
+        sd_v = f"{pstdev(med_vals):.2f}" if count > 1 else "0.00"
+        rows.append([metric, str(count), min_v, avg_med, max_v, sd_v])
+    return rows
+
+
 def format_table(rows: List[List[str]], headers: List[str]) -> str:
     # Compute column widths
     cols = list(zip(*([headers] + rows))) if rows else [[h] for h in headers]
@@ -271,13 +319,19 @@ def main():
     metrics_collections: Dict[str, List[float]] = defaultdict(list)
     fd_op_records_all: List[Dict[str, object]] = []
     fd_op_records_by_file: Dict[str, List[Dict[str, object]]] = {}
+    swig_perf_records_all: List[Dict[str, object]] = []
 
+    has_tee_swig_perf = any(lf.name.startswith("test_swig_perf") for lf in log_files)
     for lf in log_files:
         parsed = parse_log_file(lf)
         if lf.name.startswith("test_file_descriptors"):
             fd_records = parse_fd_operation_records(lf)
             fd_op_records_by_file[lf.name] = fd_records
             fd_op_records_all.extend(fd_records)
+        elif lf.name.startswith("test_swig_perf") or (
+            not has_tee_swig_perf and lf.name.startswith("swig_perf_test_output")
+        ):
+            swig_perf_records_all.extend(parse_swig_perf_records(lf))
         # collect totals for counters
         for k in COUNTER_KEYS:
             totals[k] += int(parsed.get(k, 0))
@@ -489,15 +543,19 @@ def main():
             "parent_fd_after_with_close", []
         ),
     }
-    # Aggregated summary (exclude FD test file)
-    agg_entries = [e for e in entries if e["file"] != "test_file_descriptors.log"]
+    # Aggregated summary (exclude FD and SWIG perf test files)
+    agg_entries = [
+        e
+        for e in entries
+        if e["file"] not in ("test_file_descriptors.log", "snmp_fd_test_output.log")
+        and not e["file"].startswith("test_swig_perf")
+        and not e["file"].startswith("swig_perf_test_output")
+    ]
     if agg_entries:
         # Determine worker sizes and modes present
-        import re as _re
-
         worker_set = set()
         modes = {"thread": [], "process": []}
-        file_pat = _re.compile(r".*_(\d+)_(process|thread)\.log$")
+        file_pat = re.compile(r".*_(\d+)_(process|thread)\.log$")
         for e in agg_entries:
             m = file_pat.match(e["file"]) or file_pat.match(
                 e["file"].replace(".log", "")
@@ -598,10 +656,30 @@ def main():
         for line in format_table(fd_rows, fd_headers).splitlines():
             out_lines.append("    " + line)
 
+    if swig_perf_records_all:
+        out_lines.append("")
+        out_lines.append(
+            "Aggregated SWIG/C++ performance summary (all SWIG perf logs):"
+        )
+        out_lines.append("")
+        out_lines.append("::")
+        out_lines.append("")
+        perf_headers = [
+            "metric",
+            "samples",
+            "min_ms",
+            "mean_median_ms",
+            "max_ms",
+            "stddev_ms",
+        ]
+        perf_rows = aggregate_swig_perf_records(swig_perf_records_all)
+        for line in format_table(perf_rows, perf_headers).splitlines():
+            out_lines.append("    " + line)
+
     # Additionally produce aggregated summaries per method (get, walk, bulkwalk, etc.)
     def extract_method(fname: str) -> str:
         # Remove trailing worker/mode pattern like _8_thread.log
-        m = _re.sub(r"_\d+_(process|thread)\.log$", "", fname)
+        m = re.sub(r"_\d+_(process|thread)\.log$", "", fname)
         m = m.replace(".log", "")
         if m.startswith("test_"):
             m = m[len("test_") :]
@@ -634,7 +712,7 @@ def main():
             # recompute workers and modes for this group
             worker_set = set()
             modes = {"thread": [], "process": []}
-            file_pat = _re.compile(r".*_(\d+)_(process|thread)\.log$")
+            file_pat = re.compile(r".*_(\d+)_(process|thread)\.log$")
             for e in group:
                 m = file_pat.match(e["file"]) or file_pat.match(
                     e["file"].replace(".log", "")
@@ -810,7 +888,7 @@ def main():
     # Total time breakdown by mode and worker to compare threads vs processes
     # Build mapping (mode, workers) -> list of total_time
     mode_worker_values: Dict[tuple, List[float]] = defaultdict(list)
-    file_pat = _re.compile(r".*_(\d+)_(process|thread)\.log$")
+    file_pat = re.compile(r".*_(\d+)_(process|thread)\.log$")
     for e in agg_entries:
         m = file_pat.match(e["file"]) or file_pat.match(e["file"].replace(".log", ""))
         if m:
