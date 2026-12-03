@@ -75,7 +75,7 @@ def run_once(
 ) -> dict[str, float]:
     """Execute one full benchmark pass and return timings in milliseconds."""
     _ensure_ezsnmp_importable()
-    from ezsnmp import ParseError, Result, Session, netsnmp
+    from ezsnmp import GenericError, ParseError, Result, Session, netsnmp
 
     # #1578: Result.update_converted_value() — numeric (exact PR #1583 repro)
     r_num = Result()
@@ -191,7 +191,7 @@ def run_once(
                 assert len(res) >= len(sample_walk)
             metrics["live_bulk_walk_ms"] = (time.perf_counter() - t0) * 1000.0
             metrics["live_walk_varbinds"] = float(len(sample_walk))
-        except Exception as exc:
+        except (GenericError, OSError) as exc:
             print(f"[SWIG Perf] Live snmpd benchmark skipped: {exc}", file=sys.stderr)
         finally:
             live_sess.close()
