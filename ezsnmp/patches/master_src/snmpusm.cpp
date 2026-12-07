@@ -498,35 +498,15 @@ std::vector<std::string> snmpusm(std::vector<std::string> const &args,
 
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
-#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-      optind = 1;
-      optreset = 1;
-#else
-      optind = 0;
-#endif
       snmpusm_optproc_error.clear();
       snmpusm_optproc_generic_error = false;
       session_cleanup_guard.session = &session;
-      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc);
+      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpusm_optProc, "");
       if (!snmpusm_optproc_error.empty()) {
          if (snmpusm_optproc_generic_error) {
             throw GenericErrorBase(snmpusm_optproc_error);
          }
          throw ParseErrorBase(snmpusm_optproc_error);
-      }
-      switch (arg) {
-         case NETSNMP_PARSE_ARGS_ERROR:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
-
-         case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_SUCCESS_EXIT");
-
-         case NETSNMP_PARSE_ARGS_ERROR_USAGE:
-            snmpusm_usage();
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE");
-
-         default:
-            break;
       }
    }
 
