@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <stdexcept>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include "exceptionsbase.h"
 #include "helpers.h"
 
@@ -744,4 +749,51 @@ TEST_F(SockCleanupGuardTest, CleansUpOnScopeExit) {
    EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT), 0);
    EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_NUMERIC_ENUM), 0);
    EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NUMERIC_TIMETICKS), 0);
+}
+
+// Tests for ezsnmp_parse_args() stderr capture edge cases
+class EzsnmpParseArgsTest : public ::testing::Test {};
+
+#ifndef _WIN32
+TEST_F(EzsnmpParseArgsTest, ClosedStderrFdFallsBackCleanly) {
+   int saved_stderr = dup(STDERR_FILENO);
+   ASSERT_GE(saved_stderr, 0);
+
+   struct RestoreStderr {
+      int fd;
+      ~RestoreStderr() {
+         if (fd >= 0) {
+            dup2(fd, STDERR_FILENO);
+            close(fd);
+         }
+      }
+   } restore_guard{saved_stderr};
+
+   close(STDERR_FILENO);
+
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "999", "localhost", "sysDescr.0"}, argc);
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             EXPECT_NE(std::string(e.what()).find("NETSNMP_PARSE_ARGS_ERROR"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+#endif
+
+TEST_F(EzsnmpParseArgsTest, OptProcThrowsRestoresStderr) {
+   auto throwing_optproc = [](int, char* const*, int) { throw std::runtime_error("optproc boom"); };
+
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-C", "x", "localhost", "sysDescr.0"}, argc);
+   EXPECT_THROW(
+       { ezsnmp_parse_args(argc, argv.get(), &session, "C:", throwing_optproc, ""); },
+       std::runtime_error);
 }
