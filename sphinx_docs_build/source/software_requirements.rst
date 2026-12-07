@@ -333,6 +333,14 @@ by ``integration_tests.yml`` and ``integration_tests_docker.yml``.
 Report`` headings with the empty ``Coverage`` column removed, deferring all coverage tracking to
 Codecov (``[TEST-04]``).
 
+[TEST-10] Cross-platform file descriptor and OS handle leak tests
+(``integration_tests/test_file_descriptors.py`` and
+``cpp_tests/test_file_descriptors.cpp``) shall verify zero descriptor/handle
+growth across Python (``Session``, ``ezsnmp.netsnmp.*``) and C++
+(``SessionBase``, native Net-SNMP wrappers) calling paths—including error
+paths—on Linux (``/proc/self/fd``), macOS (``/dev/fd``), and Windows
+(``GetProcessHandleCount``), exiting non-zero on any detected leak.
+
 Code Quality
 ~~~~~~~~~~~~
 

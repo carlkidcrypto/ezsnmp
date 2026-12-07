@@ -91,18 +91,20 @@ echo "Started at: $(date)"
 echo "=========================================="
 
 # --- Run file descriptor tests ---
+OVERALL_EXIT_CODE=0
 echo ""
 echo "[$(date +%H:%M:%S)] Running file descriptor tests..."
 START_TIME=$(date +%s)
 python3 test_file_descriptors.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_file_descriptors.log"
-TEST_EXIT_CODE=$?
+TEST_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 
 if [ "$TEST_EXIT_CODE" -eq 0 ]; then
 	printf '[%s] PASS: File descriptor tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
-	printf '[%s] FAIL: File descriptor tests failed (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
+	printf '[%s] FAIL: File descriptor tests failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$TEST_EXIT_CODE" "$DURATION"
+	OVERALL_EXIT_CODE=1
 fi
 
 # --- Run SWIG/C++ performance regression benchmarks (#1578-#1582) ---
@@ -117,7 +119,8 @@ DURATION=$((END_TIME - START_TIME))
 if [ "$PERF_EXIT_CODE" -eq 0 ]; then
 	printf '[%s] PASS: SWIG/C++ performance benchmarks completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
-	printf '[%s] FAIL: SWIG/C++ performance benchmarks failed (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
+	printf '[%s] FAIL: SWIG/C++ performance benchmarks failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$PERF_EXIT_CODE" "$DURATION"
+	OVERALL_EXIT_CODE=1
 fi
 
 # --- Run SNMP get tests ---
@@ -192,3 +195,4 @@ echo "All Integration Tests Completed"
 echo "Ended at: $(date)"
 echo "Results saved to: $OUTPUT_DIR"
 echo "=========================================="
+exit "$OVERALL_EXIT_CODE"
