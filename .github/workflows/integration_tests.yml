@@ -79,7 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Future: add windows-latest once live snmpd.exe is provisioned (#1616).
+        os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         exclude:
           # The Homebrew formula selects Homebrew's Python, so the matrix
@@ -91,16 +92,6 @@ jobs:
           - os: macos-latest
             python-version: "3.13"
           - os: macos-latest
-            python-version: "3.15"
-          # Run Windows integration checks on Python 3.14 to validate MSVC/Net-SNMP
-          # handle-leak and SWIG perf paths without duplicating 5x Net-SNMP builds.
-          - os: windows-latest
-            python-version: "3.11"
-          - os: windows-latest
-            python-version: "3.12"
-          - os: windows-latest
-            python-version: "3.13"
-          - os: windows-latest
             python-version: "3.15"
 
     steps:
@@ -114,7 +105,6 @@ jobs:
         if: runner.os == 'macOS'
 
       - name: Set up dependencies
-        if: runner.os != 'Windows'
         uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: sudo apt-get install -y --no-install-recommends snmpd snmp-mibs-downloader;
@@ -162,17 +152,6 @@ jobs:
         if: runner.os == 'Linux'
         uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@ccb67b7545acba86b6c7ac86d79bac3cd507b384
 
-      - name: Install SWIG on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install swig -y --no-progress
-
-      - name: Prepare Net-SNMP 5.10 on Windows
-        if: runner.os == 'Windows'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-        with:
-          arch: x64
-
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'
         run: |
@@ -207,7 +186,6 @@ jobs:
           echo "Integration tests don't require additional pip dependencies"
 
       - name: Build source
-        if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" == "Linux" ]; then
             export EZSNMP_NETSNMP_CONFIG=/usr/local/bin/net-snmp-config
@@ -289,16 +267,7 @@ jobs:
             HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula --build-from-source local/ezsnmp/ezsnmp
           fi
 
-      - name: Build source on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:PATH = "$env:EZSNMP_NETSNMP_BIN_DIR;$env:EZSNMP_OPENSSL_BIN_DIR;$env:PATH"
-          python -m pip install . --verbose
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, ezsnmp.egg-info
-
       - name: Start SNMP daemon
-        if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" == "Linux" ]
           then
@@ -335,7 +304,6 @@ jobs:
           done
 
       - name: Run Integration Tests (single)
-        if: runner.os != 'Windows'
         uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: |
@@ -410,37 +378,11 @@ jobs:
             echo "artifactPath6=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             exit "$RUN_EXIT_CODE"
 
-      - name: Run Integration Tests on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:PATH = "$env:EZSNMP_NETSNMP_BIN_DIR;$env:EZSNMP_OPENSSL_BIN_DIR;$env:PATH"
-          $env:EZSNMP_FD_TEST_CALLS = "10"
-          Set-Location "$env:GITHUB_WORKSPACE\integration_tests"
-          $fdLog = "$env:GITHUB_WORKSPACE\integration_tests\test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log"
-          $perfLog = "$env:GITHUB_WORKSPACE\integration_tests\test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log"
-          $fullLog = "$env:GITHUB_WORKSPACE\integration_tests\integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log"
-
-          python test_file_descriptors.py --offline-only "$fdLog"
-          $fdExit = $LASTEXITCODE
-          python test_swig_perf.py "$perfLog"
-          $perfExit = $LASTEXITCODE
-
-          Get-Content $fdLog, $perfLog | Set-Content -Encoding UTF8 $fullLog
-          Add-Content -Path $env:GITHUB_ENV -Value "artifactPath4=$fdLog"
-          Add-Content -Path $env:GITHUB_ENV -Value "artifactPath5=$fullLog"
-          Add-Content -Path $env:GITHUB_ENV -Value "artifactPath6=$perfLog"
-
-          if ($fdExit -ne 0 -or $perfExit -ne 0) {
-            throw "Windows integration tests failed (fd=$fdExit, perf=$perfExit)"
-          }
-
       - name: Upload Integration Test Results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v5
         with:
           name: integration-test-results_${{matrix.os}}_${{matrix.python-version}}
-          if-no-files-found: ignore
           path: |
             ${{ env.artifactPath1 }}
             ${{ env.artifactPath2 }}

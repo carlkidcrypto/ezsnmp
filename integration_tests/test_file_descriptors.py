@@ -328,16 +328,13 @@ def work_direct_case(group_name: str, case_name: str, log_file_path: str) -> Non
             sys.exit(1)
 
 
-OFFLINE_DIRECT_CASES = [
+DIRECT_CASES = [
+    ("DIRECT_API", "session_ctx_get"),
     ("DIRECT_API", "session_parse_error"),
+    ("DIRECT_API", "sessionbase_direct_close"),
     ("DIRECT_API", "sessionbase_parse_error"),
     ("DIRECT_API", "netsnmp_snmptranslate"),
     ("DIRECT_API", "netsnmp_parse_error"),
-]
-
-LIVE_DIRECT_CASES = [
-    ("DIRECT_API", "session_ctx_get"),
-    ("DIRECT_API", "sessionbase_direct_close"),
     ("DIRECT_API", "netsnmp_snmpget"),
     ("DIRECT_API", "netsnmp_snmpgetnext"),
     ("DIRECT_API", "netsnmp_snmpwalk"),
@@ -391,11 +388,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Path to log file or directory to place snmp_fd_test_output.log",
         default=None,
     )
-    parser.add_argument(
-        "--offline-only",
-        action="store_true",
-        help="Run only offline/error-path FD & handle leak checks (no live snmpd required)",
-    )
     return parser.parse_args(argv)
 
 
@@ -429,37 +421,31 @@ def main(argv: list[str] | None = None) -> int:
             log_print(f"FAIL: count_open_fds() unavailable on {sys.platform}")
             return 2
 
-        if not args.offline_only:
-            for sess_args, sess_name in zip(SESS_TYPES, SESS_TYPES_NAMES):
-                for operation in OPERATIONS:
-                    rc = _run_subprocess(
-                        work_op_no_close,
-                        (sess_args, sess_name, operation, log_file_path),
-                        "work_op_no_close",
-                        sess_name,
-                        operation,
-                        log_print,
-                    )
-                    if rc != 0:
-                        failures.append(f"work_op_no_close:{sess_name}:{operation}")
+        for sess_args, sess_name in zip(SESS_TYPES, SESS_TYPES_NAMES):
+            for operation in OPERATIONS:
+                rc = _run_subprocess(
+                    work_op_no_close,
+                    (sess_args, sess_name, operation, log_file_path),
+                    "work_op_no_close",
+                    sess_name,
+                    operation,
+                    log_print,
+                )
+                if rc != 0:
+                    failures.append(f"work_op_no_close:{sess_name}:{operation}")
 
-                    rc = _run_subprocess(
-                        work_op_close,
-                        (sess_args, sess_name, operation, log_file_path),
-                        "work_op_close",
-                        sess_name,
-                        operation,
-                        log_print,
-                    )
-                    if rc != 0:
-                        failures.append(f"work_op_close:{sess_name}:{operation}")
+                rc = _run_subprocess(
+                    work_op_close,
+                    (sess_args, sess_name, operation, log_file_path),
+                    "work_op_close",
+                    sess_name,
+                    operation,
+                    log_print,
+                )
+                if rc != 0:
+                    failures.append(f"work_op_close:{sess_name}:{operation}")
 
-        direct_cases = (
-            OFFLINE_DIRECT_CASES
-            if args.offline_only
-            else OFFLINE_DIRECT_CASES + LIVE_DIRECT_CASES
-        )
-        for group_name, case_name in direct_cases:
+        for group_name, case_name in DIRECT_CASES:
             rc = _run_subprocess(
                 work_direct_case,
                 (group_name, case_name, log_file_path),
