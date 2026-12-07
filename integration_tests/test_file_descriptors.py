@@ -22,12 +22,18 @@ from pathlib import Path
 from time import time
 from typing import Any, Callable
 
-# Allow running from either repo root or integration_tests/
+# Allow running from either repo root or integration_tests/ without shadowing
+# a pip/Homebrew-installed ezsnmp in site-packages with the uncompiled source tree.
 _THIS_DIR = Path(__file__).resolve().parent
-_REPO_ROOT = _THIS_DIR.parent
-for _p in (str(_THIS_DIR), str(_REPO_ROOT)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if str(_THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(_THIS_DIR))
+
+try:
+    import ezsnmp as _ezsnmp_probe  # noqa: F401
+except ModuleNotFoundError:
+    _REPO_ROOT = _THIS_DIR.parent
+    if (_REPO_ROOT / "ezsnmp").is_dir() and str(_REPO_ROOT) not in sys.path:
+        sys.path.append(str(_REPO_ROOT))
 
 from globals import (  # noqa: E402
     SESS_TYPES,
