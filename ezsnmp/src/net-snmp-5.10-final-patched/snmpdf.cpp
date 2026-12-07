@@ -306,30 +306,11 @@ std::vector<std::string> snmpdf(std::vector<std::string> const &args,
       g_ucd_mib = 0;
       g_human_units = 0;
       g_opt_error.clear();
-#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-      optreset = 1;
-      optind = 1;
-#else
-      optind = 0;
-#endif
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
 
-      arg = snmp_parse_args(argc, argv.get(), &session, "C:", snmpdf_optProc);
       sess_cleanup_guard.session = &session;
-      if (!g_opt_error.empty()) {
-         throw ParseErrorBase(g_opt_error);
-      }
-      switch (arg) {
-         case NETSNMP_PARSE_ARGS_ERROR:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR");
-         case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_SUCCESS_EXIT");
-         case NETSNMP_PARSE_ARGS_ERROR_USAGE:
-            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE");
-         default:
-            break;
-      }
+      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpdf_optProc, g_opt_error);
       ucd_mib = g_ucd_mib;
       human_units = g_human_units;
    }
