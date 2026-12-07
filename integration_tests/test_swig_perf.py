@@ -12,8 +12,9 @@ reproduction methodology) plus extended coverage for all five performance issues
 
 Usage:
     python3 integration_tests/test_swig_perf.py [LOG_PATH_OR_DIR]
-    python3 integration_tests/test_swig_perf.py --repeats 5 --json
+    python3 integration_tests/test_swig_perf.py --repeats 100 --json
     python3 integration_tests/test_swig_perf.py --live-snmp /path/to/log_dir
+    python3 integration_tests/test_swig_perf.py --no-live-snmp
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ except ImportError:
         "community": "public",
     }
 
-DEFAULT_REPEATS = max(1, int(os.environ.get("EZSNMP_PERF_REPEATS", "5")))
+DEFAULT_REPEATS = max(1, int(os.environ.get("EZSNMP_PERF_REPEATS", "100")))
 
 
 @contextlib.contextmanager
@@ -82,8 +83,10 @@ def run_once(
     dict_iterations: int,
     error_iterations: int,
     vector_iterations: int,
-    live_snmp: bool = False,
+    live_snmp: bool = True,
     live_iterations: int = 25,
+    live_sess: Any | None = None,
+    live_sample_walk_len: int | None = None,
 ) -> tuple[dict[str, float], int | None]:
     """Execute one full benchmark pass and return timings in seconds plus optional walk varbind count."""
     _ensure_ezsnmp_importable()
@@ -170,16 +173,23 @@ def run_once(
     }
     live_walk_varbinds: int | None = None
 
-    # Optional live snmpd benchmark (exercises #1580 std::vector<Result> move-construct + multi-OID input)
+    # Live snmpd benchmark (exercises #1580 std::vector<Result> move-construct + multi-OID input)
     if live_snmp:
-        live_sess = Session(
-            **_DEFAULT_LIVE_SESS_ARGS,
-            retries=0,
-            timeout=1,
-        )
+        owns_sess = live_sess is None
+        sess_to_use = live_sess
+        if owns_sess:
+            sess_to_use = Session(
+                **_DEFAULT_LIVE_SESS_ARGS,
+                retries=0,
+                timeout=1,
+            )
         try:
-            # Warmup & check reachability
-            sample_walk = live_sess.walk("system")
+            # Warmup & check reachability if not already verified by caller
+            if live_sample_walk_len is None:
+                sample_walk = sess_to_use.walk("system")
+                expected_walk_len = len(sample_walk)
+            else:
+                expected_walk_len = live_sample_walk_len
             oids = [
                 "sysDescr.0",
                 "sysObjectID.0",
@@ -191,20 +201,21 @@ def run_once(
 
             t0 = time.perf_counter()
             for _ in range(live_iterations):
-                res = live_sess.get(oids)
+                res = sess_to_use.get(oids)
                 assert len(res) == len(oids)
             metrics["live_multi_get_s"] = time.perf_counter() - t0
 
             t0 = time.perf_counter()
             for _ in range(live_iterations):
-                res = live_sess.bulk_walk("system")
-                assert len(res) >= len(sample_walk)
+                res = sess_to_use.bulk_walk("system")
+                assert len(res) >= expected_walk_len
             metrics["live_bulk_walk_s"] = time.perf_counter() - t0
-            live_walk_varbinds = len(sample_walk)
+            live_walk_varbinds = expected_walk_len
         except (GenericError, OSError) as exc:
             print(f"[SWIG Perf] Live snmpd benchmark skipped: {exc}", file=sys.stderr)
         finally:
-            live_sess.close()
+            if owns_sess and sess_to_use is not None:
+                sess_to_use.close()
 
     return metrics, live_walk_varbinds
 
@@ -214,8 +225,8 @@ def run_benchmark(
     dict_iterations: int = 10000,
     error_iterations: int = 2000,
     vector_iterations: int = 20000,
-    repeats: int = 5,
-    live_snmp: bool = False,
+    repeats: int = DEFAULT_REPEATS,
+    live_snmp: bool = True,
     live_iterations: int = 25,
 ) -> dict[str, Any]:
     """Run *repeats* trials after a brief warmup and aggregate min/max/avg/median in seconds."""
@@ -228,20 +239,47 @@ def run_benchmark(
         live_snmp=False,
     )
 
-    trials: list[dict[str, float]] = []
-    live_walk_varbinds: int | None = None
-    for _ in range(repeats):
-        trial_metrics, vb_count = run_once(
-            iterations=iterations,
-            dict_iterations=dict_iterations,
-            error_iterations=error_iterations,
-            vector_iterations=vector_iterations,
-            live_snmp=live_snmp,
-            live_iterations=live_iterations,
+    live_sess: Any | None = None
+    live_sample_walk_len: int | None = None
+    effective_live_snmp = live_snmp
+    if live_snmp:
+        _ensure_ezsnmp_importable()
+        from ezsnmp import GenericError, Session
+
+        candidate_sess = Session(
+            **_DEFAULT_LIVE_SESS_ARGS,
+            retries=0,
+            timeout=1,
         )
-        trials.append(trial_metrics)
-        if vb_count is not None:
-            live_walk_varbinds = vb_count
+        try:
+            sample_walk = candidate_sess.walk("system")
+            live_sample_walk_len = len(sample_walk)
+            live_sess = candidate_sess
+        except (GenericError, OSError) as exc:
+            print(f"[SWIG Perf] Live snmpd benchmark skipped: {exc}", file=sys.stderr)
+            candidate_sess.close()
+            effective_live_snmp = False
+
+    trials: list[dict[str, float]] = []
+    live_walk_varbinds: int | None = live_sample_walk_len
+    try:
+        for _ in range(repeats):
+            trial_metrics, vb_count = run_once(
+                iterations=iterations,
+                dict_iterations=dict_iterations,
+                error_iterations=error_iterations,
+                vector_iterations=vector_iterations,
+                live_snmp=effective_live_snmp,
+                live_iterations=live_iterations,
+                live_sess=live_sess,
+                live_sample_walk_len=live_sample_walk_len,
+            )
+            trials.append(trial_metrics)
+            if vb_count is not None:
+                live_walk_varbinds = vb_count
+    finally:
+        if live_sess is not None:
+            live_sess.close()
 
     summary: dict[str, dict[str, float]] = {}
     for key in trials[0]:
@@ -310,8 +348,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--live-snmp",
-        action="store_true",
-        help="Also benchmark live local snmpd multi-OID get and bulk_walk on localhost:11161",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Benchmark live local snmpd multi-OID get and bulk_walk on localhost:11161 in addition to simulated data (default: enabled; pass --no-live-snmp to disable)",
     )
     parser.add_argument(
         "--live-iterations",

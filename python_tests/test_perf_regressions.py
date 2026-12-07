@@ -353,10 +353,18 @@ def test_swig_perf_integration_log_and_summary_contract(tmp_path: Path) -> None:
     summ_mod = importlib.util.module_from_spec(summ_spec)
     summ_spec.loader.exec_module(summ_mod)
 
+    # 0. Verify defaults: 100 repeats and both simulated + live SNMP enabled by default
+    assert perf_mod.DEFAULT_REPEATS == 100
+    default_args = perf_mod.parse_args([])
+    assert default_args.repeats == 100
+    assert default_args.live_snmp is True
+    assert perf_mod.parse_args(["--no-live-snmp"]).live_snmp is False
+
     # 1. Positional directory log mode (matching test_file_descriptors.py)
     rc = perf_mod.main(
         [
             str(tmp_path),
+            "--no-live-snmp",
             "--iterations",
             "100",
             "--dict-iterations",
@@ -399,6 +407,7 @@ def test_swig_perf_integration_log_and_summary_contract(tmp_path: Path) -> None:
         [
             str(json_out),
             "--json",
+            "--no-live-snmp",
             "--iterations",
             "50",
             "--dict-iterations",
