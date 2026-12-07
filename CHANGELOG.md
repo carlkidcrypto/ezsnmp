@@ -1,6 +1,57 @@
-Last Updated: 2026-11-29 16:35:20 UTC
+Last Updated: 2026-12-04 00:42:21 UTC
 
 # Changelog
+
+<a name="v2026.12.2a0"></a>
+## [v2026.12.2a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.11.28...v2026.12.2a0) (2026-12-03)
+
+### Changes
+
+#### Apply
+- Apply filtered changes ([#1589](https://github.com/carlkidcrypto/ezsnmp/issues/1589))
+
+#### Bug Fixes
+- fix(windows): guard non-exported netsnmp_fixup_mib_directory and adopt_orphans in snmptranslate.cpp ([#1594](https://github.com/carlkidcrypto/ezsnmp/issues/1594))
+- fix(build): statically link vendored Net-SNMP 5.10 and support non-vendored EZSNMP_NETSNMP_CONFIG prefixes ([#1519](https://github.com/carlkidcrypto/ezsnmp/issues/1519)) ([#1590](https://github.com/carlkidcrypto/ezsnmp/issues/1590))
+- fix(swig): implement Result.__str__, __repr__, and to_dict natively for SWIG -builtin ([#1566](https://github.com/carlkidcrypto/ezsnmp/issues/1566))
+
+#### Continuous Integration
+- ci(integration): refactor wheel integration workflows to use shared reusable_wheel_integration.yml ([#1591](https://github.com/carlkidcrypto/ezsnmp/issues/1591))
+- ci(valgrind): include LEAK SUMMARY, leak-check verdict, and artifact link in PR comments ([#1562](https://github.com/carlkidcrypto/ezsnmp/issues/1562))
+- ci(integration): add post-publish vanilla OS wheel integration tests and README badges ([#1572](https://github.com/carlkidcrypto/ezsnmp/issues/1572))
+
+#### Documentation Updates
+- docs: add versioned documentation for v2026.11.28 ([#1569](https://github.com/carlkidcrypto/ezsnmp/issues/1569))
+
+#### Features
+- feat(poc): port snmptranslate app into ezsnmp ([#1481](https://github.com/carlkidcrypto/ezsnmp/issues/1481))
+- feat(poc): port snmptable app into ezsnmp ([#1485](https://github.com/carlkidcrypto/ezsnmp/issues/1485))
+- feat(poc): port snmpstatus app into ezsnmp ([#1486](https://github.com/carlkidcrypto/ezsnmp/issues/1486))
+- feat(poc): port snmpusm app into ezsnmp ([#1488](https://github.com/carlkidcrypto/ezsnmp/issues/1488))
+- feat(poc): port snmpdf app into ezsnmp ([#1487](https://github.com/carlkidcrypto/ezsnmp/issues/1487))
+
+#### Maintenance
+- chore(release): bump version to 2026.12.2a0 ([#1593](https://github.com/carlkidcrypto/ezsnmp/issues/1593))
+- chore(aw): run gh aw upgrade and recompile lock files ([#1577](https://github.com/carlkidcrypto/ezsnmp/issues/1577))
+- chore(ci): bump carlkidcrypto/shared-workflows pin to ccb67b7 ([#1575](https://github.com/carlkidcrypto/ezsnmp/issues/1575))
+- chore(ci): bump carlkidcrypto/os-specific-runner to v2026.11.30-beta.0 ([#1574](https://github.com/carlkidcrypto/ezsnmp/issues/1574))
+- chore(ci): bump carlkidcrypto/shared-workflows to d7199e90be24 ([#1573](https://github.com/carlkidcrypto/ezsnmp/issues/1573))
+- chore: update Homebrew formula for v2026.11.28 ([#1568](https://github.com/carlkidcrypto/ezsnmp/issues/1568))
+
+#### Performance Improvements
+- perf(cpp): eliminate per-varbind std::regex and stringstream allocations in datatypes.cpp ([#1583](https://github.com/carlkidcrypto/ezsnmp/issues/1583))
+- perf(swig): add %nothread to non-blocking Result and SessionBase accessors ([#1584](https://github.com/carlkidcrypto/ezsnmp/issues/1584))
+- perf(swig): move-construct std::vector<Result> output and optimize std::vector<std::string> typemaps ([#1585](https://github.com/carlkidcrypto/ezsnmp/issues/1585))
+- perf(swig): raise public ezsnmp exception classes directly from exceptionsbase.i ([#1588](https://github.com/carlkidcrypto/ezsnmp/issues/1588))
+- perf(swig): move SessionBase properties and special methods to native SWIG ([#1587](https://github.com/carlkidcrypto/ezsnmp/issues/1587))
+
+#### Tests
+- test(perf): add SWIG/C++ regression tests and reproducible benchmark suite ([#1578](https://github.com/carlkidcrypto/ezsnmp/issues/1578)-[#1582](https://github.com/carlkidcrypto/ezsnmp/issues/1582)) ([#1592](https://github.com/carlkidcrypto/ezsnmp/issues/1592))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1567](https://github.com/carlkidcrypto/ezsnmp/issues/1567))
+
+---
 
 <a name="v2026.11.28"></a>
 ## [v2026.11.28](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.11.24b0...v2026.11.28) (2026-11-29)

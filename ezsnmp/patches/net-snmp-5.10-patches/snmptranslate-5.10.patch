@@ -13,7 +13,7 @@
  #include <net-snmp/net-snmp-config.h>
  
  #ifdef HAVE_STDLIB_H
-@@ -48,229 +48,515 @@
+@@ -48,229 +48,522 @@
  #ifdef HAVE_NETINET_IN_H
  #include <netinet/in.h>
  #endif
@@ -74,15 +74,46 @@
 -    fprintf(stderr, "\t\t\t  z:  enable MIB child OID report\n");
 -    fprintf(stderr,
 -            "\t\t\t  t:  enable alternate format symbolic suffix report\n");
+-#ifndef NETSNMP_DISABLE_MIB_LOADING
+-    fprintf(stderr,
+-            "  -P MIBOPTS\t\tToggle various defaults controlling mib parsing:\n");
+-    snmp_mib_toggle_options_usage("\t\t\t  ", stderr);
+-#endif /* NETSNMP_DISABLE_MIB_LOADING */
+-    fprintf(stderr,
+-            "  -O OUTOPTS\t\tToggle various defaults controlling output display:\n");
+-    snmp_out_toggle_options_usage("\t\t\t  ", stderr);
+-    fprintf(stderr,
+-            "  -I INOPTS\t\tToggle various defaults controlling input parsing:\n");
+-    snmp_in_toggle_options_usage("\t\t\t  ", stderr);
+-    fprintf(stderr,
+-            "  -L LOGOPTS\t\tToggle various defaults controlling logging:\n");
+-    snmp_log_options_usage("\t\t\t  ", stderr);
 +namespace {
 +
 +std::string trim_trailing_newlines(std::string s) {
 +   while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
 +      s.pop_back();
-+   }
+ }
 +   return s;
 +}
-+
+ 
+-/**
+- * For every line on stdin, assume that it is either a plain OID
+- * or snmpwalk/snmpget output:
+- * mib-2.1.2.3.4
+- * -or-
+- * mib-2.1.2.3.4 = INTEGER: 5
+- *
+- * Replace the OID with its translation.
+- * If translation fails, just output the original string.
+- */
+-#define MAX_LINE_TEMP   10240
+-void
+-process_stdin(void)
+-{
+-    char        buf[MAX_LINE_TEMP];
+-    oid         name[MAX_OID_LEN];
+-    size_t      name_length;
 +struct FileCloser {
 +   void operator()(FILE *fp) const noexcept {
 +      if (fp != nullptr) {
@@ -90,7 +121,11 @@
 +      }
 +   }
 +};
-+
+ 
+-    while ( NULL != fgets( buf, sizeof( buf ), stdin ) ) {
+-        char delim = ' ';
+-        char *nl = strchr(buf, '\n');
+-        char *rest = strchr(buf, delim);
 +std::string capture_to_string(std::function<void(FILE *)> const &writer) {
 +   std::unique_ptr<FILE, FileCloser> fp(std::tmpfile());
 +   if (!fp) {
@@ -99,20 +134,51 @@
 +   writer(fp.get());
 +   std::fflush(fp.get());
 +   std::rewind(fp.get());
-+
+ 
+-        if (nl != NULL) {
+-            *nl = '\0';
+-        } /* else too-long line: output will look weird.  Too bad. */
+-        if (rest == NULL) {
+-            delim = '\t';
+-            rest = strchr(buf, delim);
 +   std::string result;
 +   char buf[4096];
 +   while (true) {
 +      size_t n = std::fread(buf, 1, sizeof(buf), fp.get());
 +      if (n > 0) {
 +         result.append(buf, n);
-+      }
+         }
+-        if (rest != NULL) {
+-            *rest++ = '\0';
 +      if (n < sizeof(buf)) {
 +         break;
-+      }
-+   }
+         }
+-        name_length = MAX_OID_LEN;
+-        /*
+-         * If it's not the whole line, only try to process buffer
+-         * longer than 5 characters.
+-         * The idea is to avoid false positives including, e.g.,
+-         * a hex dump.
+-         */
+-        if ( !(rest && strlen( buf ) <= 5) &&
+-              read_objid( buf, name, &name_length )) {
+-            char objbuf[MAX_LINE_TEMP];
+-            snprint_objid( objbuf, MAX_LINE_TEMP, name, name_length );
+-            fputs( objbuf, stdout );
+-        } else {
+-            fputs( buf, stdout );
+         }
+-        /*
+-         * For future improvement: if delim == ' ' && rest && *rest == '='
+-         * see if rest looks like snmpget/snmpwalk output
+-         * and handle it in the context of the given node
+-         */
+-        if (rest) {
+-            fputc( delim, stdout );
+-            fputs( rest, stdout );
 +   return trim_trailing_newlines(std::move(result));
-+}
+         }
+-        fputc( '\n', stdout );
 +
 +std::string format_objid_no_newline(oid const *objid, size_t objidlen) {
 +   u_char *buf = nullptr;
@@ -123,17 +189,23 @@
 +   buf = static_cast<u_char *>(std::calloc(buf_len, 1));
 +   if (!buf) {
 +      throw GenericErrorBase("Failed to allocate buffer for OID formatting");
-+   }
+     }
 +
 +   netsnmp_sprint_realloc_objid_tree(&buf, &buf_len, &out_len, 1, &buf_overflow, objid, objidlen);
 +   std::string out(reinterpret_cast<char const *>(buf));
 +   if (buf_overflow) {
 +      out += " [TRUNCATED]";
-+   }
+ }
 +   SNMP_FREE(buf);
 +   return out;
 +}
-+
+ 
+-int
+-main(int argc, char *argv[])
+-{
+-    int             arg;
+-    char           *current_name = NULL;
+-    const char     *cp = NULL;
 +std::string snmptranslate_usage_string() {
 +   std::ostringstream oss;
 +   oss << "USAGE: snmptranslate [OPTIONS] OID [OID]...\n\n"
@@ -195,25 +267,12 @@
 +   bool suffix = false;
 +};
 +
- #ifndef NETSNMP_DISABLE_MIB_LOADING
--    fprintf(stderr,
--            "  -P MIBOPTS\t\tToggle various defaults controlling mib parsing:\n");
--    snmp_mib_toggle_options_usage("\t\t\t  ", stderr);
--#endif /* NETSNMP_DISABLE_MIB_LOADING */
--    fprintf(stderr,
--            "  -O OUTOPTS\t\tToggle various defaults controlling output display:\n");
--    snmp_out_toggle_options_usage("\t\t\t  ", stderr);
--    fprintf(stderr,
--            "  -I INOPTS\t\tToggle various defaults controlling input parsing:\n");
--    snmp_in_toggle_options_usage("\t\t\t  ", stderr);
--    fprintf(stderr,
--            "  -L LOGOPTS\t\tToggle various defaults controlling logging:\n");
--    snmp_log_options_usage("\t\t\t  ", stderr);
++#ifndef NETSNMP_DISABLE_MIB_LOADING
 +bool iequals_ascii(std::string const &a, char const *b) {
 +   size_t b_len = std::strlen(b);
 +   if (a.size() != b_len) {
 +      return false;
- }
++   }
 +   for (size_t i = 0; i < b_len; ++i) {
 +      if (std::tolower(static_cast<unsigned char>(a[i])) !=
 +          std::tolower(static_cast<unsigned char>(b[i]))) {
@@ -222,24 +281,7 @@
 +   }
 +   return true;
 +}
- 
--/**
-- * For every line on stdin, assume that it is either a plain OID
-- * or snmpwalk/snmpget output:
-- * mib-2.1.2.3.4
-- * -or-
-- * mib-2.1.2.3.4 = INTEGER: 5
-- *
-- * Replace the OID with its translation.
-- * If translation fails, just output the original string.
-- */
--#define MAX_LINE_TEMP   10240
--void
--process_stdin(void)
--{
--    char        buf[MAX_LINE_TEMP];
--    oid         name[MAX_OID_LEN];
--    size_t      name_length;
++
 +std::vector<std::string> split_env_list(std::string const &value) {
 +   std::vector<std::string> items;
 +   size_t start = 0;
@@ -258,11 +300,7 @@
 +   }
 +   return items;
 +}
- 
--    while ( NULL != fgets( buf, sizeof( buf ), stdin ) ) {
--        char delim = ' ';
--        char *nl = strchr(buf, '\n');
--        char *rest = strchr(buf, delim);
++
 +void apply_mib_directories(std::vector<std::string> const &dir_specs, TranslateDsGuard &guard) {
 +   if (dir_specs.empty()) {
 +      return;
@@ -271,7 +309,10 @@
 +   for (std::string const &dir_spec : dir_specs) {
 +      setenv("MIBDIRS", dir_spec.c_str(), 1);
 +      netsnmp_set_mib_directory(dir_spec.c_str());
++#ifndef _WIN32
++      // netsnmp_fixup_mib_directory() expands Unix $HOME and is not exported by Windows netsnmp.dll
 +      netsnmp_fixup_mib_directory();
++#endif
 +   }
 +   char const *effective_dirs = netsnmp_get_mib_directory();
 +   if (effective_dirs != nullptr) {
@@ -280,37 +321,17 @@
 +      }
 +   }
 +}
- 
--        if (nl != NULL) {
--            *nl = '\0';
--        } /* else too-long line: output will look weird.  Too bad. */
--        if (rest == NULL) {
--            delim = '\t';
--            rest = strchr(buf, delim);
++
 +void apply_mib_modules(std::vector<std::string> const &module_specs) {
 +   if (module_specs.empty()) {
 +      return;
-         }
--        if (rest != NULL) {
--            *rest++ = '\0';
++   }
 +   for (std::string const &raw_spec : module_specs) {
 +      setenv("MIBS", raw_spec.c_str(), 1);
 +      std::string spec = raw_spec;
 +      if (!spec.empty() && (spec.front() == '+' || spec.front() == '-')) {
 +         spec.erase(spec.begin());
-         }
--        name_length = MAX_OID_LEN;
--        /*
--         * If it's not the whole line, only try to process buffer
--         * longer than 5 characters.
--         * The idea is to avoid false positives including, e.g.,
--         * a hex dump.
--         */
--        if ( !(rest && strlen( buf ) <= 5) &&
--              read_objid( buf, name, &name_length )) {
--            char objbuf[MAX_LINE_TEMP];
--            snprint_objid( objbuf, MAX_LINE_TEMP, name, name_length );
--            fputs( objbuf, stdout );
++      }
 +      for (std::string const &token : split_env_list(spec)) {
 +         if (iequals_ascii(token, "ALL")) {
 +            read_all_mibs();
@@ -318,30 +339,18 @@
 +            continue;
 +         } else if (token.find('/') != std::string::npos || token.find('\\') != std::string::npos) {
 +            read_mib(token.c_str());
-         } else {
--            fputs( buf, stdout );
++         } else {
 +            netsnmp_read_module(token.c_str());
-         }
--        /*
--         * For future improvement: if delim == ' ' && rest && *rest == '='
--         * see if rest looks like snmpget/snmpwalk output
--         * and handle it in the context of the given node
--         */
--        if (rest) {
--            fputc( delim, stdout );
--            fputs( rest, stdout );
-         }
--        fputc( '\n', stdout );
-     }
++         }
++      }
++   }
++#ifndef _WIN32
++   // adopt_orphans() is not exported by Windows netsnmp.dll;
++   // read_all_mibs/read_mib/netsnmp_read_module already adopt orphans internally.
 +   adopt_orphans();
- }
- 
--int
--main(int argc, char *argv[])
--{
--    int             arg;
--    char           *current_name = NULL;
--    const char     *cp = NULL;
++#endif
++}
++
 +void append_parent_labeledoid(std::ostringstream &oss, struct tree *tp) {
 +   if (tp == nullptr) {
 +      return;
@@ -673,7 +682,7 @@
                      break;
                  case 'B':
                      find_all = 1;
-@@ -282,164 +568,122 @@
+@@ -282,164 +575,122 @@
                      print = 2;
                      break;
                  default:

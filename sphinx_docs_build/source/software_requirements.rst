@@ -319,6 +319,20 @@ and BULKWALK tests) to allow sockets and simulated SNMP agent daemons to settle,
 positive socket exhaustion and timeout errors under high-concurrency multi-process and multi-
 threaded test runs.
 
+[TEST-08] The system shall provide deterministic Python performance regression tests
+(``python_tests/test_perf_regressions.py``) and a reproducible SWIG/C++ integration benchmark
+harness (``integration_tests/test_swig_perf.py``) verifying zero-allocation datatype parsing,
+``%nothread`` non-blocking accessors, ``std::vector`` marshaling, native ``SessionBase`` properties
+and special methods, and direct public C++ exceptions. ``test_swig_perf.py`` shall report durations
+in seconds (6-decimal precision), follow the ``integration_tests/`` log-destination and
+``summarize_logs.py`` conventions, and be aggregated into the maintained PR summary comments posted
+by ``integration_tests.yml`` and ``integration_tests_docker.yml``.
+
+[TEST-09] Automated pytest PR summary comments (``tests_native.yml``, ``tests_homebrew.yml``,
+``tests_docker_python_tests.yml``) shall publish test counts and durations under ``Pytest Test
+Report`` headings with the empty ``Coverage`` column removed, deferring all coverage tracking to
+Codecov (``[TEST-04]``).
+
 Code Quality
 ~~~~~~~~~~~~
 
@@ -357,6 +371,10 @@ version series from disk and from the landing page version list.
 [DOCS-03] The documentation build system shall execute in a dedicated Python 3.14 runner
 environment (supporting dependencies requiring Python >=3.13, such as Sphinx 9.2+) to build and
 publish both release and development documentation archives.
+
+[DOCS-04] Repository and subdirectory ``README.rst`` files shall remain concise TLDR overviews that
+direct readers to the Sphinx documentation (such as ``sphinx_docs_build/source/development.rst``)
+for detailed CLI flags, environment variables, log summarization, and CI reporting details.
 
 CI/CD and Maintenance
 ~~~~~~~~~~~~~~~~~~~~~
