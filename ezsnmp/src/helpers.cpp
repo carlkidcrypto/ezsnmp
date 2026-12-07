@@ -388,26 +388,17 @@ class StderrCaptureGuard {
    StderrCaptureGuard() {
       std::fflush(stderr);
 #ifdef _WIN32
-      if (_pipe(m_pipe, 16384, _O_BINARY) == 0) {
-         m_saved_fd = _dup(_fileno(stderr));
-         if (m_saved_fd >= 0 && _dup2(m_pipe[1], _fileno(stderr)) == 0) {
-            _close(m_pipe[1]);
-            m_pipe[1] = -1;
-            m_active = true;
-         } else {
-            cleanup_fds();
-         }
+      m_saved_fd = _dup(_fileno(stderr));
+      if (m_saved_fd >= 0 && _pipe(m_pipe, 16384, _O_BINARY) == 0 &&
+          _dup2(m_pipe[1], _fileno(stderr)) == 0) {
+         close_fd(m_pipe[1]);
+         m_active = true;
       }
 #else
-      if (pipe(m_pipe) == 0) {
-         m_saved_fd = dup(STDERR_FILENO);
-         if (m_saved_fd >= 0 && dup2(m_pipe[1], STDERR_FILENO) >= 0) {
-            close(m_pipe[1]);
-            m_pipe[1] = -1;
-            m_active = true;
-         } else {
-            cleanup_fds();
-         }
+      m_saved_fd = dup(STDERR_FILENO);
+      if (m_saved_fd >= 0 && pipe(m_pipe) == 0 && dup2(m_pipe[1], STDERR_FILENO) >= 0) {
+         close_fd(m_pipe[1]);
+         m_active = true;
       }
 #endif
    }
@@ -417,7 +408,9 @@ class StderrCaptureGuard {
          m_active = false;
          restore_stderr_fd();
       }
-      cleanup_fds();
+      close_fd(m_pipe[0]);
+      close_fd(m_pipe[1]);
+      close_fd(m_saved_fd);
    }
 
    std::string finish() { return restore_and_read(); }
@@ -430,47 +423,25 @@ class StderrCaptureGuard {
    int m_saved_fd = -1;
    bool m_active = false;
 
-   void cleanup_fds() noexcept {
+   static void close_fd(int &fd) noexcept {
+      if (fd >= 0) {
 #ifdef _WIN32
-      if (m_pipe[0] >= 0) {
-         _close(m_pipe[0]);
-         m_pipe[0] = -1;
-      }
-      if (m_pipe[1] >= 0) {
-         _close(m_pipe[1]);
-         m_pipe[1] = -1;
-      }
-      if (m_saved_fd >= 0) {
-         _close(m_saved_fd);
-         m_saved_fd = -1;
-      }
+         _close(fd);
 #else
-      if (m_pipe[0] >= 0) {
-         close(m_pipe[0]);
-         m_pipe[0] = -1;
-      }
-      if (m_pipe[1] >= 0) {
-         close(m_pipe[1]);
-         m_pipe[1] = -1;
-      }
-      if (m_saved_fd >= 0) {
-         close(m_saved_fd);
-         m_saved_fd = -1;
-      }
+         close(fd);
 #endif
+         fd = -1;
+      }
    }
 
    void restore_stderr_fd() noexcept {
       std::fflush(stderr);
 #ifdef _WIN32
       _dup2(m_saved_fd, _fileno(stderr));
-      _close(m_saved_fd);
-      m_saved_fd = -1;
 #else
       dup2(m_saved_fd, STDERR_FILENO);
-      close(m_saved_fd);
-      m_saved_fd = -1;
 #endif
+      close_fd(m_saved_fd);
    }
 
    std::string restore_and_read() {
@@ -486,15 +457,13 @@ class StderrCaptureGuard {
       while ((n = _read(m_pipe[0], buf, sizeof(buf))) > 0) {
          captured.append(buf, static_cast<size_t>(n));
       }
-      _close(m_pipe[0]);
 #else
       ssize_t n = 0;
       while ((n = read(m_pipe[0], buf, sizeof(buf))) > 0) {
          captured.append(buf, static_cast<size_t>(n));
       }
-      close(m_pipe[0]);
 #endif
-      m_pipe[0] = -1;
+      close_fd(m_pipe[0]);
       while (!captured.empty() &&
              (captured.back() == '\n' || captured.back() == '\r' || captured.back() == ' ')) {
          captured.pop_back();
