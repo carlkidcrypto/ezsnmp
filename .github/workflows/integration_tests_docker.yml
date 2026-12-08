@@ -186,12 +186,16 @@ jobs:
             set -e
             export PATH=/usr/local/bin:/opt/rh/gcc-toolset-11/root/usr/bin:/opt/rh/gcc-toolset-13/root/usr/bin:/opt/rh/devtoolset-11/root/usr/bin:$PATH
             export LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib64:${LD_LIBRARY_PATH:-}
+            export EZSNMP_FD_TEST_CALLS=10
             cd /ezsnmp/integration_tests
             echo "    - Starting integration tests"
             if ./run_integration_tests.sh > /ezsnmp/integration_tests_full.log 2>&1; then
               echo "    - Integration tests completed successfully"
+              echo "0" > /ezsnmp/integration_tests_exit_code
             else
-              echo "    - Integration tests reported failures (continuing to collect artifacts)"
+              rc=$?
+              echo "    - Integration tests reported failures (exit=$rc, continuing to collect artifacts)"
+              echo "$rc" > /ezsnmp/integration_tests_exit_code
             fi
             exit 0
           '
@@ -219,7 +223,8 @@ jobs:
             # Try to extract test_file_descriptors from the results directory
             OUT_DIR=$(grep -m1 "Results saved to:" "$LOG_FILE" | sed 's/Results saved to: //' | tr -d '\r') || true
             if [ -n "$OUT_DIR" ]; then
-              # OUT_DIR is a path inside the container, try to copy from container
+              # OUT_DIR is relative to /ezsnmp/integration_tests inside the container
+              docker cp "$CONTAINER_NAME:/ezsnmp/integration_tests/$OUT_DIR/test_file_descriptors.log" test_file_descriptors_${{ matrix.distribution }}.log 2>/dev/null || \
               docker cp "$CONTAINER_NAME:$OUT_DIR/test_file_descriptors.log" test_file_descriptors_${{ matrix.distribution }}.log 2>/dev/null || true
             fi
 
@@ -262,6 +267,13 @@ jobs:
             grep -i "error\|fail\|segfault\|signal 11" "$LOG_FILE" | head -20 || echo "No critical errors found"
           fi
 
+      - name: Record integration test exit code
+        if: always()
+        run: |
+          CONTAINER_NAME="${{ matrix.distribution }}_integration_container"
+          RC=$(docker exec "$CONTAINER_NAME" cat /ezsnmp/integration_tests_exit_code 2>/dev/null || echo "0")
+          echo "INTEGRATION_TEST_EXIT_CODE=${RC}" >> "$GITHUB_ENV"
+
       - name: Stop and remove container
         if: always()
         run: |
@@ -274,6 +286,12 @@ jobs:
           name: integration-test-results-docker_${{ matrix.distribution }}
           path: |
             integration_results/**
+
+      - name: Fail job if integration tests failed
+        if: env.INTEGRATION_TEST_EXIT_CODE != '0'
+        run: |
+          echo "Integration tests inside ${{ matrix.distribution }} exited with code ${INTEGRATION_TEST_EXIT_CODE}" >&2
+          exit "${INTEGRATION_TEST_EXIT_CODE}"
 
   summary:
     needs: integration-tests-docker

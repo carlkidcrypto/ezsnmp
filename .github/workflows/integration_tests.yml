@@ -79,6 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Future: add windows-latest once live snmpd.exe is provisioned (#1616).
         os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         exclude:
@@ -310,7 +311,10 @@ jobs:
             export EZSNMP_FD_TEST_CALLS=10
             cd /home/runner/work/ezsnmp/ezsnmp/integration_tests;
             LOG_FILE="integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log"
+            set +e
             ./run_integration_tests.sh 2>&1 | tee "$LOG_FILE";
+            RUN_EXIT_CODE=${PIPESTATUS[0]}
+            set -e
             # Extract key metrics into per-file logs
             grep "Total execution time:" "$LOG_FILE" > "total_execution_time_${{matrix.os}}_${{matrix.python-version}}.log" || true
             grep "usm_unknown_security_name_counter:" "$LOG_FILE" > "usm_unknown_security_name_counter_${{matrix.os}}_${{matrix.python-version}}.log" || true
@@ -334,6 +338,7 @@ jobs:
             echo "artifactPath4=/home/runner/work/ezsnmp/ezsnmp/integration_tests/test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath5=/home/runner/work/ezsnmp/ezsnmp/integration_tests/integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath6=/home/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
+            exit "$RUN_EXIT_CODE"
 
           macos: |
             # Resolve the Python that brew installed ezsnmp for and put it first in PATH
@@ -344,7 +349,10 @@ jobs:
             export EZSNMP_FD_TEST_CALLS=10
             cd /Users/runner/work/ezsnmp/ezsnmp/integration_tests;
             LOG_FILE="integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log"
+            set +e
             ./run_integration_tests.sh 2>&1 | tee "$LOG_FILE";
+            RUN_EXIT_CODE=${PIPESTATUS[0]}
+            set -e
             # Extract key metrics into per-file logs
             grep "Total execution time:" "$LOG_FILE" > "total_execution_time_${{matrix.os}}_${{matrix.python-version}}.log" || true
             grep "usm_unknown_security_name_counter:" "$LOG_FILE" > "usm_unknown_security_name_counter_${{matrix.os}}_${{matrix.python-version}}.log" || true
@@ -368,8 +376,10 @@ jobs:
             echo "artifactPath4=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_file_descriptors_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath5=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath6=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
+            exit "$RUN_EXIT_CODE"
 
       - name: Upload Integration Test Results
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v5
         with:
           name: integration-test-results_${{matrix.os}}_${{matrix.python-version}}
@@ -383,7 +393,7 @@ jobs:
 
   pr-summary:
     needs: build-and-integration-test
-    if: github.event_name == 'pull_request' && needs.build-and-integration-test.result != 'skipped'
+    if: always() && github.event_name == 'pull_request' && needs.build-and-integration-test.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

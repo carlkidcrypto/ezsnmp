@@ -157,6 +157,20 @@ test_sessionbase = executable(
     dependencies: common_deps
 )
 
+test_file_descriptors = executable(
+    'test_file_descriptors',
+    ['test_file_descriptors.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects(
+        sessionbase_all_sources,
+        snmpdf_src,
+        snmpstatus_src,
+        snmptable_src,
+        snmptranslate_src,
+    ),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
 test_sessionbase_parameters = executable(
     'test_sessionbase_parameters',
     ['test_sessionbase_parameters.cpp'],
@@ -493,6 +507,7 @@ test('datatypes_test', test_datatypes, env: test_env, is_parallel: tests_is_para
 test('helpers_test', test_helpers, env: test_env, is_parallel: tests_is_parallel)
 test('thread_safety_test', test_thread_safety, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_test', test_sessionbase, env: test_env, is_parallel: tests_is_parallel)
+test('file_descriptors_test', test_file_descriptors, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_parameters_test', test_sessionbase_parameters, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_v3_guard_shim_test', test_sessionbase_v3_guard_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpget_test', test_snmpget, env: test_env, is_parallel: tests_is_parallel)
