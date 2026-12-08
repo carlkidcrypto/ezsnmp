@@ -100,6 +100,21 @@ Optional log destination:
 
 If a directory is provided, the log file is named snmp_fd_test_output.log.
 
+test_swig_perf.py
+~~~~~~~~~~~~~~~~~
+
+Runs SWIG/C++ hot-path performance benchmarks.
+
+Usage:
+
+.. code:: bash
+
+    python3 test_swig_perf.py [--live-snmp]
+
+For full options, log summarization, and CI PR summary reporting, see the
+`Development Guide <../sphinx_docs_build/source/development.rst>`_
+(published at https://carlkidcrypto.github.io/ezsnmp/development.html).
+
 All Tests
 ---------
 

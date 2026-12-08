@@ -24,7 +24,7 @@ copyright = "2024-%Y, carlkidcrypto"
 author = "carlkidcrypto"
 
 # The full version, including alpha/beta/rc tags
-release = "v2026.11.28"
+release = "v2026.12.2a0"
 
 
 # -- General configuration ---------------------------------------------------

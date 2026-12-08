@@ -1,4 +1,4 @@
-project('ezsnmp_tests', 'cpp', version: '2026.11.28', default_options: ['cpp_std=c++17', 'b_coverage=true'])
+project('ezsnmp_tests', 'cpp', version: '2026.12.2a0', default_options: ['cpp_std=c++17', 'b_coverage=true'])
 
 # Find required dependencies
 gtest_dep = dependency('gtest', main: true)
@@ -177,6 +177,20 @@ test_sessionbase_operations = executable(
     'test_sessionbase_operations',
     ['test_sessionbase_operations.cpp'],
     objects: ezsnmp_shared_objs.extract_objects(sessionbase_all_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
+test_file_descriptors = executable(
+    'test_file_descriptors',
+    ['test_file_descriptors.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects(
+        sessionbase_all_sources,
+        snmpdf_src,
+        snmpstatus_src,
+        snmptable_src,
+        snmptranslate_src,
+    ),
     include_directories: include_dirs,
     dependencies: common_deps
 )
@@ -520,6 +534,7 @@ test('sessionbase_test', test_sessionbase, env: test_env, is_parallel: tests_is_
 test('sessionbase_addressing_test', test_sessionbase_addressing, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_cli_options_test', test_sessionbase_cli_options, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_operations_test', test_sessionbase_operations, env: test_env, is_parallel: tests_is_parallel)
+test('file_descriptors_test', test_file_descriptors, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_parameters_test', test_sessionbase_parameters, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_v3_guard_shim_test', test_sessionbase_v3_guard_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpget_test', test_snmpget, env: test_env, is_parallel: tests_is_parallel)

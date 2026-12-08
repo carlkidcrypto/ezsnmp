@@ -186,12 +186,16 @@ jobs:
             set -e
             export PATH=/usr/local/bin:/opt/rh/gcc-toolset-11/root/usr/bin:/opt/rh/gcc-toolset-13/root/usr/bin:/opt/rh/devtoolset-11/root/usr/bin:$PATH
             export LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib64:${LD_LIBRARY_PATH:-}
+            export EZSNMP_FD_TEST_CALLS=10
             cd /ezsnmp/integration_tests
             echo "    - Starting integration tests"
             if ./run_integration_tests.sh > /ezsnmp/integration_tests_full.log 2>&1; then
               echo "    - Integration tests completed successfully"
+              echo "0" > /ezsnmp/integration_tests_exit_code
             else
-              echo "    - Integration tests reported failures (continuing to collect artifacts)"
+              rc=$?
+              echo "    - Integration tests reported failures (exit=$rc, continuing to collect artifacts)"
+              echo "$rc" > /ezsnmp/integration_tests_exit_code
             fi
             exit 0
           '
@@ -219,13 +223,23 @@ jobs:
             # Try to extract test_file_descriptors from the results directory
             OUT_DIR=$(grep -m1 "Results saved to:" "$LOG_FILE" | sed 's/Results saved to: //' | tr -d '\r') || true
             if [ -n "$OUT_DIR" ]; then
-              # OUT_DIR is a path inside the container, try to copy from container
+              # OUT_DIR is relative to /ezsnmp/integration_tests inside the container
+              docker cp "$CONTAINER_NAME:/ezsnmp/integration_tests/$OUT_DIR/test_file_descriptors.log" test_file_descriptors_${{ matrix.distribution }}.log 2>/dev/null || \
               docker cp "$CONTAINER_NAME:$OUT_DIR/test_file_descriptors.log" test_file_descriptors_${{ matrix.distribution }}.log 2>/dev/null || true
             fi
 
             # Fallback: grep relevant lines if file wasn't copied
             if [ ! -f "test_file_descriptors_${{ matrix.distribution }}.log" ]; then
               grep -A2 "Running file descriptor tests" "$LOG_FILE" > test_file_descriptors_${{ matrix.distribution }}.log || true
+            fi
+
+            # Try to extract test_swig_perf.log from the results directory
+            if [ -n "$OUT_DIR" ]; then
+              docker cp "$CONTAINER_NAME:/ezsnmp/integration_tests/$OUT_DIR/test_swig_perf.log" test_swig_perf_${{ matrix.distribution }}.log 2>/dev/null || \
+              docker cp "$CONTAINER_NAME:$OUT_DIR/test_swig_perf.log" test_swig_perf_${{ matrix.distribution }}.log 2>/dev/null || true
+            fi
+            if [ ! -f "test_swig_perf_${{ matrix.distribution }}.log" ]; then
+              grep -E '^(\[SWIG Perf\]|  [a-zA-Z0-9_]+[[:space:]]+median=|swig_perf:)' "$LOG_FILE" > test_swig_perf_${{ matrix.distribution }}.log || true
             fi
 
             cd ..
@@ -253,6 +267,13 @@ jobs:
             grep -i "error\|fail\|segfault\|signal 11" "$LOG_FILE" | head -20 || echo "No critical errors found"
           fi
 
+      - name: Record integration test exit code
+        if: always()
+        run: |
+          CONTAINER_NAME="${{ matrix.distribution }}_integration_container"
+          RC=$(docker exec "$CONTAINER_NAME" cat /ezsnmp/integration_tests_exit_code 2>/dev/null || echo "0")
+          echo "INTEGRATION_TEST_EXIT_CODE=${RC}" >> "$GITHUB_ENV"
+
       - name: Stop and remove container
         if: always()
         run: |
@@ -265,6 +286,12 @@ jobs:
           name: integration-test-results-docker_${{ matrix.distribution }}
           path: |
             integration_results/**
+
+      - name: Fail job if integration tests failed
+        if: env.INTEGRATION_TEST_EXIT_CODE != '0'
+        run: |
+          echo "Integration tests inside ${{ matrix.distribution }} exited with code ${INTEGRATION_TEST_EXIT_CODE}" >&2
+          exit "${INTEGRATION_TEST_EXIT_CODE}"
 
   summary:
     needs: integration-tests-docker
@@ -399,6 +426,50 @@ jobs:
               summary += '\n</details>\n\n\u2705 File descriptor tests completed successfully\n'
           else:
               summary += '### \U0001f4c1 File Descriptor Tests: \u274c No results found\n'
+
+          perf_metrics = {}
+          perf_order = []
+          perf_re = re.compile(r'^\s*([a-zA-Z0-9_]+)\s+median=\s*([\d.]+)s\s*\(min=\s*([\d.]+)s,\s*max=\s*([\d.]+)s(?:,\s*avg=\s*([\d.]+)s)?\)')
+          repeats_re = re.compile(r'\brepeats=(\d+)\b')
+          for root, dirs, files in os.walk('.'):
+              for file in sorted(files):
+                  if file.startswith('test_swig_perf_') and file.endswith('.log'):
+                      with open(os.path.join(root, file), errors='replace') as f:
+                          file_repeats = 1
+                          for line in f:
+                              rm = repeats_re.search(line)
+                              if rm:
+                                  file_repeats = int(rm.group(1))
+                              pm = perf_re.search(line)
+                              if pm:
+                                  metric, med_s, min_s, max_s, avg_s = pm.groups()
+                                  if metric not in perf_metrics:
+                                      perf_metrics[metric] = {'avg': [], 'min': [], 'max': [], 'samples': 0}
+                                      perf_order.append(metric)
+                                  perf_metrics[metric]['avg'].append(float(avg_s if avg_s is not None else med_s))
+                                  perf_metrics[metric]['min'].append(float(min_s))
+                                  perf_metrics[metric]['max'].append(float(max_s))
+                                  perf_metrics[metric]['samples'] += file_repeats
+
+          if perf_metrics:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks\n\n'
+              summary += '<details>\n<summary>\u26a1 SWIG/C++ Perf Details (aggregated across all distributions)</summary>\n\n'
+              summary += '| Metric | Samples | Min (s) | Max (s) | Avg (s) | StdDev \U0001f4ca |\n'
+              summary += '|--------|---------|---------|---------|---------|----------|\n'
+              for metric in perf_order:
+                  g = perf_metrics[metric]
+                  avgs = g['avg']
+                  min_v = min(g['min'])
+                  max_v = max(g['max'])
+                  sd_str = f'{statistics.stdev(avgs):.6f}' if len(avgs) > 1 else 'N/A'
+                  samples_n = g['samples']
+                  summary += (
+                      f'| {metric} | {samples_n} | {min_v:.6f} | '
+                      f'{max_v:.6f} | {statistics.mean(avgs):.6f} | {sd_str} |\n'
+                  )
+              summary += '\n</details>\n\n\u2705 SWIG/C++ performance benchmarks completed successfully\n'
+          else:
+              summary += '\n### \u26a1 SWIG/C++ Performance Benchmarks: \u274c No results found\n'
 
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
               f.write(summary)
