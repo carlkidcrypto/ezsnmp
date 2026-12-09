@@ -1,6 +1,40 @@
-Last Updated: 2026-12-04 00:42:21 UTC
+Last Updated: 2026-12-08 03:27:54 UTC
 
 # Changelog
+
+<a name="v2026.12.7a0"></a>
+## [v2026.12.7a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.2a0...v2026.12.7a0) (2026-12-07)
+
+### Changes
+
+#### Bug Fixes
+- fix(cpp): route snmpdf, snmpstatus, snmptable, and snmpusm through ezsnmp_parse_args ([#1609](https://github.com/carlkidcrypto/ezsnmp/issues/1609))
+- fix(parse): capture snmp_parse_args stderr into ParseErrorBase instead of printing to console ([#1608](https://github.com/carlkidcrypto/ezsnmp/issues/1608))
+
+#### Continuous Integration
+- ci(pypi): add Debian slim Docker matrix to PyPI/TestPyPI wheel integration ([#1612](https://github.com/carlkidcrypto/ezsnmp/issues/1612))
+
+#### Documentation Updates
+- docs(ci): prune superseded prerelease docs via shared update-versioned-docs action ([#1620](https://github.com/carlkidcrypto/ezsnmp/issues/1620))
+- docs(skills): preserve cpp-swig-development SKILL.md updates from [#1475](https://github.com/carlkidcrypto/ezsnmp/issues/1475) ([#1607](https://github.com/carlkidcrypto/ezsnmp/issues/1607))
+- docs: add versioned documentation for v2026.12.2a0 ([#1599](https://github.com/carlkidcrypto/ezsnmp/issues/1599))
+
+#### Maintenance
+- chore(release): v2026.12.7a0 ([#1619](https://github.com/carlkidcrypto/ezsnmp/issues/1619))
+- chore(deps): bump coverage ([#1595](https://github.com/carlkidcrypto/ezsnmp/issues/1595))
+- chore(deps): bump the github-actions group with 3 updates ([#1596](https://github.com/carlkidcrypto/ezsnmp/issues/1596))
+- chore: update Homebrew formula for v2026.12.2a0 ([#1598](https://github.com/carlkidcrypto/ezsnmp/issues/1598))
+
+#### Performance Improvements
+- perf(benchmarks): run 100 repeats on both simulated and live SNMP data ([#1611](https://github.com/carlkidcrypto/ezsnmp/issues/1611))
+
+#### Tests
+- test(fd): harden cross-platform Python & C++ FD/handle leak tests ([#1615](https://github.com/carlkidcrypto/ezsnmp/issues/1615))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1597](https://github.com/carlkidcrypto/ezsnmp/issues/1597))
+
+---
 
 <a name="v2026.12.2a0"></a>
 ## [v2026.12.2a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.11.28...v2026.12.2a0) (2026-12-03)
