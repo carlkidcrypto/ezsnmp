@@ -74,13 +74,12 @@ jobs:
   build-and-integration-test:
     runs-on: ${{ matrix.os }}
     needs: check-source-changes
-    timeout-minutes: 15
+    timeout-minutes: 30
     if: needs.check-source-changes.outputs.run_job == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # Future: add windows-latest once live snmpd.exe is provisioned (#1616).
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         exclude:
           # The Homebrew formula selects Homebrew's Python, so the matrix
@@ -92,6 +91,15 @@ jobs:
           - os: macos-latest
             python-version: "3.13"
           - os: macos-latest
+            python-version: "3.15"
+          # Run Python 3.14 on windows-latest for live snmpd.exe integration CI (#1616).
+          - os: windows-latest
+            python-version: "3.11"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.13"
+          - os: windows-latest
             python-version: "3.15"
 
     steps:
@@ -105,6 +113,7 @@ jobs:
         if: runner.os == 'macOS'
 
       - name: Set up dependencies
+        if: runner.os != 'Windows'
         uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: sudo apt-get install -y --no-install-recommends snmpd snmp-mibs-downloader;
@@ -124,6 +133,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
 
       - name: Cache Net-SNMP 5.10 build
+        if: runner.os != 'Windows'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -131,13 +141,28 @@ jobs:
             /tmp/netsnmp-5.10-linux
           key: netsnmp-5.10-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Formula/ezsnmp.rb', 'setup.cfg', 'tools/prepare_linux_netsnmp.sh', 'tools/prepare_macos_netsnmp.sh', 'tools/prepare_netsnmp_source.py') }}
 
+      - name: Cache Net-SNMP 5.10 build (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: C:\ezsnmp-netsnmp-dist\x64
+          key: netsnmp-5.10-agent-${{ runner.os }}-${{ runner.arch }}-9735a24
+
       - name: Cache ezsnmp compiled object files
+        if: runner.os != 'Windows'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/ezsnmp-object-cache
           key: ezsnmp-objcache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ezsnmp/**/*.cpp', 'ezsnmp/**/*.h', 'ezsnmp/interface/*.i', 'setup.py', 'build_utils.py', 'Formula/ezsnmp.rb') }}
           restore-keys: |
             ezsnmp-objcache-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install Net-SNMP 5.10 + snmpd.exe (Windows)
+        if: runner.os == 'Windows'
+        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@9735a24fd66d91a731894ff15eb003ad9ff6a3f4
+        with:
+          arch: "x64"
+          build-agent: "true"
 
       - name: Restore cached Net-SNMP 5.10 on Linux
         if: runner.os == 'Linux'
@@ -186,6 +211,7 @@ jobs:
           echo "Integration tests don't require additional pip dependencies"
 
       - name: Build source
+        if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" == "Linux" ]; then
             export EZSNMP_NETSNMP_CONFIG=/usr/local/bin/net-snmp-config
@@ -267,7 +293,35 @@ jobs:
             HOMEBREW_NO_AUTO_UPDATE=1 brew install --formula --build-from-source local/ezsnmp/ezsnmp
           fi
 
+      - name: Build source (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:EZSNMP_NETSNMP_USE_DLL = '1'
+          $env:EZSNMP_BUILD_JOBS = 'auto'
+          $rawWheelDir = Join-Path $env:RUNNER_TEMP 'wheelhouse-raw'
+          $repairedWheelDir = Join-Path $env:RUNNER_TEMP 'wheelhouse'
+          New-Item -ItemType Directory -Force -Path $rawWheelDir, $repairedWheelDir | Out-Null
+          python -m pip install --upgrade pip delvewheel
+          python -m pip wheel --no-deps --wheel-dir $rawWheelDir .
+          $rawWheel = (Get-ChildItem -Path $rawWheelDir -Filter 'ezsnmp-*.whl' | Select-Object -First 1).FullName
+          if (-not $rawWheel) {
+            throw "Failed to locate built ezsnmp wheel in '$rawWheelDir'."
+          }
+          delvewheel repair `
+            --add-path "$($env:EZSNMP_NETSNMP_BIN_DIR);$($env:EZSNMP_OPENSSL_BIN_DIR)" `
+            --no-dll "msvcp140.dll;msvcp140_1.dll;msvcp140_2.dll;msvcp140_atomic_wait.dll;msvcp140_codecvt_ids.dll;vcruntime140_1.dll" `
+            -w $repairedWheelDir `
+            $rawWheel
+          $repairedWheel = (Get-ChildItem -Path $repairedWheelDir -Filter 'ezsnmp-*.whl' | Select-Object -First 1).FullName
+          if (-not $repairedWheel) {
+            throw "Failed to locate repaired ezsnmp wheel in '$repairedWheelDir'."
+          }
+          python -m pip install --force-reinstall $repairedWheel
+
       - name: Start SNMP daemon
+        if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" == "Linux" ]
           then
@@ -304,6 +358,7 @@ jobs:
           done
 
       - name: Run Integration Tests (single)
+        if: runner.os != 'Windows'
         uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
         with:
           linux: |
@@ -377,6 +432,114 @@ jobs:
             echo "artifactPath5=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/integration_tests_full_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             echo "artifactPath6=/Users/runner/work/ezsnmp/ezsnmp/integration_tests/test_swig_perf_${{matrix.os}}_${{matrix.python-version}}.log" >> $GITHUB_ENV;
             exit "$RUN_EXIT_CODE"
+
+      - name: Run Integration Tests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$($env:EZSNMP_NETSNMP_BIN_DIR);$($env:EZSNMP_OPENSSL_BIN_DIR);$($env:PATH)"
+
+          $persistentDir = Join-Path $env:RUNNER_TEMP 'snmp-persistent'
+          New-Item -ItemType Directory -Force -Path $persistentDir | Out-Null
+          $env:SNMP_PERSISTENT_DIR = $persistentDir
+          $env:MIBDIRS = $env:EZSNMP_NETSNMP_MIBDIRS
+          $env:MIBS = 'ALL'
+
+          # Locate OpenSSL legacy provider (needed for SNMPv3 DES on OpenSSL 3.x)
+          $opensslRoot = Split-Path -Parent $env:EZSNMP_OPENSSL_BIN_DIR
+          $legacyDll = Get-ChildItem -Path $opensslRoot -Filter 'legacy.dll' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($legacyDll) {
+            $env:OPENSSL_MODULES = $legacyDll.DirectoryName
+            Write-Host "Set OPENSSL_MODULES=$($env:OPENSSL_MODULES)"
+          }
+
+          $snmpdExe = $env:EZSNMP_NETSNMP_SNMPD_EXE
+          $snmpgetExe = $env:EZSNMP_NETSNMP_SNMPGET_EXE
+          $snmpdConf = (Resolve-Path 'configs/snmpd.conf').Path
+          $snmpdLog = Join-Path $env:RUNNER_TEMP 'snmpd-windows.log'
+          $snmpdArgs = @(
+            '-f',
+            '-Lf', $snmpdLog,
+            '-C',
+            '-c', $snmpdConf,
+            '-r',
+            '-M', "+$($env:EZSNMP_NETSNMP_MIBDIRS)",
+            '-m', 'ALL'
+          )
+          $proc = Start-Process -FilePath $snmpdExe -ArgumentList $snmpdArgs -PassThru -NoNewWindow
+          Write-Host "Started snmpd.exe (PID $($proc.Id)); verifying readiness..."
+
+          $runExitCode = 1
+          try {
+            $ready = $false
+            for ($attempt = 1; $attempt -le 20; $attempt++) {
+              & $snmpgetExe -v2c -c public -t 1 -r 0 udp:127.0.0.1:11161 .1.3.6.1.2.1.1.1.0 2>$null | Out-Null
+              if ($LASTEXITCODE -eq 0) {
+                $ready = $true
+                break
+              }
+              if ($proc.HasExited) {
+                Write-Host "snmpd.exe exited prematurely with code $($proc.ExitCode)."
+                break
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) {
+              if (Test-Path $snmpdLog) {
+                Write-Host '--- snmpd-windows.log ---'
+                Get-Content $snmpdLog | Write-Host
+              }
+              throw 'SNMP daemon (snmpd.exe) did not become ready on 127.0.0.1:11161'
+            }
+            Write-Host 'snmpd.exe is ready on 127.0.0.1:11161'
+
+            $ErrorActionPreference = 'Continue'
+            $env:EZSNMP_FD_TEST_CALLS = '10'
+            $matrixOs = '${{ matrix.os }}'
+            $pyVer = '${{ matrix.python-version }}'
+            $integrationDir = (Resolve-Path 'integration_tests').Path
+            Push-Location $integrationDir
+            $logFile = "integration_tests_full_${matrixOs}_${pyVer}.log"
+            & .\run_integration_tests.ps1 2>&1 | Tee-Object -FilePath $logFile
+            $runExitCode = $LASTEXITCODE
+
+            $totalTimeLog = "total_execution_time_${matrixOs}_${pyVer}.log"
+            $usmLog = "usm_unknown_security_name_counter_${matrixOs}_${pyVer}.log"
+            $connErrLog = "connection_error_counter_${matrixOs}_${pyVer}.log"
+            $fdLog = "test_file_descriptors_${matrixOs}_${pyVer}.log"
+            $perfLog = "test_swig_perf_${matrixOs}_${pyVer}.log"
+
+            (Select-String -Path $logFile -Pattern 'Total execution time:' -SimpleMatch | ForEach-Object { $_.Line }) | Set-Content -Path $totalTimeLog -Encoding UTF8
+            (Select-String -Path $logFile -Pattern 'usm_unknown_security_name_counter:' -SimpleMatch | ForEach-Object { $_.Line }) | Set-Content -Path $usmLog -Encoding UTF8
+            (Select-String -Path $logFile -Pattern 'connection_error_counter:' -SimpleMatch | ForEach-Object { $_.Line }) | Set-Content -Path $connErrLog -Encoding UTF8
+
+            $outDirLine = Select-String -Path $logFile -Pattern 'Results saved to: ' -SimpleMatch | Select-Object -First 1
+            $outDir = if ($outDirLine) { ($outDirLine.Line -replace '^.*Results saved to:\s*', '').Trim() } else { '' }
+            if ($outDir -and (Test-Path (Join-Path $outDir 'test_file_descriptors.log'))) {
+              Copy-Item -Path (Join-Path $outDir 'test_file_descriptors.log') -Destination $fdLog -Force
+            } else {
+              (Select-String -Path $logFile -Pattern 'Running file descriptor tests' -Context 0, 2 | ForEach-Object { $_.Line; $_.Context.PostContext }) | Set-Content -Path $fdLog -Encoding UTF8
+            }
+            if ($outDir -and (Test-Path (Join-Path $outDir 'test_swig_perf.log'))) {
+              Copy-Item -Path (Join-Path $outDir 'test_swig_perf.log') -Destination $perfLog -Force
+            } else {
+              (Select-String -Path $logFile -Pattern '^(\[SWIG Perf\]|\s+[a-zA-Z0-9_]+\s+median=|swig_perf:)' | ForEach-Object { $_.Line }) | Set-Content -Path $perfLog -Encoding UTF8
+            }
+
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath1=$(Join-Path $integrationDir $totalTimeLog)"
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath2=$(Join-Path $integrationDir $usmLog)"
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath3=$(Join-Path $integrationDir $connErrLog)"
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath4=$(Join-Path $integrationDir $fdLog)"
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath5=$(Join-Path $integrationDir $logFile)"
+            Add-Content -Path $env:GITHUB_ENV -Value "artifactPath6=$(Join-Path $integrationDir $perfLog)"
+            Pop-Location
+          } finally {
+            if ($proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+          exit $runExitCode
 
       - name: Upload Integration Test Results
         if: always()

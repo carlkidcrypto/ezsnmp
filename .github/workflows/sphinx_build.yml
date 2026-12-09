@@ -114,79 +114,11 @@ jobs:
           cp -r "/tmp/html_${VERSION}/" "${{ github.workspace }}/docs/html_${VERSION}/"
 
       - name: Update landing page version list
-        run: |
-          python3 - <<'EOF'
-          import re, pathlib, sys, shutil
-          from packaging.version import Version
-
-          docs_dir = pathlib.Path("${{ github.workspace }}/docs")
-          index_rst = pathlib.Path("${{ github.workspace }}/sphinx_docs_build/landing/source/index.rst")
-
-          # Normalize any legacy html_V* directory to html_v*
-          for d in list(docs_dir.iterdir()):
-              if d.is_dir() and d.name.startswith("html_V"):
-                  target = docs_dir / ("html_v" + d.name[6:])
-                  if not target.exists():
-                      d.rename(target)
-                  else:
-                      shutil.rmtree(d)
-
-          # Helper to parse version from directory name
-          def parse_version(dir_name):
-              clean = re.sub(r"^html_[vV]", "", dir_name)
-              try:
-                  return Version(clean)
-              except Exception:
-                  return Version("0.0.0")
-
-          # Collect all existing versioned directories
-          version_dirs = [
-              d for d in docs_dir.iterdir()
-              if d.is_dir() and d.name.lower().startswith("html_v")
-          ]
-
-          # Identify all published stable versions (not prereleases)
-          stable_base_versions = {
-              parse_version(d.name).base_version
-              for d in version_dirs
-              if not parse_version(d.name).is_prerelease and parse_version(d.name) != Version("0.0.0")
-          }
-
-          # Retire and prune prereleases if their stable release exists
-          active_dirs = []
-          for d in version_dirs:
-              v = parse_version(d.name)
-              if v.is_prerelease and v.base_version in stable_base_versions:
-                  print(f"Retiring prerelease docs {d.name} in favor of stable {v.base_version}")
-                  shutil.rmtree(d)
-              else:
-                  active_dirs.append(d)
-
-          # Sort remaining versions newest first
-          active_dirs.sort(key=lambda d: parse_version(d.name), reverse=True)
-
-          # Build RST list entries (always include Latest Alpha/Beta first)
-          rst_items = ["* `Latest Alpha/Beta Version <./html/index.html>`_"]
-          for d in active_dirs:
-              ver_str = "v" + re.sub(r"^html_[vV]", "", d.name)
-              rst_items.append(f"* `{ver_str} <./{d.name}/index.html>`_")
-          versions_rst = "\n".join(rst_items)
-
-          content = index_rst.read_text(encoding="utf-8")
-          new_content, sub_count = re.subn(
-              r'\.\. VERSION_LIST_START\n.*?\.\. VERSION_LIST_END',
-              f'.. VERSION_LIST_START\n\n{versions_rst}\n\n.. VERSION_LIST_END',
-              content,
-              flags=re.DOTALL,
-          )
-
-          if sub_count == 0:
-              print("ERROR: VERSION_LIST_START/VERSION_LIST_END sentinels not found in index.rst", file=sys.stderr)
-              sys.exit(1)
-
-          index_rst.write_text(new_content, encoding="utf-8")
-          print("Updated landing/source/index.rst with versions:", [d.name for d in active_dirs])
-          EOF
+        uses: carlkidcrypto/shared-workflows/actions/update-versioned-docs@9d9fd910223fb47d97306a4c134da06933e0db33 # main
+        with:
+          docs-dir: docs
+          landing-index: sphinx_docs_build/landing/source/index.rst
+          latest-label: Latest Alpha/Beta Version
 
       - name: Build landing page with updated version list
         run: |

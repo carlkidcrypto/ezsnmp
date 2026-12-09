@@ -1,0 +1,149 @@
+---
+name: Update Integration Test History
+
+concurrency:
+  group: auto-integration-test-history
+  cancel-in-progress: false
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "0 7 */3 * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Collection mode (append keeps existing rows; full rescans from scratch)"
+        required: false
+        type: choice
+        default: append
+        options:
+          - append
+          - full
+      max_prs:
+        description: "Maximum number of recently updated PRs to scan"
+        required: false
+        type: string
+        default: "100"
+      pr_min:
+        description: "Optional minimum PR number to inspect (e.g. 888)"
+        required: false
+        type: string
+        default: ""
+      pr_max:
+        description: "Optional maximum PR number to inspect (e.g. 1020)"
+        required: false
+        type: string
+        default: ""
+      prs:
+        description: "Optional comma-separated PR numbers or ranges (e.g. 888-1020,1134-1255)"
+        required: false
+        type: string
+        default: ""
+      include_docker_fallback:
+        description: "Fall back to non-empty Docker integration-test comments when no native summary exists"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify-syntax:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify_syntax.yml
+
+  update-integration-test-history:
+    needs: verify-syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Collect integration test history and regenerate charts
+        id: collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_MODE: ${{ inputs.mode || 'append' }}
+          INPUT_MAX_PRS: ${{ inputs.max_prs || '100' }}
+          INPUT_PR_MIN: ${{ inputs.pr_min || '' }}
+          INPUT_PR_MAX: ${{ inputs.pr_max || '' }}
+          INPUT_PRS: ${{ inputs.prs || '' }}
+          INPUT_INCLUDE_DOCKER: ${{ inputs.include_docker_fallback != false && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          cmd=(
+            python analysis/scripts/collect_integration_test_history.py
+            --mode "${INPUT_MODE}"
+            --max-prs "${INPUT_MAX_PRS}"
+          )
+          if [ -n "${INPUT_PR_MIN}" ]; then
+            cmd+=(--pr-min "${INPUT_PR_MIN}")
+          fi
+          if [ -n "${INPUT_PR_MAX}" ]; then
+            cmd+=(--pr-max "${INPUT_PR_MAX}")
+          fi
+          if [ -n "${INPUT_PRS}" ]; then
+            cmd+=(--prs "${INPUT_PRS}")
+          fi
+          if [ "${INPUT_INCLUDE_DOCKER}" = "true" ]; then
+            cmd+=(--include-docker-fallback)
+          fi
+
+          "${cmd[@]}" | tee collect_history.log
+          python analysis/scripts/generate_charts.py | tee generate_charts.log
+
+          if [ -n "$(git status --porcelain analysis/)" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "## Integration Test History Update"
+            echo ""
+            echo "- **Trigger**: \`${GITHUB_EVENT_NAME}\`"
+            echo "- **Mode**: \`${INPUT_MODE}\` (max PRs: \`${INPUT_MAX_PRS}\`)"
+            if [ -n "${INPUT_PRS}" ]; then
+              echo "- **Targeted PRs**: \`${INPUT_PRS}\`"
+            fi
+            echo ""
+            echo "### Collector Output"
+            echo '```text'
+            tail -n 20 collect_history.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create Pull Request with updated integration test history
+        if: steps.collect.outputs.has_changes == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "docs(analysis): update integration test history and charts"
+          title: "📊 Update integration test history and charts"
+          body: |
+            Automated update of `analysis/` integration-test historical CSV datasets,
+            reStructuredText report, and all-time SVG charts.
+
+            - Trigger: `${{ github.event_name }}`
+            - Run ID: `${{ github.run_id }}`
+            - Mode: `${{ inputs.mode || 'append' }}` (max PRs: `${{ inputs.max_prs || '100' }}`)
+          branch: automation/update-integration-test-history
+          base: main
+          delete-branch: true
+          labels: documentation, automated-pr
+          add-paths: analysis/
