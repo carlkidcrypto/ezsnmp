@@ -36,7 +36,7 @@ try:
 except ImportError:
     _DEFAULT_LIVE_SESS_ARGS = {
         "version": "2c",
-        "hostname": "localhost",
+        "hostname": "127.0.0.1",
         "port_number": "11161",
         "community": "public",
     }

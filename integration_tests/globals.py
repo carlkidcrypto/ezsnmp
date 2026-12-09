@@ -10,21 +10,21 @@ from time import sleep
 
 SESS_V1_ARGS = {
     "version": "1",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "community": "public",
 }
 
 SESS_V2_ARGS = {
     "version": "2c",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "community": "public",
 }
 
 SESS_V3_MD5_DES_ARGS = {
     "version": "3",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "auth_protocol": "MD5",
     "security_level": "authPriv",
@@ -36,7 +36,7 @@ SESS_V3_MD5_DES_ARGS = {
 
 SESS_V3_MD5_AES_ARGS = {
     "version": "3",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "auth_protocol": "MD5",
     "security_level": "authPriv",
@@ -48,7 +48,7 @@ SESS_V3_MD5_AES_ARGS = {
 
 SESS_V3_SHA_AES_ARGS = {
     "version": "3",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "auth_protocol": "SHA",
     "security_level": "authPriv",
@@ -60,7 +60,7 @@ SESS_V3_SHA_AES_ARGS = {
 
 SESS_V3_SHA_NO_PRIV_ARGS = {
     "version": "3",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "auth_protocol": "SHA",
     "security_level": "authNoPriv",
@@ -70,7 +70,7 @@ SESS_V3_SHA_NO_PRIV_ARGS = {
 
 SESS_V3_MD5_NO_PRIV_ARGS = {
     "version": "3",
-    "hostname": "localhost",
+    "hostname": "127.0.0.1",
     "port_number": "11161",
     "auth_protocol": "MD5",
     "security_level": "authNoPriv",

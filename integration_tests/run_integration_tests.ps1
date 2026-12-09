@@ -44,7 +44,7 @@ function Invoke-LoggedPython {
         [string]$LogPath
     )
     & $Python @Arguments 2>&1 | Tee-Object -FilePath $LogPath
-    return $LASTEXITCODE
+    $script:LastPythonExitCode = $LASTEXITCODE
 }
 
 # --- Handle Previous Logs ---
@@ -75,41 +75,43 @@ $timestamp = Get-Date -Format 'MM_dd_yy_HH_mm_ss_fff'
 $outputDir = "test_results_$timestamp"
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 
-Write-Host '=========================================='
-Write-Host 'Starting Integration Tests'
-Write-Host "Output directory: $outputDir"
-Write-Host "Started at: $(Get-Date)"
-Write-Host '=========================================='
+Write-Output '=========================================='
+Write-Output 'Starting Integration Tests'
+Write-Output "Output directory: $outputDir"
+Write-Output "Started at: $(Get-Date)"
+Write-Output '=========================================='
 
 $overallExitCode = 0
 
 # --- Run file descriptor / OS handle leak tests ---
-Write-Host ''
-Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Running file descriptor tests..."
+Write-Output ''
+Write-Output "[$(Get-Date -Format 'HH:mm:ss')] Running file descriptor tests..."
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$testExitCode = Invoke-LoggedPython -Arguments @('test_file_descriptors.py', $outputDir) -LogPath (Join-Path $outputDir 'test_file_descriptors.log')
+Invoke-LoggedPython -Arguments @('test_file_descriptors.py', $outputDir) -LogPath (Join-Path $outputDir 'test_file_descriptors.log')
+$testExitCode = $script:LastPythonExitCode
 $sw.Stop()
 $duration = [int]$sw.Elapsed.TotalSeconds
 
 if ($testExitCode -eq 0) {
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] PASS: File descriptor tests completed successfully (${duration}s)"
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] PASS: File descriptor tests completed successfully (${duration}s)"
 } else {
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] FAIL: File descriptor tests failed with exit code $testExitCode (${duration}s)"
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] FAIL: File descriptor tests failed with exit code $testExitCode (${duration}s)"
     $overallExitCode = 1
 }
 
 # --- Run SWIG/C++ performance regression benchmarks (#1578-#1582) ---
-Write-Host ''
-Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Running SWIG/C++ performance benchmarks..."
+Write-Output ''
+Write-Output "[$(Get-Date -Format 'HH:mm:ss')] Running SWIG/C++ performance benchmarks..."
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$perfExitCode = Invoke-LoggedPython -Arguments @('test_swig_perf.py', '--live-snmp', '--repeats', '100', $outputDir) -LogPath (Join-Path $outputDir 'test_swig_perf.log')
+Invoke-LoggedPython -Arguments @('test_swig_perf.py', '--live-snmp', '--repeats', '100', $outputDir) -LogPath (Join-Path $outputDir 'test_swig_perf.log')
+$perfExitCode = $script:LastPythonExitCode
 $sw.Stop()
 $duration = [int]$sw.Elapsed.TotalSeconds
 
 if ($perfExitCode -eq 0) {
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] PASS: SWIG/C++ performance benchmarks completed successfully (${duration}s)"
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] PASS: SWIG/C++ performance benchmarks completed successfully (${duration}s)"
 } else {
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] FAIL: SWIG/C++ performance benchmarks failed with exit code $perfExitCode (${duration}s)"
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] FAIL: SWIG/C++ performance benchmarks failed with exit code $perfExitCode (${duration}s)"
     $overallExitCode = 1
 }
 
@@ -121,26 +123,26 @@ $suites = @(
 )
 
 foreach ($suite in $suites) {
-    Write-Host ''
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Running $($suite.Label)..."
+    Write-Output ''
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] Running $($suite.Label)..."
     foreach ($workers in @(2, 4, 8, 16, 32)) {
         foreach ($mode in @('process', 'thread')) {
             $modeLabel = if ($mode -eq 'process') { 'processes' } else { 'threads' }
-            Write-Host "  - [$(Get-Date -Format 'HH:mm:ss')] $($suite.Script) with $workers $modeLabel"
+            Write-Output "  - [$(Get-Date -Format 'HH:mm:ss')] $($suite.Script) with $workers $modeLabel"
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $null = Invoke-LoggedPython -Arguments @($suite.Script, "$workers", $mode) -LogPath (Join-Path $outputDir "$($suite.Prefix)_${workers}_${mode}.log")
+            Invoke-LoggedPython -Arguments @($suite.Script, "$workers", $mode) -LogPath (Join-Path $outputDir "$($suite.Prefix)_${workers}_${mode}.log")
             $sw.Stop()
-            Write-Host "    Completed in $([int]$sw.Elapsed.TotalSeconds)s"
+            Write-Output "    Completed in $([int]$sw.Elapsed.TotalSeconds)s"
         }
     }
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] COMPLETED: $($suite.Label)"
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] COMPLETED: $($suite.Label)"
     Start-Sleep -Seconds 1
 }
 
-Write-Host ''
-Write-Host '=========================================='
-Write-Host 'All Integration Tests Completed'
-Write-Host "Ended at: $(Get-Date)"
-Write-Host "Results saved to: $outputDir"
-Write-Host '=========================================='
+Write-Output ''
+Write-Output '=========================================='
+Write-Output 'All Integration Tests Completed'
+Write-Output "Ended at: $(Get-Date)"
+Write-Output "Results saved to: $outputDir"
+Write-Output '=========================================='
 exit $overallExitCode

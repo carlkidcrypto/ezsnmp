@@ -90,8 +90,17 @@ def count_open_fds() -> int:
     """Count open file descriptors (Linux/macOS) or OS handles (Windows)."""
     if sys.platform == "win32":
         try:
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            handle_count = ctypes.c_ulong(0)
+            import ctypes.wintypes as wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentProcess.argtypes = []
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.GetProcessHandleCount.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.GetProcessHandleCount.restype = wintypes.BOOL
+            handle_count = wintypes.DWORD(0)
             ok = kernel32.GetProcessHandleCount(
                 kernel32.GetCurrentProcess(), ctypes.byref(handle_count)
             )
