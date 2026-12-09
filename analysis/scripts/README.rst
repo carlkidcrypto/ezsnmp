@@ -26,6 +26,12 @@ Scripts overview
     artifact links, and writes ``data/valgrind_results_history_overview.csv``,
     ``data/valgrind_results_history_raw.csv``, and ``analysis/valgrind_results_history.rst``.
 
+``generate_charts.py``
+    **All-time SVG chart generator.**  Reads every sample in ``analysis/data/*.csv``
+    and generates vector SVG charts under ``analysis/charts/`` (multi-process &
+    multi-thread performance over time, worker scaling summary, and FD latency/leak
+    history) using only the Python standard library.
+
 ``update_recent_slice.py``
     **Utility script.**  Re-derives ``data/integration_test_results_history_recent_N.csv``
     from the canonical ``data/integration_test_results_history_overview.csv``.
@@ -110,6 +116,12 @@ Variable                                      Flag                          Desc
                             full: overwrite all CSVs from scratch.
       --recent-n N          Size of the recent_N slice CSV (default: 20)
       --no-rst              Skip regenerating the RST report
+
+``generate_charts.py``
+    **All-time SVG chart generator.**  Reads every sample in ``analysis/data/*.csv``
+    and generates vector SVG charts under ``analysis/charts/`` (multi-process &
+    multi-thread performance over time, worker scaling summary, and FD latency/leak
+    history) using only the Python standard library.
 
 ``update_recent_slice.py`` reference
 -------------------------------------

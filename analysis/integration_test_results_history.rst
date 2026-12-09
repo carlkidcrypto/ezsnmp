@@ -4,23 +4,23 @@ Integration Test Results History
 This report aggregates every currently recoverable successful PR comment tagged with
 ``<!-- integration-test-summary -->``.
 
-**Report generated:** ``2026-11-24T16:07:00Z``
+**Report generated:** ``2026-12-09T06:32:10Z``
 
 Notes
 -----
 
 * GitHub updates these PR comments in place, so older successful run bodies are overwritten.
-* Accessible successful comment summaries found: ``138``.
+* Accessible successful comment summaries found: ``186``.
 * ``Unavailable`` in the status CSV means the older comment body did not expose a file-descriptor status line.
 
 Dataset
 -------
 
-* Comments analyzed: ``138``
-* Newest PR update in sample: ``2026-11-24T06:52:18Z``
-* Oldest PR update in sample: ``2026-02-06T08:59:13Z``
-* Performance rows parsed: ``3558`` (94 comments with tabular performance data)
-* File descriptor rows parsed: ``10248`` (94 comments with tabular FD data)
+* Comments analyzed: ``186``
+* Newest PR update in sample: ``2026-12-09T06:14:11Z``
+* Oldest PR update in sample: ``2026-01-18T23:13:24Z``
+* Performance rows parsed: ``4668`` (123 comments with tabular performance data)
+* File descriptor rows parsed: ``13426`` (123 comments with tabular FD data)
 
 CSV files
 ---------
@@ -55,6 +55,28 @@ re-fetching comment history that GitHub may have already overwritten.  To add a 
 4. Commit both the updated CSVs and the updated ``.rst`` to the ``analysis/`` folder.
 
 See ``analysis/scripts/README.rst`` for full script usage.
+
+Charts (All-Time, All Samples)
+------------------------------
+
+All charts are vector SVGs generated from the complete ``data/`` CSV history via
+``python3 analysis/scripts/generate_charts.py``.
+
+.. image:: charts/multi_process_performance_over_time.svg
+   :alt: Multi-Process Integration Performance Over Time (All Samples)
+   :width: 100%
+
+.. image:: charts/multi_thread_performance_over_time.svg
+   :alt: Multi-Thread Integration Performance Over Time (All Samples)
+   :width: 100%
+
+.. image:: charts/performance_scaling_summary.svg
+   :alt: Integration Performance Scaling by Worker Count (All-Time Aggregate)
+   :width: 100%
+
+.. image:: charts/fd_history_over_time.svg
+   :alt: File Descriptor / Handle Leak and Latency History (All-Time)
+   :width: 100%
 
 Performance Details
 -------------------

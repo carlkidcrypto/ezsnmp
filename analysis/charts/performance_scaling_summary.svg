@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 440" width="1040" height="440" role="img" aria-label="Integration Performance Scaling by Worker Count (All-Time Aggregate)">
+<style>
+  .bg { fill: #ffffff; }
+  .panel { fill: #fafbfc; stroke: #d0d7de; stroke-width: 1; }
+  .grid { stroke: #e6ebf1; stroke-width: 1; }
+  .axis { stroke: #57606a; stroke-width: 1.2; }
+  .title { font: 700 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f2328; }
+  .subtitle { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #57606a; }
+  .panel-title { font: 600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f2328; }
+  .tick { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #57606a; }
+  .axis-label { font: 600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #24292f; }
+  .legend { font: 500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #24292f; }
+</style>
+<rect class="bg" x="0" y="0" width="1040" height="440" rx="8"/>
+<text class="title" x="28" y="34">Integration Performance Scaling by Worker Count (All-Time Aggregate)</text>
+<text class="subtitle" x="28" y="54">Mean execution time ± 1 StdDev across up to 159 historical PR runs per configuration</text>
+<text class="legend" x="28" y="76">Operation:</text>
+<line x1="102" y1="72" x2="122" y2="72" stroke="#0072B2" stroke-width="2.5"/>
+<circle cx="112" cy="72" r="3.5" fill="#0072B2"/>
+<text class="legend" x="128" y="76">Get</text>
+<line x1="197" y1="72" x2="217" y2="72" stroke="#D55E00" stroke-width="2.5"/>
+<circle cx="207" cy="72" r="3.5" fill="#D55E00"/>
+<text class="legend" x="223" y="76">Walk</text>
+<line x1="292" y1="72" x2="312" y2="72" stroke="#009E73" stroke-width="2.5"/>
+<circle cx="302" cy="72" r="3.5" fill="#009E73"/>
+<text class="legend" x="318" y="76">Bulkwalk</text>
+<rect class="panel" x="76" y="96" width="450" height="285"/>
+<text class="panel-title" x="88" y="116">Multi Process Tests</text>
+<line class="grid" x1="76" y1="367.0" x2="526" y2="367.0"/>
+<text class="tick" x="68" y="371.0" text-anchor="end">0s</text>
+<line class="grid" x1="76" y1="306.8" x2="526" y2="306.8"/>
+<text class="tick" x="68" y="310.8" text-anchor="end">10.0s</text>
+<line class="grid" x1="76" y1="246.5" x2="526" y2="246.5"/>
+<text class="tick" x="68" y="250.5" text-anchor="end">20.0s</text>
+<line class="grid" x1="76" y1="186.2" x2="526" y2="186.2"/>
+<text class="tick" x="68" y="190.2" text-anchor="end">30.0s</text>
+<line class="grid" x1="76" y1="126.0" x2="526" y2="126.0"/>
+<text class="tick" x="68" y="130.0" text-anchor="end">40.0s</text>
+<line class="grid" x1="112.0" y1="96" x2="112.0" y2="381"/>
+<text class="tick" x="112.0" y="397" text-anchor="middle">2</text>
+<line class="grid" x1="206.5" y1="96" x2="206.5" y2="381"/>
+<text class="tick" x="206.5" y="397" text-anchor="middle">4</text>
+<line class="grid" x1="301.0" y1="96" x2="301.0" y2="381"/>
+<text class="tick" x="301.0" y="397" text-anchor="middle">8</text>
+<line class="grid" x1="395.5" y1="96" x2="395.5" y2="381"/>
+<text class="tick" x="395.5" y="397" text-anchor="middle">16</text>
+<line class="grid" x1="490.0" y1="96" x2="490.0" y2="381"/>
+<text class="tick" x="490.0" y="397" text-anchor="middle">32</text>
+<text class="axis-label" x="301.0" y="417" text-anchor="middle">Workers</text>
+<line x1="112.0" y1="354.0" x2="112.0" y2="357.0" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="206.5" y1="352.3" x2="206.5" y2="354.6" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="301.0" y1="350.8" x2="301.0" y2="352.3" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="395.5" y1="349.1" x2="395.5" y2="351.1" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="490.0" y1="345.2" x2="490.0" y2="349.1" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#0072B2" stroke-width="2.4" points="112.0,355.5 206.5,353.5 301.0,351.6 395.5,350.1 490.0,347.1"/>
+<circle cx="112.0" cy="355.5" r="4" fill="#0072B2"/>
+<circle cx="206.5" cy="353.5" r="4" fill="#0072B2"/>
+<circle cx="301.0" cy="351.6" r="4" fill="#0072B2"/>
+<circle cx="395.5" cy="350.1" r="4" fill="#0072B2"/>
+<circle cx="490.0" cy="347.1" r="4" fill="#0072B2"/>
+<line x1="112.0" y1="310.3" x2="112.0" y2="342.3" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="206.5" y1="341.3" x2="206.5" y2="350.3" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="301.0" y1="329.0" x2="301.0" y2="346.1" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="395.5" y1="290.2" x2="395.5" y2="328.9" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="490.0" y1="214.1" x2="490.0" y2="281.7" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#D55E00" stroke-width="2.4" points="112.0,326.3 206.5,345.8 301.0,337.5 395.5,309.6 490.0,247.9"/>
+<circle cx="112.0" cy="326.3" r="4" fill="#D55E00"/>
+<circle cx="206.5" cy="345.8" r="4" fill="#D55E00"/>
+<circle cx="301.0" cy="337.5" r="4" fill="#D55E00"/>
+<circle cx="395.5" cy="309.6" r="4" fill="#D55E00"/>
+<circle cx="490.0" cy="247.9" r="4" fill="#D55E00"/>
+<line x1="112.0" y1="351.4" x2="112.0" y2="356.1" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="206.5" y1="347.1" x2="206.5" y2="353.8" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="301.0" y1="344.9" x2="301.0" y2="352.2" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="395.5" y1="338.4" x2="395.5" y2="349.2" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="490.0" y1="325.9" x2="490.0" y2="340.6" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.4" points="112.0,353.7 206.5,350.5 301.0,348.6 395.5,343.8 490.0,333.3"/>
+<circle cx="112.0" cy="353.7" r="4" fill="#009E73"/>
+<circle cx="206.5" cy="350.5" r="4" fill="#009E73"/>
+<circle cx="301.0" cy="348.6" r="4" fill="#009E73"/>
+<circle cx="395.5" cy="343.8" r="4" fill="#009E73"/>
+<circle cx="490.0" cy="333.3" r="4" fill="#009E73"/>
+<rect class="panel" x="560" y="96" width="450" height="285"/>
+<text class="panel-title" x="572" y="116">Multi Thread Tests</text>
+<line class="grid" x1="560" y1="367.0" x2="1010" y2="367.0"/>
+<text class="tick" x="552" y="371.0" text-anchor="end">0s</text>
+<line class="grid" x1="560" y1="306.8" x2="1010" y2="306.8"/>
+<text class="tick" x="552" y="310.8" text-anchor="end">10.0s</text>
+<line class="grid" x1="560" y1="246.5" x2="1010" y2="246.5"/>
+<text class="tick" x="552" y="250.5" text-anchor="end">20.0s</text>
+<line class="grid" x1="560" y1="186.2" x2="1010" y2="186.2"/>
+<text class="tick" x="552" y="190.2" text-anchor="end">30.0s</text>
+<line class="grid" x1="560" y1="126.0" x2="1010" y2="126.0"/>
+<text class="tick" x="552" y="130.0" text-anchor="end">40.0s</text>
+<line class="grid" x1="596.0" y1="96" x2="596.0" y2="381"/>
+<text class="tick" x="596.0" y="397" text-anchor="middle">2</text>
+<line class="grid" x1="690.5" y1="96" x2="690.5" y2="381"/>
+<text class="tick" x="690.5" y="397" text-anchor="middle">4</text>
+<line class="grid" x1="785.0" y1="96" x2="785.0" y2="381"/>
+<text class="tick" x="785.0" y="397" text-anchor="middle">8</text>
+<line class="grid" x1="879.5" y1="96" x2="879.5" y2="381"/>
+<text class="tick" x="879.5" y="397" text-anchor="middle">16</text>
+<line class="grid" x1="974.0" y1="96" x2="974.0" y2="381"/>
+<text class="tick" x="974.0" y="397" text-anchor="middle">32</text>
+<text class="axis-label" x="785.0" y="417" text-anchor="middle">Workers</text>
+<line x1="596.0" y1="354.9" x2="596.0" y2="357.9" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="690.5" y1="353.0" x2="690.5" y2="355.4" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="785.0" y1="351.6" x2="785.0" y2="353.5" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="879.5" y1="349.8" x2="879.5" y2="353.2" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="974.0" y1="345.8" x2="974.0" y2="353.2" stroke="#0072B2" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#0072B2" stroke-width="2.4" points="596.0,356.4 690.5,354.2 785.0,352.6 879.5,351.5 974.0,349.5"/>
+<circle cx="596.0" cy="356.4" r="4" fill="#0072B2"/>
+<circle cx="690.5" cy="354.2" r="4" fill="#0072B2"/>
+<circle cx="785.0" cy="352.6" r="4" fill="#0072B2"/>
+<circle cx="879.5" cy="351.5" r="4" fill="#0072B2"/>
+<circle cx="974.0" cy="349.5" r="4" fill="#0072B2"/>
+<line x1="596.0" y1="344.4" x2="596.0" y2="352.7" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="690.5" y1="333.3" x2="690.5" y2="348.8" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="785.0" y1="304.5" x2="785.0" y2="342.9" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="879.5" y1="253.8" x2="879.5" y2="318.1" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="974.0" y1="144.2" x2="974.0" y2="279.3" stroke="#D55E00" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#D55E00" stroke-width="2.4" points="596.0,348.5 690.5,341.0 785.0,323.7 879.5,285.9 974.0,211.7"/>
+<circle cx="596.0" cy="348.5" r="4" fill="#D55E00"/>
+<circle cx="690.5" cy="341.0" r="4" fill="#D55E00"/>
+<circle cx="785.0" cy="323.7" r="4" fill="#D55E00"/>
+<circle cx="879.5" cy="285.9" r="4" fill="#D55E00"/>
+<circle cx="974.0" cy="211.7" r="4" fill="#D55E00"/>
+<line x1="596.0" y1="350.3" x2="596.0" y2="357.0" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="690.5" y1="346.7" x2="690.5" y2="354.0" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="785.0" y1="338.1" x2="785.0" y2="351.6" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="879.5" y1="329.0" x2="879.5" y2="345.1" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<line x1="974.0" y1="311.1" x2="974.0" y2="336.9" stroke="#009E73" stroke-width="1.3" stroke-opacity="0.45"/>
+<polyline fill="none" stroke="#009E73" stroke-width="2.4" points="596.0,353.7 690.5,350.4 785.0,344.8 879.5,337.1 974.0,324.0"/>
+<circle cx="596.0" cy="353.7" r="4" fill="#009E73"/>
+<circle cx="690.5" cy="350.4" r="4" fill="#009E73"/>
+<circle cx="785.0" cy="344.8" r="4" fill="#009E73"/>
+<circle cx="879.5" cy="337.1" r="4" fill="#009E73"/>
+<circle cx="974.0" cy="324.0" r="4" fill="#009E73"/>
+</svg>
