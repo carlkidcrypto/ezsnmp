@@ -146,7 +146,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\ezsnmp-netsnmp-dist\x64
-          key: netsnmp-5.10-agent-${{ runner.os }}-${{ runner.arch }}-abd61ad
+          key: netsnmp-5.10-agent-${{ runner.os }}-${{ runner.arch }}-9735a24
 
       - name: Cache ezsnmp compiled object files
         if: runner.os != 'Windows'
@@ -159,7 +159,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 + snmpd.exe (Windows)
         if: runner.os == 'Windows'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@abd61ade540e6773b70b848fd53944bdc66f2f19
+        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@9735a24fd66d91a731894ff15eb003ad9ff6a3f4
         with:
           arch: "x64"
           build-agent: "true"
