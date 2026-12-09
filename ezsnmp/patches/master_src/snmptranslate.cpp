@@ -480,6 +480,8 @@ std::vector<std::string> snmptranslate(std::vector<std::string> const &args,
 #if defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
    optind = 1;
    optreset = 1;
+#elif defined(_WIN32)
+   optind = 1;
 #else
    optind = 0;
 #endif
