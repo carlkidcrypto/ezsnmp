@@ -13,7 +13,7 @@
  #include <net-snmp/net-snmp-config.h>
  
  #ifdef HAVE_STDLIB_H
-@@ -48,229 +48,522 @@
+@@ -48,229 +48,524 @@
  #ifdef HAVE_NETINET_IN_H
  #include <netinet/in.h>
  #endif
@@ -47,11 +47,7 @@
 -    fprintf(stderr, "  Web:      http://www.net-snmp.org/\n");
 -    fprintf(stderr,
 -            "  Email:    net-snmp-coders@lists.sourceforge.net\n\nOPTIONS:\n");
-+#include "exceptionsbase.h"
-+#include "helpers.h"
-+#include "snmptranslate.h"
-+#include "thread_safety.h"
- 
+-
 -    fprintf(stderr, "  -h\t\t\tdisplay this help message\n");
 -    fprintf(stderr, "  -V\t\t\tdisplay package version number\n");
 -    fprintf(stderr,
@@ -88,15 +84,8 @@
 -    fprintf(stderr,
 -            "  -L LOGOPTS\t\tToggle various defaults controlling logging:\n");
 -    snmp_log_options_usage("\t\t\t  ", stderr);
-+namespace {
-+
-+std::string trim_trailing_newlines(std::string s) {
-+   while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
-+      s.pop_back();
- }
-+   return s;
-+}
- 
+-}
+-
 -/**
 - * For every line on stdin, assume that it is either a plain OID
 - * or snmpwalk/snmpget output:
@@ -114,44 +103,31 @@
 -    char        buf[MAX_LINE_TEMP];
 -    oid         name[MAX_OID_LEN];
 -    size_t      name_length;
-+struct FileCloser {
-+   void operator()(FILE *fp) const noexcept {
-+      if (fp != nullptr) {
-+         std::fclose(fp);
-+      }
-+   }
-+};
++#include "exceptionsbase.h"
++#include "helpers.h"
++#include "snmptranslate.h"
++#include "thread_safety.h"
++
++namespace {
  
 -    while ( NULL != fgets( buf, sizeof( buf ), stdin ) ) {
 -        char delim = ' ';
 -        char *nl = strchr(buf, '\n');
 -        char *rest = strchr(buf, delim);
-+std::string capture_to_string(std::function<void(FILE *)> const &writer) {
-+   std::unique_ptr<FILE, FileCloser> fp(std::tmpfile());
-+   if (!fp) {
-+      throw GenericErrorBase("Failed to create temporary file for snmptranslate output");
-+   }
-+   writer(fp.get());
-+   std::fflush(fp.get());
-+   std::rewind(fp.get());
- 
+-
 -        if (nl != NULL) {
 -            *nl = '\0';
 -        } /* else too-long line: output will look weird.  Too bad. */
 -        if (rest == NULL) {
 -            delim = '\t';
 -            rest = strchr(buf, delim);
-+   std::string result;
-+   char buf[4096];
-+   while (true) {
-+      size_t n = std::fread(buf, 1, sizeof(buf), fp.get());
-+      if (n > 0) {
-+         result.append(buf, n);
++std::string trim_trailing_newlines(std::string s) {
++   while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) {
++      s.pop_back();
          }
 -        if (rest != NULL) {
 -            *rest++ = '\0';
-+      if (n < sizeof(buf)) {
-+         break;
++   return s;
          }
 -        name_length = MAX_OID_LEN;
 -        /*
@@ -165,20 +141,37 @@
 -            char objbuf[MAX_LINE_TEMP];
 -            snprint_objid( objbuf, MAX_LINE_TEMP, name, name_length );
 -            fputs( objbuf, stdout );
--        } else {
--            fputs( buf, stdout );
-         }
--        /*
--         * For future improvement: if delim == ' ' && rest && *rest == '='
--         * see if rest looks like snmpget/snmpwalk output
--         * and handle it in the context of the given node
--         */
--        if (rest) {
--            fputc( delim, stdout );
--            fputs( rest, stdout );
++
++struct FileCloser {
++   void operator()(FILE *fp) const noexcept {
++      if (fp != nullptr) {
++         std::fclose(fp);
++      }
++   }
++};
++
++std::string capture_to_string(std::function<void(FILE *)> const &writer) {
++   std::unique_ptr<FILE, FileCloser> fp(std::tmpfile());
++   if (!fp) {
++      throw GenericErrorBase("Failed to create temporary file for snmptranslate output");
++   }
++   writer(fp.get());
++   std::fflush(fp.get());
++   std::rewind(fp.get());
++
++   std::string result;
++   char buf[4096];
++   while (true) {
++      size_t n = std::fread(buf, 1, sizeof(buf), fp.get());
++      if (n > 0) {
++         result.append(buf, n);
++      }
++      if (n < sizeof(buf)) {
++         break;
++      }
++   }
 +   return trim_trailing_newlines(std::move(result));
-         }
--        fputc( '\n', stdout );
++}
 +
 +std::string format_objid_no_newline(oid const *objid, size_t objidlen) {
 +   u_char *buf = nullptr;
@@ -189,23 +182,17 @@
 +   buf = static_cast<u_char *>(std::calloc(buf_len, 1));
 +   if (!buf) {
 +      throw GenericErrorBase("Failed to allocate buffer for OID formatting");
-     }
++   }
 +
 +   netsnmp_sprint_realloc_objid_tree(&buf, &buf_len, &out_len, 1, &buf_overflow, objid, objidlen);
 +   std::string out(reinterpret_cast<char const *>(buf));
 +   if (buf_overflow) {
 +      out += " [TRUNCATED]";
- }
++   }
 +   SNMP_FREE(buf);
 +   return out;
 +}
- 
--int
--main(int argc, char *argv[])
--{
--    int             arg;
--    char           *current_name = NULL;
--    const char     *cp = NULL;
++
 +std::string snmptranslate_usage_string() {
 +   std::ostringstream oss;
 +   oss << "USAGE: snmptranslate [OPTIONS] OID [OID]...\n\n"
@@ -339,7 +326,8 @@
 +            continue;
 +         } else if (token.find('/') != std::string::npos || token.find('\\') != std::string::npos) {
 +            read_mib(token.c_str());
-+         } else {
+         } else {
+-            fputs( buf, stdout );
 +            netsnmp_read_module(token.c_str());
 +         }
 +      }
@@ -399,9 +387,18 @@
 +         oss << elems[i];
 +      } else {
 +         oss << '.' << elems[i];
-+      }
-+   }
-+}
+         }
+-        /*
+-         * For future improvement: if delim == ' ' && rest && *rest == '='
+-         * see if rest looks like snmpget/snmpwalk output
+-         * and handle it in the context of the given node
+-         */
+-        if (rest) {
+-            fputc( delim, stdout );
+-            fputs( rest, stdout );
+         }
+-        fputc( '\n', stdout );
+     }
 +
 +void append_subtree_oid_report(std::ostringstream &oss,
 +                               struct tree *tree,
@@ -410,8 +407,14 @@
 +   count++;
 +   if (tree == nullptr) {
 +      return;
-+   }
-+
+ }
+ 
+-int
+-main(int argc, char *argv[])
+-{
+-    int             arg;
+-    char           *current_name = NULL;
+-    const char     *cp = NULL;
 +   while (true) {
 +      struct tree *tp = nullptr;
 +      for (struct tree *ntp = tree->child_list; ntp != nullptr; ntp = ntp->next_peer) {
@@ -564,6 +567,8 @@
 +#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
 +   optind = 1;
 +   optreset = 1;
++#elif defined(_WIN32)
++   optind = 1;
 +#else
 +   optind = 0;
 +#endif
@@ -682,7 +687,7 @@
                      break;
                  case 'B':
                      find_all = 1;
-@@ -282,164 +575,122 @@
+@@ -282,164 +577,122 @@
                      print = 2;
                      break;
                  default:
@@ -865,8 +870,7 @@
 -out:
 -    SOCK_CLEANUP;
 -    return exit_code;
-+   return return_vector;
- }
+-}
 -
 -/*
 - * Show all object identifiers that match the pattern.
@@ -899,4 +903,5 @@
 -    }
 -
 -    return (count);
--}
++   return return_vector;
+ }
