@@ -45,7 +45,7 @@ from globals import (  # noqa: E402
     SESS_V3_SHA_AES_ARGS,
     SESS_V3_SHA_NO_PRIV_ARGS,
 )
-from ezsnmp import ParseError, Session, netsnmp  # noqa: E402
+from ezsnmp import GenericError, ParseError, Session, netsnmp  # noqa: E402
 from ezsnmp.sessionbase import SessionBase  # noqa: E402
 
 SESS_TYPES_NAMES = [
@@ -90,8 +90,17 @@ def count_open_fds() -> int:
     """Count open file descriptors (Linux/macOS) or OS handles (Windows)."""
     if sys.platform == "win32":
         try:
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            handle_count = ctypes.c_ulong(0)
+            import ctypes.wintypes as wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentProcess.argtypes = []
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.GetProcessHandleCount.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.GetProcessHandleCount.restype = wintypes.BOOL
+            handle_count = wintypes.DWORD(0)
             ok = kernel32.GetProcessHandleCount(
                 kernel32.GetCurrentProcess(), ctypes.byref(handle_count)
             )
@@ -278,7 +287,19 @@ def _exec_direct_case(case_name: str) -> None:
     elif case_name == "netsnmp_snmptable":
         netsnmp.snmptable(BASE_V2C_CLI_ARGS + ["sysORTable"])
     elif case_name == "netsnmp_snmpdf":
-        netsnmp.snmpdf(BASE_V2C_CLI_ARGS)
+        try:
+            netsnmp.snmpdf(BASE_V2C_CLI_ARGS)
+        except GenericError as exc:
+            # Windows Net-SNMP snmpd.exe does not populate POSIX disk/hrStorage
+            # partitions for configs/snmpd.conf (`disk / 10000`), so snmpdf
+            # raises "Failed to locate any partitions." after completing the
+            # SNMP walk. Accept that specific error on Windows so the handle
+            # leak check still verifies 0 leaks across the error path.
+            if (
+                sys.platform != "win32"
+                or "failed to locate any partitions" not in str(exc).lower()
+            ):
+                raise
     else:
         raise ValueError(f"Unknown direct FD case: {case_name}")
 

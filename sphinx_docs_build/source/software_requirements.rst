@@ -339,8 +339,8 @@ Codecov (``[TEST-04]``).
 daemon and verify zero descriptor/handle growth across Python (``Session``,
 ``ezsnmp.netsnmp.*``) and C++ (``SessionBase``, native Net-SNMP wrappers)
 calling paths—including error paths—on Linux (``/proc/self/fd``), macOS
-(``/dev/fd``), and Windows (``GetProcessHandleCount``; live Windows CI runner
-``[FUTURE]`` pending ``snmpd.exe`` provisioning in #1616), exiting non-zero on
+(``/dev/fd``), and Windows (``GetProcessHandleCount`` against live
+``snmpd.exe`` provisioned by ``prepare-windows-netsnmp``), exiting non-zero on
 any detected leak.
 
 Code Quality
