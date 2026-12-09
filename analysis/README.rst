@@ -15,7 +15,13 @@ Folder layout
     │   ├── README.rst                        # script usage docs
     │   ├── collect_integration_test_history.py  # fetch from GitHub API, write all CSVs + RST
     │   ├── collect_valgrind_history.py          # fetch Homebrew Valgrind PR comments, write CSVs + RST
+    │   ├── generate_charts.py                   # render all-time SVG graphs from data/*.csv
     │   └── update_recent_slice.py            # re-derive recent_N.csv from overview.csv
+    ├── charts/                               # all-time vector SVG graphs (all samples)
+    │   ├── multi_process_performance_over_time.svg
+    │   ├── multi_thread_performance_over_time.svg
+    │   ├── performance_scaling_summary.svg
+    │   └── fd_history_over_time.svg
     └── data/                                 # raw CSV data files
         ├── integration_test_results_history_overview.csv          # ALL recoverable comments (canonical record)
         ├── integration_test_results_history_recent_20.csv          # newest-20 convenience slice (fixed window, not a batch size)
@@ -39,6 +45,8 @@ Quick summary:
 * ``scripts/collect_valgrind_history.py`` — fetch ``<!-- ezsnmp-homebrew-valgrind -->``
   PR comments from GitHub, parse ``LEAK SUMMARY:`` byte counts, native leak-check verdicts,
   ``ERROR SUMMARY:`` counts, and raw workflow artifact links into CSVs and an RST report.
+* ``scripts/generate_charts.py`` — render all-time vector SVG graphs under
+  ``analysis/charts/`` from every sample in ``data/*.csv`` (standard library only).
 * ``scripts/update_recent_slice.py`` — re-derive ``data/recent_N.csv`` from
   ``data/overview.csv`` without hitting the GitHub API.
 
