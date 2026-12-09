@@ -13,7 +13,7 @@
 </style>
 <rect class="bg" x="0" y="0" width="1040" height="560" rx="8"/>
 <text class="title" x="28" y="34">File Descriptor / Handle Leak &amp; Latency History (All-Time)</text>
-<text class="subtitle" x="28" y="54">2026-03-01 to 2026-12-09 · 186 overview comments · 13,426 FD test rows</text>
+<text class="subtitle" x="28" y="54">2026-03-01 to 2026-12-09 · 200 overview comments · 13,426 FD test rows</text>
 <line x1="28" y1="70" x2="42" y2="70" stroke="#0072B2" stroke-width="2.2"/>
 <text class="legend" x="47" y="74">V1</text>
 <line x1="94" y1="70" x2="108" y2="70" stroke="#009E73" stroke-width="2.2"/>

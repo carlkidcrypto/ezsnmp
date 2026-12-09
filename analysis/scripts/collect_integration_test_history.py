@@ -62,6 +62,7 @@ from urllib.request import Request, urlopen
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 COMMENT_MARKER = "<!-- integration-test-summary -->"
+DOCKER_COMMENT_MARKER = "<!-- integration-test-docker-summary -->"
 BOT_AUTHOR = "github-actions[bot]"
 API_BASE = "https://api.github.com"
 
@@ -569,14 +570,32 @@ def _write_rst(
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 
+def _parse_pr_spec(spec: str) -> set[int]:
+    """Parse a comma-separated list of PR numbers and inclusive start-end ranges."""
+    selected: set[int] = set()
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            start_s, end_s = part.split("-", 1)
+            start_n, end_n = int(start_s.strip()), int(end_s.strip())
+            if start_n > end_n:
+                start_n, end_n = end_n, start_n
+            selected.update(range(start_n, end_n + 1))
+        else:
+            selected.add(int(part))
+    return selected
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Collect integration-test history from GitHub PR comments."
     )
     parser.add_argument(
         "--token",
-        default=os.environ.get("GITHUB_TOKEN", ""),
-        help="GitHub personal access token (default: $GITHUB_TOKEN)",
+        default=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN", ""),
+        help="GitHub personal access token (default: $GITHUB_TOKEN or $GH_TOKEN)",
     )
     parser.add_argument(
         "--repo",
@@ -588,6 +607,31 @@ def main() -> int:
         type=int,
         default=int(os.environ.get("MAX_PRS", "500")),
         help="Maximum number of PRs to scan newest-first (default: 500)",
+    )
+    parser.add_argument(
+        "--pr-min",
+        type=int,
+        default=None,
+        help="Only inspect PRs with number >= PR_MIN (useful for targeting sparse gaps)",
+    )
+    parser.add_argument(
+        "--pr-max",
+        type=int,
+        default=None,
+        help="Only inspect PRs with number <= PR_MAX (useful for targeting sparse gaps)",
+    )
+    parser.add_argument(
+        "--prs",
+        default="",
+        help="Comma-separated PR numbers or inclusive ranges (e.g. 888-1020,1134-1255)",
+    )
+    parser.add_argument(
+        "--include-docker-fallback",
+        action="store_true",
+        help=(
+            "When a PR has no native integration-test-summary comment, fall back to "
+            "non-empty integration-test-docker-summary comments to fill historical gaps"
+        ),
     )
     parser.add_argument(
         "--mode",
@@ -625,6 +669,16 @@ def main() -> int:
             f"Append mode: {len(seen_keys)} rows already in overview.csv will be skipped"
         )
 
+    target_prs: set[int] = _parse_pr_spec(args.prs) if args.prs else set()
+    has_pr_filter = (
+        args.pr_min is not None or args.pr_max is not None or bool(target_prs)
+    )
+    if has_pr_filter:
+        print(
+            f"Targeted PR filter active: pr_min={args.pr_min}, "
+            f"pr_max={args.pr_max}, explicit_count={len(target_prs)}"
+        )
+
     new_overview: list = []
     new_perf: list = []
     new_fd: list = []
@@ -633,6 +687,13 @@ def main() -> int:
 
     for pr in _iter_pull_requests(args.token, args.repo, max_prs=args.max_prs):
         pr_number = pr["number"]
+        if args.pr_min is not None and pr_number < args.pr_min:
+            continue
+        if args.pr_max is not None and pr_number > args.pr_max:
+            continue
+        if target_prs and pr_number not in target_prs:
+            continue
+
         pr_title = pr.get("title", "")
         pr_url = pr.get("html_url", "")
         pr_count += 1
@@ -643,14 +704,23 @@ def main() -> int:
                 flush=True,
             )
 
+        native_comments: list[dict] = []
+        docker_comments: list[dict] = []
         for comment in _iter_issue_comments(args.token, args.repo, pr_number):
             author = ((comment.get("user") or {}).get("login") or "").strip()
             body = comment.get("body", "") or ""
             if author != BOT_AUTHOR:
                 continue
-            if COMMENT_MARKER not in body:
-                continue
+            if COMMENT_MARKER in body:
+                native_comments.append(comment)
+            elif args.include_docker_fallback and DOCKER_COMMENT_MARKER in body:
+                docker_comments.append(comment)
 
+        selected_comments = native_comments if native_comments else docker_comments
+        used_docker_fallback = not native_comments and bool(docker_comments)
+
+        for comment in selected_comments:
+            body = comment.get("body", "") or ""
             updated_at = comment.get("updated_at") or comment.get("created_at") or ""
             key = (pr_number, updated_at)
             if key in seen_keys:
@@ -661,6 +731,9 @@ def main() -> int:
             fd_status = parsed.get("fd_status", "Unavailable")
             perf = parsed.get("performance", [])
             fd_rows_parsed = parsed.get("fd_rows", [])
+
+            if used_docker_fallback and not perf and not fd_rows_parsed:
+                continue
 
             new_overview.append(
                 {

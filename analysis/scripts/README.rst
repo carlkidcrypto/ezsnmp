@@ -60,9 +60,39 @@ Incremental update (recommended — only fetches new PRs)
     # Refresh the recent-20 slice
     python3 analysis/scripts/update_recent_slice.py
 
-    # Commit both the updated CSVs and the updated RST
+    # Regenerate all-time SVG charts
+    python3 analysis/scripts/generate_charts.py
+
+    # Commit the updated CSVs, charts, and RST report
     git add analysis/
     git commit -m "Update integration-test history $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+Targeting sparse PR ranges (gap backfill)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``--pr-min``/``--pr-max`` or ``--prs`` (comma-separated PR numbers or
+inclusive ``start-end`` ranges) to inspect specific historical gaps without
+scanning every PR's comments.  Add ``--include-docker-fallback`` to also fill
+PRs that only have non-empty ``<!-- integration-test-docker-summary -->``
+comments:
+
+.. code-block:: bash
+
+    python3 analysis/scripts/collect_integration_test_history.py \
+        --mode append --max-prs 2000 \
+        --prs 888-1020,1134-1255 \
+        --include-docker-fallback
+    python3 analysis/scripts/generate_charts.py
+
+Automated GitHub Actions workflow
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``.github/workflows/auto_integration_test_history.yml`` runs automatically on
+every published release and every 3 days (plus manual ``workflow_dispatch``
+with optional ``mode``, ``max_prs``, ``pr_min``, ``pr_max``, ``prs``, and
+``include_docker_fallback`` inputs) and opens/updates a PR on branch
+``automation/update-integration-test-history`` whenever new data or charts are
+generated.
 
 Full regeneration (re-scans all PRs from scratch)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -105,17 +135,23 @@ Variable                                      Flag                          Desc
 .. code-block:: text
 
     usage: collect_integration_test_history.py [-h] [--token TOKEN] [--repo REPO]
-                                               [--max-prs N] [--mode {full,append}]
+                                               [--max-prs N] [--pr-min N] [--pr-max N]
+                                               [--prs SPEC] [--include-docker-fallback]
+                                               [--mode {full,append}]
                                                [--recent-n N] [--no-rst]
 
     Options:
-      --token TOKEN         GitHub personal access token (default: $GITHUB_TOKEN)
-      --repo REPO           owner/repo (default: $GITHUB_REPOSITORY or carlkidcrypto/ezsnmp)
-      --max-prs N           Maximum PRs to scan newest-first (default: 500)
-      --mode {full,append}  append (default): skip PRs already in overview.csv.
-                            full: overwrite all CSVs from scratch.
-      --recent-n N          Size of the recent_N slice CSV (default: 20)
-      --no-rst              Skip regenerating the RST report
+      --token TOKEN              GitHub token (default: $GITHUB_TOKEN or $GH_TOKEN)
+      --repo REPO                owner/repo (default: $GITHUB_REPOSITORY or carlkidcrypto/ezsnmp)
+      --max-prs N                Maximum PRs to scan newest-first (default: 500)
+      --pr-min N                 Only inspect PRs with number >= N
+      --pr-max N                 Only inspect PRs with number <= N
+      --prs SPEC                 Comma-separated PR numbers or ranges (e.g. 888-1020,1134-1255)
+      --include-docker-fallback  Fall back to non-empty Docker integration-test comments
+      --mode {full,append}       append (default): skip PRs already in overview.csv.
+                                 full: overwrite all CSVs from scratch.
+      --recent-n N               Size of the recent_N slice CSV (default: 20)
+      --no-rst                   Skip regenerating the RST report
 
 ``generate_charts.py``
     **All-time SVG chart generator.**  Reads every sample in ``analysis/data/*.csv``
