@@ -6,7 +6,7 @@ EzSnmp
 
 |Codecov| |Quality Gate Status| |Security Rating| |Maintainability Rating|
 
-|PyPI Version| |PyPI Downloads| |PyPI Distributions| |PyPI Wheel Integration| |TestPyPI Version| |TestPyPI Distributions| |TestPyPI Wheel Integration| |Build Docker Images|
+|PyPI Version| |PyPI Downloads| |PyPI Distributions| |PyPI Wheel Integration| |TestPyPI Version| |TestPyPI Distributions| |TestPyPI Wheel Integration| |Homebrew Integration| |Build Docker Images|
 
 |Python Versions| |License|
 
@@ -45,6 +45,8 @@ EzSnmp
     :target: https://github.com/carlkidcrypto/ezsnmp/actions/workflows/build_and_publish_to_test_pypi.yml
 .. |TestPyPI Wheel Integration| image:: https://img.shields.io/github/actions/workflow/status/carlkidcrypto/ezsnmp/integration_tests_test_pypi_wheels.yml?style=flat-square&label=TestPyPI+Wheel+Integration
     :target: https://github.com/carlkidcrypto/ezsnmp/actions/workflows/integration_tests_test_pypi_wheels.yml
+.. |Homebrew Integration| image:: https://img.shields.io/github/actions/workflow/status/carlkidcrypto/ezsnmp/integration_tests_homebrew.yml?style=flat-square&label=Homebrew+Integration
+    :target: https://github.com/carlkidcrypto/ezsnmp/actions/workflows/integration_tests_homebrew.yml
 .. |Build Docker Images| image:: https://img.shields.io/github/actions/workflow/status/carlkidcrypto/ezsnmp/build_and_publish_docker_images.yml?style=flat-square&label=Build+Docker+Images
     :target: https://github.com/carlkidcrypto/ezsnmp/actions/workflows/build_and_publish_docker_images.yml
 .. |Python Versions| image:: https://img.shields.io/pypi/pyversions/ezsnmp?style=flat-square
