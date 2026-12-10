@@ -38,8 +38,8 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@1ab790be0b61cd80594f1f9a4c8210536c42ba09
 ---
 
 # Monthly Report Tooling Maintenance
