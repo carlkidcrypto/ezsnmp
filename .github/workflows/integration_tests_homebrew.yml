@@ -1,0 +1,39 @@
+---
+name: Homebrew Integration
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Formula/ezsnmp.rb'
+  workflow_run:
+    workflows: ["Homebrew Formula Deploy"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional exact ezsnmp version to verify from Homebrew (defaults to latest formula)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  verify-homebrew:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      github.event.workflow_run.conclusion == 'success'
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_homebrew_integration.yml@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+    with:
+      tap-repo: 'carlkidcrypto/ezsnmp'
+      formula-name: 'ezsnmp'
+      verify-script: '.github/scripts/verify_wheel_install.py'
+      version: ${{ inputs.version }}
+      os-list: '["ubuntu-latest", "macos-latest"]'
+      run-brew-test: true
