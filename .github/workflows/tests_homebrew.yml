@@ -54,7 +54,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
         with:
           files: |
             .github/workflows/tests_homebrew.yml
@@ -97,7 +97,7 @@ jobs:
       - name: Set up Homebrew
         id: set-up-homebrew
         if: runner.os == 'macOS'
-        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # master
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # master
 
       - name: Enable Homebrew analytics
         if: runner.os == 'macOS'
@@ -155,7 +155,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 on Linux
         if: runner.os == 'Linux'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
 
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'
@@ -540,7 +540,7 @@ jobs:
           merge-multiple: false
 
       - name: Parse Valgrind Reports
-        uses: carlkidcrypto/shared-workflows/actions/comment-valgrind@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+        uses: carlkidcrypto/shared-workflows/actions/comment-valgrind@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
         with:
           input-file: >-
             ./valgrind-report_${{ matrix.os }}_${{ matrix.python-version }}/valgrind_${{ matrix.os }}_${{ matrix.python-version }}.out
