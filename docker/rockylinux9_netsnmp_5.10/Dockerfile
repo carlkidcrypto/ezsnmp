@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Use Rocky Linux 9 as the base image
 FROM rockylinux:9
 
@@ -25,16 +26,16 @@ RUN dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ gcc-toolset-13-binu
 ENV PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
 # Copy and build NetSNMP 5.10.rc1 from cache
-COPY docker/cache/net-snmp-5.10.rc1.tar.gz /tmp/
-RUN cd /tmp && \
-    tar -xzf net-snmp-5.10.rc1.tar.gz && \
+RUN --mount=type=bind,source=docker/cache/net-snmp-5.10.rc1.tar.gz,target=/tmp/net-snmp-5.10.rc1.tar.gz \
+    cd /tmp && \
+    tar -xzf /tmp/net-snmp-5.10.rc1.tar.gz && \
     cd net-snmp-5.10.rc1 && \
-    ./configure --prefix=/usr --enable-shared --disable-embedded-perl --without-perl-modules --with-mib-modules="mibII/system_mib mibII/sysORTable snmpv3mibs notification notification-log-mib" && \
+    ./configure --prefix=/usr --enable-shared --disable-embedded-perl --without-perl-modules --disable-manuals --disable-scripts --with-mib-modules="mibII/system_mib mibII/sysORTable snmpv3mibs notification notification-log-mib" && \
     make -j$(nproc) && \
     make install && \
     ldconfig && \
     cd /tmp && \
-    rm -rf net-snmp-5.10.rc1.tar.gz net-snmp-5.10.rc1 && \
+    rm -rf net-snmp-5.10.rc1 && \
     net-snmp-config --version
 
 # Install uv and pre-built Python versions (replaces source builds for smaller images and faster builds)
@@ -45,7 +46,14 @@ RUN UV_CACHE_DIR=/tmp/uv-cache \
     for ver in "${PYTHON_MIN_VERSION}" "${PYTHON_MIN_0_VERSION}" "${PYTHON_MIN_1_VERSION}" "${PYTHON_MIN_2_VERSION}" "${PYTHON_MAX_VERSION}"; do \
         ln -sf "$(uv python find "${ver}")" "/usr/local/bin/python${ver%.*}"; \
     done && \
-    rm -rf /tmp/uv-cache
+    rm -rf /tmp/uv-cache \
+        /opt/uv/python/*/lib/python*/test \
+        /opt/uv/python/*/lib/python*/idlelib \
+        /opt/uv/python/*/lib/python*/tkinter \
+        /opt/uv/python/*/lib/python*/turtledemo \
+        /usr/share/doc/* /usr/share/man/* /usr/share/info/* \
+        /usr/lib/libnetsnmp*.a /usr/lib/libnetsnmp*.la \
+        /usr/lib64/libnetsnmp*.a /usr/lib64/libnetsnmp*.la
 
 # Verify ssl and hashlib modules compiled cleanly for all Python versions
 RUN for py in python3.11 python3.12 python3.13 python3.14 python3.15; do $py -c "import ssl, hashlib"; done
@@ -78,9 +86,9 @@ ENV PATH="$VENV_PATH/bin:$PATH"
 # Install Python requirements for project and tests inside the virtualenv
 COPY requirements.txt /tmp/requirements.txt
 COPY python_tests/requirements.txt /tmp/python_tests_requirements.txt
-RUN pip install --upgrade pip && \
-    pip install -r /tmp/requirements.txt && \
-    pip install -r /tmp/python_tests_requirements.txt && \
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r /tmp/requirements.txt && \
+    pip install --no-cache-dir -r /tmp/python_tests_requirements.txt && \
     rm -f /tmp/requirements.txt /tmp/python_tests_requirements.txt
 
 # Copy common DockerEntry.sh script
