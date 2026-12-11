@@ -26,7 +26,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_sphinx_build.yml@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_sphinx_build.yml@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
     with:
       requirements-file: 'sphinx_docs_build/requirements.txt'
       extra-requirements-file: 'sphinx_docs_build/landing/requirements.txt'
@@ -72,7 +72,7 @@ jobs:
           sudo apt install -y g++ python3-dev doxygen
 
       - name: Prepare Net-SNMP 5.10
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@1ab790be0b61cd80594f1f9a4c8210536c42ba09
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
 
       - name: Install Pip Requirements
         run: |
@@ -114,7 +114,7 @@ jobs:
           cp -r "/tmp/html_${VERSION}/" "${{ github.workspace }}/docs/html_${VERSION}/"
 
       - name: Update landing page version list
-        uses: carlkidcrypto/shared-workflows/actions/update-versioned-docs@1ab790be0b61cd80594f1f9a4c8210536c42ba09 # main
+        uses: carlkidcrypto/shared-workflows/actions/update-versioned-docs@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f # main
         with:
           docs-dir: docs
           landing-index: sphinx_docs_build/landing/source/index.rst
