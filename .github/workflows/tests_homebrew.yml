@@ -104,7 +104,7 @@ jobs:
         run: brew analytics on
 
       - name: Set up dependencies
-        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
+        uses: carlkidcrypto/os-specific-runner@8ff663695de77e658838f614f4d6876a2db203aa # v2026.12.10-beta.0
         with:
           linux: sudo apt-get update;
                  sudo apt-get install -y --no-install-recommends snmpd snmp-mibs-downloader;
@@ -235,7 +235,7 @@ jobs:
           done
 
       - name: Run Tests
-        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
+        uses: carlkidcrypto/os-specific-runner@8ff663695de77e658838f614f4d6876a2db203aa # v2026.12.10-beta.0
         with:
           linux: |
                  set -euo pipefail
