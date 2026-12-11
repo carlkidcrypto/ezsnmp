@@ -1,5 +1,3 @@
-wget
-unzip
 file
 diffutils
 libnl

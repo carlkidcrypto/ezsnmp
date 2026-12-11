@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Use Debian 13 (Trixie) as the base image
-FROM debian:13
+FROM debian:13-slim
 
 # Define Python versions - the project supports 5 versions (latest + 4 older supported)
 ARG PYTHON_MAX_VERSION=3.15.2
