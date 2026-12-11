@@ -2,6 +2,7 @@ file
 make
 diffutils
 libnl3-devel
+gdb
 openssl
 openssl-devel
 dnf-plugins-core

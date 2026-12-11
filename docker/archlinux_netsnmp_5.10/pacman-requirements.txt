@@ -8,6 +8,7 @@ bzip2
 xz
 zlib
 libffi
+gdb
 meson
 ninja
 gtest

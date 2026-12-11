@@ -14,6 +14,7 @@ python3.13-venv
 python3-pip
 gcc
 g++
+gdb
 valgrind
 meson
 ninja-build
