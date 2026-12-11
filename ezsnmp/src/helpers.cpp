@@ -487,6 +487,17 @@ int ezsnmp_parse_args(int argc,
                       char const *localOpts,
                       void (*proc)(int, char *const *, int),
                       std::string const &optproc_error) {
+   // Reset getopt() state so a prior early-exit/error parse cannot leave
+   // BSD/glibc internal pointers dangling into a freed argv buffer.
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+   optreset = 1;
+   optind = 1;
+#elif defined(__GLIBC__)
+   optind = 0;
+#elif !defined(_WIN32)
+   optind = 1;
+#endif
+
    int arg = 0;
    std::string captured_stderr;
    {
