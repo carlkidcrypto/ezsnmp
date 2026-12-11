@@ -97,7 +97,7 @@ jobs:
       - name: Set up Homebrew
         id: set-up-homebrew
         if: runner.os == 'macOS'
-        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # master
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # master
 
       - name: Enable Homebrew analytics
         if: runner.os == 'macOS'
