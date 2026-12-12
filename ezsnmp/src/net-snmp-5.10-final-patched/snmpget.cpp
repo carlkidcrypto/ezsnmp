@@ -99,7 +99,7 @@ void snmpget_optProc(int, char *const *, int opt) {
 std::vector<Result> snmpget(std::vector<std::string> const &args,
                             std::string const &init_app_name) {
    // Reference-counted initialization: only first thread calls init_snmp
-   netsnmp_thread_init(init_app_name);
+   netsnmp_thread_init(init_app_name, args);
 
    int argc = 0;
    std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
@@ -121,6 +121,7 @@ std::vector<Result> snmpget(std::vector<std::string> const &args,
    SOCK_STARTUP;
 
    int dont_fix_pdus = 0;
+   SessionInputOptions input_opts{};
    // Serialize Net-SNMP global setup: snmp_parse_args modifies shared Net-SNMP
    // global state (option parsing, DS library settings).
    {
@@ -131,14 +132,17 @@ std::vector<Result> snmpget(std::vector<std::string> const &args,
        */
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_WARNINGS, 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS, 0);
+      InputOptionsResetGuard input_reset_guard;
       snmpget_optproc_error.clear();
       arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpget_optProc,
                               snmpget_optproc_error);
 
-      // Capture DONT_FIX_PDUS while still holding the setup mutex so no other
-      // thread can reset it before we read its value for this invocation.
+      // Capture DONT_FIX_PDUS and -I input options while still holding the setup
+      // mutex so no other thread can overwrite them before OID parsing.
       dont_fix_pdus =
           netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, NETSNMP_DS_APP_DONT_FIX_PDUS);
+      input_opts = capture_net_snmp_input_options();
    }
 
    if (arg >= argc) {
@@ -178,6 +182,7 @@ std::vector<Result> snmpget(std::vector<std::string> const &args,
    std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu_guard(pdu);
    {
       std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+      ScopedInputOptions input_scope(input_opts);
       for (count = 0; count < current_name; count++) {
          name_length = MAX_OID_LEN;
          if (!snmp_parse_oid(names[count], name, &name_length)) {

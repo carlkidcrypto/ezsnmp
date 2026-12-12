@@ -187,3 +187,20 @@ TEST_F(SnmpGetNextTest, TestTimeout) {
        },
        TimeoutErrorBase);
 }
+
+TEST_F(SnmpGetNextTest, TestDontFixPdusRepeatedAndAlternatingCallsDoNotToggleOrLeak) {
+   std::vector<std::string> with_cf = {"-v", "2c", "-c", "public", "-Cf", "localhost:11161"};
+   std::vector<std::string> without_cf = {"-v", "2c", "-c", "public", "localhost:11161"};
+
+   // First call with -Cf sets NETSNMP_DS_APP_DONT_FIX_PDUS (index 0) to 1
+   EXPECT_THROW(snmpgetnext(with_cf, "testing_cf_1"), GenericErrorBase);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0), 1);
+
+   // Second call with -Cf must reset before parsing and stay 1 (not toggle back to 0)
+   EXPECT_THROW(snmpgetnext(with_cf, "testing_cf_2"), GenericErrorBase);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0), 1);
+
+   // Subsequent call without -Cf must reset to 0 (not inherit previous session flag)
+   EXPECT_THROW(snmpgetnext(without_cf, "testing_cf_default"), GenericErrorBase);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_APPLICATION_ID, 0), 0);
+}
