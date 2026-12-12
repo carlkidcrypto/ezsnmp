@@ -65,21 +65,26 @@ download() {
 # Create cache directory if it doesn't exist
 mkdir -p "${CACHE_DIR}"
 
-# Download Python tarballs
-echo "--- Python Source Tarballs ---"
-for version in "${PYTHON_VERSIONS[@]}"; do
-    tarball="Python-${version}.tgz"
-    url="https://www.python.org/ftp/python/${version}/${tarball}"
-    output="${CACHE_DIR}/${tarball}"
-    
-    if [ -f "${output}" ]; then
-        echo "✓ ${tarball} already cached"
-    else
-        echo "⬇ Downloading ${tarball}..."
-        download "${url}" "${output}"
-        echo "✓ Downloaded ${tarball}"
-    fi
-done
+# Python tarballs are no longer needed by default since Dockerfiles use `uv python install`.
+# Set DOWNLOAD_PYTHON_TARBALLS=1 to download legacy CPython source tarballs.
+if [ "${DOWNLOAD_PYTHON_TARBALLS:-0}" = "1" ]; then
+    echo "--- Python Source Tarballs ---"
+    for version in "${PYTHON_VERSIONS[@]}"; do
+        tarball="Python-${version}.tgz"
+        url="https://www.python.org/ftp/python/${version}/${tarball}"
+        output="${CACHE_DIR}/${tarball}"
+
+        if [ -f "${output}" ]; then
+            echo "✓ ${tarball} already cached"
+        else
+            echo "⬇ Downloading ${tarball}..."
+            download "${url}" "${output}"
+            echo "✓ Downloaded ${tarball}"
+        fi
+    done
+else
+    echo "--- Skipping Python Source Tarballs (Dockerfiles use uv python install) ---"
+fi
 
 echo ""
 echo "--- Net-SNMP Source Tarballs ---"

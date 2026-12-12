@@ -55,7 +55,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
         with:
           files: |
             .github/workflows/integration_tests.yml
@@ -105,7 +105,7 @@ jobs:
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
-        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # master
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # master
         if: runner.os == 'macOS'
 
       - name: Enable Homebrew analytics
@@ -114,7 +114,7 @@ jobs:
 
       - name: Set up dependencies
         if: runner.os != 'Windows'
-        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
+        uses: carlkidcrypto/os-specific-runner@8ff663695de77e658838f614f4d6876a2db203aa # v2026.12.10-beta.0
         with:
           linux: sudo apt-get install -y --no-install-recommends snmpd snmp-mibs-downloader;
                  sudo systemctl stop snmpd;
@@ -159,7 +159,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 + snmpd.exe (Windows)
         if: runner.os == 'Windows'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@9735a24fd66d91a731894ff15eb003ad9ff6a3f4
+        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
         with:
           arch: "x64"
           build-agent: "true"
@@ -175,7 +175,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10
         if: runner.os == 'Linux'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
 
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'
@@ -359,7 +359,7 @@ jobs:
 
       - name: Run Integration Tests (single)
         if: runner.os != 'Windows'
-        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
+        uses: carlkidcrypto/os-specific-runner@8ff663695de77e658838f614f4d6876a2db203aa # v2026.12.10-beta.0
         with:
           linux: |
             export LD_LIBRARY_PATH=/usr/local/lib:${LD_LIBRARY_PATH:-}

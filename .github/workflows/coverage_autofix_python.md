@@ -32,11 +32,11 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+  - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
 ---
 
 # Python Coverage Checks And Suggested Fixes

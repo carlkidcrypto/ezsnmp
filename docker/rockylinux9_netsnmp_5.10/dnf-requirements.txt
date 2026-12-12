@@ -1,16 +1,10 @@
-wget
-unzip
 file
 make
 diffutils
 libnl3-devel
+gdb
 openssl
 openssl-devel
-bzip2-devel
-libffi-devel
-zlib-devel
-sqlite-devel
-gdb
 dnf-utils
 meson
 ninja-build

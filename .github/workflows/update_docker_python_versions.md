@@ -30,8 +30,8 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
 ---
 
 # Update Docker Python Patch Versions

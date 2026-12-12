@@ -1,6 +1,54 @@
-Last Updated: 2026-12-08 03:27:54 UTC
+Last Updated: 2026-12-11 07:51:25 UTC
 
 # Changelog
+
+<a name="v2026.12.10b1"></a>
+## [v2026.12.10b1](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.10b0...v2026.12.10b1) (2026-12-10)
+
+### Changes
+
+#### Bug Fixes
+- fix(cpp): reset getopt state (optreset/optind) in ezsnmp_parse_args ([#1645](https://github.com/carlkidcrypto/ezsnmp/issues/1645))
+
+#### Documentation Updates
+- docs: add versioned documentation for v2026.12.10b0 ([#1639](https://github.com/carlkidcrypto/ezsnmp/issues/1639))
+- docs(analysis): update integration test history and charts ([#1638](https://github.com/carlkidcrypto/ezsnmp/issues/1638))
+
+#### Maintenance
+- chore(release): bump version to 2026.12.10b1 ([#1646](https://github.com/carlkidcrypto/ezsnmp/issues/1646))
+- chore(ci): bump carlkidcrypto/shared-workflows to f63a49428469 ([#1644](https://github.com/carlkidcrypto/ezsnmp/issues/1644))
+- chore(deps): bump Homebrew/actions/setup-homebrew ([#1643](https://github.com/carlkidcrypto/ezsnmp/issues/1643))
+- chore(deps): bump black ([#1642](https://github.com/carlkidcrypto/ezsnmp/issues/1642))
+- chore: update Homebrew formula for v2026.12.10b0 ([#1637](https://github.com/carlkidcrypto/ezsnmp/issues/1637))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1636](https://github.com/carlkidcrypto/ezsnmp/issues/1636))
+
+---
+
+<a name="v2026.12.10b0"></a>
+## [v2026.12.10b0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.7a0...v2026.12.10b0) (2026-12-10)
+
+### Changes
+
+#### Continuous Integration
+- ci(integration): add post-publish Homebrew integration tests for macOS and Linux ([#1629](https://github.com/carlkidcrypto/ezsnmp/issues/1629))
+- ci(integration): enable live snmpd.exe integration tests on windows-latest ([#1616](https://github.com/carlkidcrypto/ezsnmp/issues/1616)) ([#1626](https://github.com/carlkidcrypto/ezsnmp/issues/1626))
+
+#### Documentation Updates
+- docs(analysis): update integration test history and charts ([#1631](https://github.com/carlkidcrypto/ezsnmp/issues/1631))
+- docs(analysis): update all-time integration test history through [#1626](https://github.com/carlkidcrypto/ezsnmp/issues/1626) and add all-samples SVG charts ([#1627](https://github.com/carlkidcrypto/ezsnmp/issues/1627))
+- docs: add versioned documentation for v2026.12.7a0 ([#1623](https://github.com/carlkidcrypto/ezsnmp/issues/1623))
+
+#### Maintenance
+- chore(release): bump version to 2026.12.10b0 ([#1635](https://github.com/carlkidcrypto/ezsnmp/issues/1635))
+- chore(ci): bump carlkidcrypto/shared-workflows to 1ab790be0b61 ([#1630](https://github.com/carlkidcrypto/ezsnmp/issues/1630))
+- chore: update Homebrew formula for v2026.12.7a0 ([#1622](https://github.com/carlkidcrypto/ezsnmp/issues/1622))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1621](https://github.com/carlkidcrypto/ezsnmp/issues/1621))
+
+---
 
 <a name="v2026.12.7a0"></a>
 ## [v2026.12.7a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.2a0...v2026.12.7a0) (2026-12-07)

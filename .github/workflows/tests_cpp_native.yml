@@ -59,7 +59,7 @@ jobs:
 
       - name: Check for changes in C++ source or test files
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
         with:
           files: |
             .github/workflows/tests_cpp_native.yml
@@ -90,18 +90,18 @@ jobs:
           path: |
             /tmp/netsnmp-5.10
             /tmp/netsnmp-5.10-linux
-          key: netsnmp-5.10-cpp-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('tools/prepare_linux_netsnmp.sh', 'tools/prepare_macos_netsnmp.sh', 'tools/prepare_netsnmp_source.py') }}
+          key: netsnmp-5.10-cpp-v2-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('tools/prepare_linux_netsnmp.sh', 'tools/prepare_macos_netsnmp.sh', 'tools/prepare_netsnmp_source.py') }}
 
       - name: Cache C++ build directory
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: cpp_tests/build
-          key: cpp-native-build-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('ezsnmp/**/*.cpp', 'ezsnmp/**/*.h', 'cpp_tests/**', 'tools/prepare_linux_netsnmp.sh', 'tools/prepare_macos_netsnmp.sh') }}
+          key: cpp-native-build-v2-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('ezsnmp/**/*.cpp', 'ezsnmp/**/*.h', 'cpp_tests/**', 'tools/prepare_linux_netsnmp.sh', 'tools/prepare_macos_netsnmp.sh') }}
           restore-keys: |
-            cpp-native-build-${{ matrix.os }}-${{ runner.arch }}-
+            cpp-native-build-v2-${{ matrix.os }}-${{ runner.arch }}-
 
       - name: Install Net-SNMP and build dependencies
-        uses: carlkidcrypto/os-specific-runner@3a371b8dc557cb76fed81a03f12b58512a4d4455 # v2026.11.30-beta.0
+        uses: carlkidcrypto/os-specific-runner@8ff663695de77e658838f614f4d6876a2db203aa # v2026.12.10-beta.0
         with:
           linux: |
             sudo apt-get update
@@ -137,6 +137,15 @@ jobs:
             echo "LD_LIBRARY_PATH=/usr/local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
             echo "/usr/local/bin" >> "$GITHUB_PATH"
           elif [ "$RUNNER_OS" = "macOS" ]; then
+            if [ -f /tmp/netsnmp-5.10/lib/pkgconfig/netsnmp.pc ]; then
+              for libdir in $(grep -oE '/opt/homebrew/Cellar/openssl[^[:space:]]+' /tmp/netsnmp-5.10/lib/pkgconfig/netsnmp.pc || true); do
+                if [ ! -d "$libdir" ]; then
+                  echo "Cached Net-SNMP 5.10 references missing OpenSSL path ($libdir); rebuilding cleanly..."
+                  rm -rf /tmp/netsnmp-5.10 cpp_tests/build
+                  break
+                fi
+              done
+            fi
             PREFIX="/tmp/netsnmp-5.10" bash ./tools/prepare_macos_netsnmp.sh
             cp -f "/tmp/netsnmp-5.10/lib/pkgconfig/netsnmp.pc" "$(brew --prefix net-snmp)/lib/pkgconfig/netsnmp.pc"
             echo "PKG_CONFIG_PATH=/tmp/netsnmp-5.10/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"

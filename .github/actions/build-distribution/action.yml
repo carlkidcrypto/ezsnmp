@@ -11,7 +11,7 @@ runs:
   using: composite
   steps:
     - name: Build distribution via shared-workflows
-      uses: carlkidcrypto/shared-workflows/actions/build-distribution@ccb67b7545acba86b6c7ac86d79bac3cd507b384
+      uses: carlkidcrypto/shared-workflows/actions/build-distribution@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
       with:
         packages-dir: ${{ inputs.packages-dir }}
         python-version: "3.14"
