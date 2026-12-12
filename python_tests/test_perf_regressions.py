@@ -56,6 +56,33 @@ SESSION_PROPERTIES = (
     "print_timeticks_numerically",
     "print_hex_strings",
     "set_max_repeaters_to_num",
+    "print_oid_suffix_only",
+    "print_oid_module_name",
+    "print_oid_ucd_style",
+    "print_ascii_strings",
+    "print_leading_zero_hex",
+    "print_hex_text",
+    "dont_breakdown_oids",
+    "escape_quotes_in_indexes",
+    "extended_index_format",
+    "dont_print_units",
+    "output_precision",
+    "regex_oid_matching",
+    "ignore_display_hints",
+    "dont_check_range",
+    "random_access_oid",
+    "read_ucd_style_oid",
+    "oid_suffix",
+    "oid_prefix",
+    "mib_allow_underline",
+    "mib_comment_to_eol",
+    "mib_replace_with_latest",
+    "non_repeaters",
+    "walk_dont_check_lexicographic",
+    "walk_include_requested",
+    "walk_dont_get_requested",
+    "walk_end_oid",
+    "dont_fix_pdus",
 )
 
 
@@ -298,7 +325,9 @@ def test_1581_native_sessionbase_descriptors_and_special_methods() -> None:
 def test_1582_direct_public_exceptions_without_rewrapping() -> None:
     """Verify C++ raises exact canonical ezsnmp.exceptions classes directly."""
     # 1. Direct from SessionBase (bypassing Session wrapper completely)
-    base = SessionBase(hostname="127.0.0.1", version="999", community="public")
+    base = SessionBase(
+        {"hostname": "127.0.0.1", "version": "999", "community": "public"}
+    )
     try:
         with pytest.raises(ParseError) as exc_info:
             base.get("1.3.6.1.2.1.1.1.0")

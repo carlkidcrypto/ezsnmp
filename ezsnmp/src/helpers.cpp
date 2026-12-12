@@ -470,7 +470,7 @@ int capture_snmp_log_callback(int /*majorID*/, int /*minorID*/, void *serverarg,
    if (slm->msg != nullptr && buffer->size() < kMaxCapturedLogBytes) {
       size_t const remaining = kMaxCapturedLogBytes - buffer->size();
       size_t const msg_len = std::strlen(slm->msg);
-      buffer->append(slm->msg, std::min(msg_len, remaining));
+      buffer->append(slm->msg, (std::min)(msg_len, remaining));
    }
    return 0;
 }
