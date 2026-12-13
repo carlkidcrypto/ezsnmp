@@ -24,7 +24,7 @@ runs:
   using: composite
   steps:
     - name: Build wheels via shared-workflows
-      uses: carlkidcrypto/shared-workflows/actions/build-wheels@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+      uses: carlkidcrypto/shared-workflows/actions/build-wheels@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
       with:
         os: ${{ inputs.os }}
         arch: ${{ inputs.arch }}

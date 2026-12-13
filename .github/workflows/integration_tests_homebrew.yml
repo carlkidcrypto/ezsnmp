@@ -29,7 +29,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'push' ||
       github.event.workflow_run.conclusion == 'success'
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_homebrew_integration.yml@f63a49428469a5caa7f5bdeb4b178fe6bb98ab0f
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_homebrew_integration.yml@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
     with:
       tap-repo: 'carlkidcrypto/ezsnmp'
       formula-name: 'ezsnmp'
