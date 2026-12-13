@@ -384,12 +384,10 @@ constexpr size_t kMaxCapturedLogBytes = 8192;
 constexpr size_t kMaxDiagnosticValueBytes = 256;
 
 int capture_snmp_log_callback(int /*majorID*/, int /*minorID*/, void *serverarg, void *clientarg) {
-   if (serverarg == nullptr || clientarg == nullptr) {
-      return 0;
-   }
    auto const *slm = static_cast<struct snmp_log_message const *>(serverarg);
    auto *buffer = static_cast<std::string *>(clientarg);
-   if (slm->msg != nullptr && buffer->size() < kMaxCapturedLogBytes) {
+   if (slm != nullptr && buffer != nullptr && slm->msg != nullptr &&
+       buffer->size() < kMaxCapturedLogBytes) {
       size_t const remaining = kMaxCapturedLogBytes - buffer->size();
       size_t const msg_len = std::strlen(slm->msg);
       buffer->append(slm->msg, (std::min)(msg_len, remaining));
@@ -467,6 +465,17 @@ bool is_valid_snmp_version(std::string const &ver) noexcept {
    return ver == "1" || ver == "2c" || ver == "2C" || ver == "3";
 }
 
+void validate_snmp_version_or_throw(std::string ver) {
+   if (!is_valid_snmp_version(ver)) {
+      if (ver.size() > kMaxDiagnosticValueBytes) {
+         ver.resize(kMaxDiagnosticValueBytes);
+         ver += "...";
+      }
+      throw ParseErrorBase(
+          "NETSNMP_PARSE_ARGS_ERROR_USAGE: Invalid version specified after -v flag: " + ver);
+   }
+}
+
 void validate_cli_args_before_parse(int argc, char *const *argv) {
    for (int i = 1; i < argc && argv[i] != nullptr; ++i) {
       char const *arg = argv[i];
@@ -480,25 +489,9 @@ void validate_cli_args_before_parse(int argc, char *const *argv) {
          if (i + 1 >= argc || argv[i + 1] == nullptr) {
             throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE: Missing version after -v flag");
          }
-         std::string ver(argv[++i]);
-         if (!is_valid_snmp_version(ver)) {
-            if (ver.size() > kMaxDiagnosticValueBytes) {
-               ver.resize(kMaxDiagnosticValueBytes);
-               ver += "...";
-            }
-            throw ParseErrorBase(
-                "NETSNMP_PARSE_ARGS_ERROR_USAGE: Invalid version specified after -v flag: " + ver);
-         }
+         validate_snmp_version_or_throw(argv[++i]);
       } else if (arg[1] == 'v') {
-         std::string ver(arg + 2);
-         if (!is_valid_snmp_version(ver)) {
-            if (ver.size() > kMaxDiagnosticValueBytes) {
-               ver.resize(kMaxDiagnosticValueBytes);
-               ver += "...";
-            }
-            throw ParseErrorBase(
-                "NETSNMP_PARSE_ARGS_ERROR_USAGE: Invalid version specified after -v flag: " + ver);
-         }
+         validate_snmp_version_or_throw(arg + 2);
       } else if (arg[2] == '\0' && parse_args_option_takes_value(arg[1])) {
          ++i;
       }
