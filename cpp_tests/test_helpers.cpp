@@ -797,3 +797,24 @@ TEST_F(EzsnmpParseArgsTest, OptProcThrowsRestoresStderr) {
        { ezsnmp_parse_args(argc, argv.get(), &session, "C:", throwing_optproc, ""); },
        std::runtime_error);
 }
+
+TEST_F(EzsnmpParseArgsTest, OversizedInvalidVersionThrowsWithoutBlocking) {
+   std::string huge_version(100000, '9');
+   int argc = 0;
+   auto argv = create_argv({"-v", huge_version, "-c", "public", "localhost"}, argc);
+   netsnmp_session session{};
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "C:", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
+             EXPECT_NE(msg.find("Invalid version specified after -v flag:"), std::string::npos);
+             EXPECT_NE(msg.find("..."), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}

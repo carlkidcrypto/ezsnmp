@@ -3,6 +3,10 @@
 
 #include <net-snmp/library/lcd_time.h>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -11,13 +15,6 @@
 #include <sstream>
 #include <string>
 #include <utility>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
 
 #include "exceptionsbase.h"
 #include "thread_safety.h"
@@ -383,100 +380,136 @@ void snmp_check_null_response(netsnmp_pdu const *response) {
 
 namespace {
 
-class StderrCaptureGuard {
+constexpr size_t kMaxCapturedLogBytes = 8192;
+constexpr size_t kMaxDiagnosticValueBytes = 256;
+
+int capture_snmp_log_callback(int /*majorID*/, int /*minorID*/, void *serverarg, void *clientarg) {
+   if (serverarg == nullptr || clientarg == nullptr) {
+      return 0;
+   }
+   auto const *slm = static_cast<struct snmp_log_message const *>(serverarg);
+   auto *buffer = static_cast<std::string *>(clientarg);
+   if (slm->msg != nullptr && buffer->size() < kMaxCapturedLogBytes) {
+      size_t const remaining = kMaxCapturedLogBytes - buffer->size();
+      size_t const msg_len = std::strlen(slm->msg);
+      buffer->append(slm->msg, (std::min)(msg_len, remaining));
+   }
+   return 0;
+}
+
+class NetSnmpLogCaptureGuard {
   public:
-   StderrCaptureGuard() {
-      std::fflush(stderr);
-#ifdef _WIN32
-      m_saved_fd = _dup(_fileno(stderr));
-      if (m_saved_fd >= 0 && _pipe(m_pipe, 16384, _O_BINARY) == 0 &&
-          _dup2(m_pipe[1], _fileno(stderr)) == 0) {
-         close_fd(m_pipe[1]);
-         m_active = true;
-      }
-#else
-      m_saved_fd = dup(STDERR_FILENO);
-      if (m_saved_fd >= 0 && pipe(m_pipe) == 0 && dup2(m_pipe[1], STDERR_FILENO) >= 0) {
-         close_fd(m_pipe[1]);
-         m_active = true;
-      }
-#endif
+   NetSnmpLogCaptureGuard() {
+      snmp_register_callback(SNMP_CALLBACK_LIBRARY, SNMP_CALLBACK_LOGGING,
+                             capture_snmp_log_callback, &m_captured);
+      m_logh = netsnmp_register_loghandler(NETSNMP_LOGHANDLER_CALLBACK, LOG_DEBUG);
    }
 
-   ~StderrCaptureGuard() noexcept {
-      if (m_active) {
-         m_active = false;
-         restore_stderr_fd();
+   ~NetSnmpLogCaptureGuard() noexcept {
+      snmp_unregister_callback(SNMP_CALLBACK_LIBRARY, SNMP_CALLBACK_LOGGING,
+                               capture_snmp_log_callback, &m_captured, 0);
+      if (m_logh != nullptr) {
+         netsnmp_remove_loghandler(m_logh);
+         m_logh = nullptr;
       }
-      close_fd(m_pipe[0]);
-      close_fd(m_pipe[1]);
-      close_fd(m_saved_fd);
+      netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
    }
 
-   std::string finish() { return restore_and_read(); }
+   std::string finish() const {
+      std::string out = m_captured;
+      while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == ' ')) {
+         out.pop_back();
+      }
+      return out;
+   }
 
-   StderrCaptureGuard(StderrCaptureGuard const &) = delete;
-   StderrCaptureGuard &operator=(StderrCaptureGuard const &) = delete;
+   NetSnmpLogCaptureGuard(NetSnmpLogCaptureGuard const &) = delete;
+   NetSnmpLogCaptureGuard &operator=(NetSnmpLogCaptureGuard const &) = delete;
 
   private:
-   int m_pipe[2] = {-1, -1};
-   int m_saved_fd = -1;
-   bool m_active = false;
-
-   static void close_fd(int &fd) noexcept {
-      if (fd >= 0) {
-#ifdef _WIN32
-         _close(fd);
-#else
-         close(fd);
-#endif
-         fd = -1;
-      }
-   }
-
-   void restore_stderr_fd() noexcept {
-      std::fflush(stderr);
-#ifdef _WIN32
-      _dup2(m_saved_fd, _fileno(stderr));
-#else
-      dup2(m_saved_fd, STDERR_FILENO);
-#endif
-      close_fd(m_saved_fd);
-   }
-
-   std::string restore_and_read() {
-      if (!m_active) {
-         return "";
-      }
-      m_active = false;
-      restore_stderr_fd();
-      std::string captured;
-      char buf[512];
-#ifdef _WIN32
-      int n = 0;
-      while ((n = _read(m_pipe[0], buf, sizeof(buf))) > 0) {
-         captured.append(buf, static_cast<size_t>(n));
-      }
-#else
-      ssize_t n = 0;
-      while ((n = read(m_pipe[0], buf, sizeof(buf))) > 0) {
-         captured.append(buf, static_cast<size_t>(n));
-      }
-#endif
-      close_fd(m_pipe[0]);
-      while (!captured.empty() &&
-             (captured.back() == '\n' || captured.back() == '\r' || captured.back() == ' ')) {
-         captured.pop_back();
-      }
-      return captured;
-   }
+   std::string m_captured;
+   netsnmp_log_handler *m_logh = nullptr;
 };
 
-std::string format_parse_args_error(char const *code, std::string const &captured_stderr) {
-   if (captured_stderr.empty()) {
+bool parse_args_option_takes_value(char opt) noexcept {
+   switch (opt) {
+      case 'v':
+      case 'c':
+      case 'a':
+      case 'A':
+      case 'e':
+      case 'E':
+      case 'l':
+      case 'n':
+      case 'u':
+      case 'x':
+      case 'X':
+      case 'Z':
+      case 'r':
+      case 't':
+      case 'm':
+      case 'M':
+      case 'O':
+      case 'I':
+      case 'P':
+      case 'C':
+      case 'L':
+      case 'D':
+      case 'T':
+      case '3':
+         return true;
+      default:
+         return false;
+   }
+}
+
+bool is_valid_snmp_version(std::string const &ver) noexcept {
+   return ver == "1" || ver == "2c" || ver == "2C" || ver == "3";
+}
+
+void validate_cli_args_before_parse(int argc, char *const *argv) {
+   for (int i = 1; i < argc && argv[i] != nullptr; ++i) {
+      char const *arg = argv[i];
+      if (std::strcmp(arg, "--") == 0) {
+         break;
+      }
+      if (arg[0] != '-' || arg[1] == '\0') {
+         continue;
+      }
+      if (std::strcmp(arg, "-v") == 0) {
+         if (i + 1 >= argc || argv[i + 1] == nullptr) {
+            throw ParseErrorBase("NETSNMP_PARSE_ARGS_ERROR_USAGE: Missing version after -v flag");
+         }
+         std::string ver(argv[++i]);
+         if (!is_valid_snmp_version(ver)) {
+            if (ver.size() > kMaxDiagnosticValueBytes) {
+               ver.resize(kMaxDiagnosticValueBytes);
+               ver += "...";
+            }
+            throw ParseErrorBase(
+                "NETSNMP_PARSE_ARGS_ERROR_USAGE: Invalid version specified after -v flag: " + ver);
+         }
+      } else if (arg[1] == 'v') {
+         std::string ver(arg + 2);
+         if (!is_valid_snmp_version(ver)) {
+            if (ver.size() > kMaxDiagnosticValueBytes) {
+               ver.resize(kMaxDiagnosticValueBytes);
+               ver += "...";
+            }
+            throw ParseErrorBase(
+                "NETSNMP_PARSE_ARGS_ERROR_USAGE: Invalid version specified after -v flag: " + ver);
+         }
+      } else if (arg[2] == '\0' && parse_args_option_takes_value(arg[1])) {
+         ++i;
+      }
+   }
+}
+
+std::string format_parse_args_error(char const *code, std::string const &captured_logs) {
+   if (captured_logs.empty()) {
       return code;
    }
-   return std::string(code) + ": " + captured_stderr;
+   return std::string(code) + ": " + captured_logs;
 }
 
 } // namespace
@@ -487,6 +520,8 @@ int ezsnmp_parse_args(int argc,
                       char const *localOpts,
                       void (*proc)(int, char *const *, int),
                       std::string const &optproc_error) {
+   validate_cli_args_before_parse(argc, argv);
+
    // Reset getopt() state so a prior early-exit/error parse cannot leave
    // BSD/glibc internal pointers dangling into a freed argv buffer.
 #if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
@@ -499,11 +534,11 @@ int ezsnmp_parse_args(int argc,
 #endif
 
    int arg = 0;
-   std::string captured_stderr;
+   std::string captured_logs;
    {
-      StderrCaptureGuard capture;
+      NetSnmpLogCaptureGuard capture;
       arg = snmp_parse_args(argc, const_cast<char **>(argv), session, localOpts, proc);
-      captured_stderr = capture.finish();
+      captured_logs = capture.finish();
    }
 
    if (!optproc_error.empty()) {
@@ -512,15 +547,15 @@ int ezsnmp_parse_args(int argc,
 
    switch (arg) {
       case NETSNMP_PARSE_ARGS_ERROR:
-         throw ParseErrorBase(format_parse_args_error("NETSNMP_PARSE_ARGS_ERROR", captured_stderr));
+         throw ParseErrorBase(format_parse_args_error("NETSNMP_PARSE_ARGS_ERROR", captured_logs));
 
       case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
          throw ParseErrorBase(
-             format_parse_args_error("NETSNMP_PARSE_ARGS_SUCCESS_EXIT", captured_stderr));
+             format_parse_args_error("NETSNMP_PARSE_ARGS_SUCCESS_EXIT", captured_logs));
 
       case NETSNMP_PARSE_ARGS_ERROR_USAGE:
          throw ParseErrorBase(
-             format_parse_args_error("NETSNMP_PARSE_ARGS_ERROR_USAGE", captured_stderr));
+             format_parse_args_error("NETSNMP_PARSE_ARGS_ERROR_USAGE", captured_logs));
 
       default:
          return arg;
