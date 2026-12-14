@@ -6,6 +6,10 @@ How to Use AI with ezsnmp
 
 ezsnmp benefits from thoughtful AI-assisted development, but contributors must maintain high standards for code quality, security, and collaboration. Whether you use GitHub Copilot, Cursor, Claude, or other AI tools, this guide will help you contribute effectively.
 
+.. note::
+
+   Shared ecosystem agents, skills, and reusable workflows are maintained centrally; see `.github/README.md <.github/README.md>`_ for details and `.github/copilot-instructions.md <.github/copilot-instructions.md>`_ for Copilot instructions.
+
 ----
 
 Core Principles
