@@ -18,8 +18,9 @@ Examples:
   $0 --preserve-logs    # Run all tests and preserve old logs
 
 Available Tests:
-  - test_file_descriptors.py     File descriptor handling tests
-  - test_swig_perf.py            SWIG/C++ hot-path performance benchmarks (#1578-#1582)
+  - test_file_descriptors.py          File descriptor handling tests
+  - test_concurrent_stderr_capture.py Multi-threaded failing-stderr capture tests
+  - test_swig_perf.py                 SWIG/C++ hot-path performance benchmarks (#1578-#1582)
   - test_snmp_get.py             SNMP get operations (2,4,8,16,32 workers)
   - test_snmp_walk.py            SNMP walk operations (2,4,8,16,32 workers)
   - test_snmp_bulkwalk.py        SNMP bulkwalk operations (2,4,8,16,32 workers)
@@ -104,6 +105,22 @@ if [ "$TEST_EXIT_CODE" -eq 0 ]; then
 	printf '[%s] PASS: File descriptor tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
 	printf '[%s] FAIL: File descriptor tests failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$TEST_EXIT_CODE" "$DURATION"
+	OVERALL_EXIT_CODE=1
+fi
+
+# --- Run concurrent failing-stderr capture tests ---
+echo ""
+echo "[$(date +%H:%M:%S)] Running concurrent failing-stderr capture tests..."
+START_TIME=$(date +%s)
+python3 test_concurrent_stderr_capture.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_concurrent_stderr_capture.log"
+STDERR_TEST_EXIT_CODE=${PIPESTATUS[0]}
+END_TIME=$(date +%s)
+DURATION=$((END_TIME - START_TIME))
+
+if [ "$STDERR_TEST_EXIT_CODE" -eq 0 ]; then
+	printf '[%s] PASS: Concurrent failing-stderr capture tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
+else
+	printf '[%s] FAIL: Concurrent failing-stderr capture tests failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$STDERR_TEST_EXIT_CODE" "$DURATION"
 	OVERALL_EXIT_CODE=1
 fi
 

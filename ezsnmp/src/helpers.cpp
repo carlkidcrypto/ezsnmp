@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <mutex>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -385,6 +386,7 @@ void snmp_check_null_response(netsnmp_pdu const *response) {
 namespace {
 
 constexpr size_t kMaxCapturedStderrBytes = 8192;
+std::mutex g_parse_args_mutex;
 
 class StderrCaptureGuard {
   public:
@@ -510,6 +512,8 @@ int ezsnmp_parse_args(int argc,
                       char const *localOpts,
                       void (*proc)(int, char *const *, int),
                       std::string const &optproc_error) {
+   std::lock_guard<std::mutex> parse_lock(g_parse_args_mutex);
+
    // Reset getopt() state so a prior early-exit/error parse cannot leave
    // BSD/glibc internal pointers dangling into a freed argv buffer.
 #if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)

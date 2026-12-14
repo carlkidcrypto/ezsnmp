@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <stdexcept>
+#include <thread>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
@@ -1021,4 +1023,66 @@ TEST_F(EzsnmpParseArgsTest, UnknownOptionFlagThrowsErrorUsageWithEmptyLogs) {
           }
        },
        ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
+   constexpr int kNumThreads = 8;
+   constexpr int kIterationsPerThread = 8;
+   std::string const huge_version(100000, '9');
+   std::atomic<int> ready_count{0};
+   std::atomic<int> success_count{0};
+   std::atomic<int> unexpected_failures{0};
+
+   std::vector<std::thread> workers;
+   workers.reserve(kNumThreads);
+   for (int t = 0; t < kNumThreads; ++t) {
+      workers.emplace_back([&, t]() {
+         ready_count.fetch_add(1, std::memory_order_acq_rel);
+         while (ready_count.load(std::memory_order_acquire) < kNumThreads) {
+            std::this_thread::yield();
+         }
+
+         for (int iter = 0; iter < kIterationsPerThread; ++iter) {
+            netsnmp_session session{};
+            int argc = 0;
+            int const variant = (t + iter) % 4;
+            std::vector<std::string> args;
+            if (variant == 0) {
+               args = {"-v", "999", "-c", "public", "localhost"};
+            } else if (variant == 1) {
+               args = {"-v", huge_version, "-c", "public", "localhost"};
+            } else if (variant == 2) {
+               args = {"-v", "3", "-l", "invalidLevel", "localhost"};
+            } else {
+               args = {"-v", "2c", "-c", "public"};
+            }
+
+            auto argv = create_argv(args, argc);
+            try {
+               ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+            } catch (ParseErrorBase const& e) {
+               std::string msg(e.what());
+               bool ok = (msg.find("NETSNMP_PARSE_ARGS_ERROR") != std::string::npos);
+               if (variant == 1) {
+                  ok = ok && (msg.find("...") != std::string::npos) && (msg.size() <= 9000);
+               }
+               if (ok) {
+                  success_count.fetch_add(1, std::memory_order_relaxed);
+               } else {
+                  unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+               }
+            } catch (...) {
+               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+            }
+         }
+      });
+   }
+
+   for (auto& worker : workers) {
+      worker.join();
+   }
+
+   EXPECT_EQ(unexpected_failures.load(), 0);
+   EXPECT_EQ(success_count.load(), kNumThreads * kIterationsPerThread);
 }
