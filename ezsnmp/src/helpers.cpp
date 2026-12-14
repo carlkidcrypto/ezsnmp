@@ -3,21 +3,23 @@
 
 #include <net-snmp/library/lcd_time.h>
 
-#include <algorithm>
-#include <cstdio>
-#include <cstring>
-#include <iostream>
-#include <regex>
-#include <sstream>
-#include <string>
-#include <utility>
-
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
 #else
 #include <unistd.h>
 #endif
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <mutex>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <utility>
 
 #include "exceptionsbase.h"
 #include "thread_safety.h"
@@ -383,6 +385,9 @@ void snmp_check_null_response(netsnmp_pdu const *response) {
 
 namespace {
 
+constexpr size_t kMaxCapturedStderrBytes = 8192;
+std::mutex g_parse_args_mutex;
+
 class StderrCaptureGuard {
   public:
    StderrCaptureGuard() {
@@ -393,27 +398,40 @@ class StderrCaptureGuard {
           _dup2(m_pipe[1], _fileno(stderr)) == 0) {
          close_fd(m_pipe[1]);
          m_active = true;
+         m_reader = std::thread(&StderrCaptureGuard::drain_pipe, this);
       }
 #else
       m_saved_fd = dup(STDERR_FILENO);
       if (m_saved_fd >= 0 && pipe(m_pipe) == 0 && dup2(m_pipe[1], STDERR_FILENO) >= 0) {
          close_fd(m_pipe[1]);
          m_active = true;
+         m_reader = std::thread(&StderrCaptureGuard::drain_pipe, this);
       }
 #endif
    }
 
    ~StderrCaptureGuard() noexcept {
-      if (m_active) {
-         m_active = false;
-         restore_stderr_fd();
-      }
+      stop_capture();
       close_fd(m_pipe[0]);
       close_fd(m_pipe[1]);
       close_fd(m_saved_fd);
    }
 
-   std::string finish() { return restore_and_read(); }
+   std::string finish() {
+      if (!m_active) {
+         return "";
+      }
+      stop_capture();
+      close_fd(m_pipe[0]);
+      while (!m_captured.empty() &&
+             (m_captured.back() == '\n' || m_captured.back() == '\r' || m_captured.back() == ' ')) {
+         m_captured.pop_back();
+      }
+      if (m_truncated) {
+         m_captured += "...";
+      }
+      return m_captured;
+   }
 
    StderrCaptureGuard(StderrCaptureGuard const &) = delete;
    StderrCaptureGuard &operator=(StderrCaptureGuard const &) = delete;
@@ -422,6 +440,9 @@ class StderrCaptureGuard {
    int m_pipe[2] = {-1, -1};
    int m_saved_fd = -1;
    bool m_active = false;
+   bool m_truncated = false;
+   std::string m_captured;
+   std::thread m_reader;
 
    static void close_fd(int &fd) noexcept {
       if (fd >= 0) {
@@ -444,31 +465,35 @@ class StderrCaptureGuard {
       close_fd(m_saved_fd);
    }
 
-   std::string restore_and_read() {
-      if (!m_active) {
-         return "";
+   void stop_capture() noexcept {
+      if (m_active) {
+         m_active = false;
+         restore_stderr_fd();
       }
-      m_active = false;
-      restore_stderr_fd();
-      std::string captured;
+      if (m_reader.joinable()) {
+         m_reader.join();
+      }
+   }
+
+   void drain_pipe() {
       char buf[512];
 #ifdef _WIN32
       int n = 0;
       while ((n = _read(m_pipe[0], buf, sizeof(buf))) > 0) {
-         captured.append(buf, static_cast<size_t>(n));
-      }
 #else
       ssize_t n = 0;
       while ((n = read(m_pipe[0], buf, sizeof(buf))) > 0) {
-         captured.append(buf, static_cast<size_t>(n));
-      }
 #endif
-      close_fd(m_pipe[0]);
-      while (!captured.empty() &&
-             (captured.back() == '\n' || captured.back() == '\r' || captured.back() == ' ')) {
-         captured.pop_back();
+         auto const count = static_cast<size_t>(n);
+         size_t const remaining = kMaxCapturedStderrBytes - m_captured.size();
+         size_t const to_copy = (std::min)(count, remaining);
+         if (to_copy > 0) {
+            m_captured.append(buf, to_copy);
+         }
+         if (to_copy < count) {
+            m_truncated = true;
+         }
       }
-      return captured;
    }
 };
 
@@ -487,6 +512,8 @@ int ezsnmp_parse_args(int argc,
                       char const *localOpts,
                       void (*proc)(int, char *const *, int),
                       std::string const &optproc_error) {
+   std::lock_guard<std::mutex> parse_lock(g_parse_args_mutex);
+
    // Reset getopt() state so a prior early-exit/error parse cannot leave
    // BSD/glibc internal pointers dangling into a freed argv buffer.
 #if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
