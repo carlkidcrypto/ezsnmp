@@ -55,7 +55,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@8547acd05c15c5727e663fb842576fc190030684
         with:
           files: |
             .github/workflows/integration_tests.yml
@@ -159,7 +159,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10 + snmpd.exe (Windows)
         if: runner.os == 'Windows'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+        uses: carlkidcrypto/shared-workflows/actions/prepare-windows-netsnmp@8547acd05c15c5727e663fb842576fc190030684
         with:
           arch: "x64"
           build-agent: "true"
@@ -175,7 +175,7 @@ jobs:
 
       - name: Install Net-SNMP 5.10
         if: runner.os == 'Linux'
-        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+        uses: carlkidcrypto/shared-workflows/actions/prepare-netsnmp@8547acd05c15c5727e663fb842576fc190030684
 
       - name: Save Net-SNMP 5.10 to Linux cache directory
         if: runner.os == 'Linux'

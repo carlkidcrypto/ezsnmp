@@ -32,11 +32,11 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/safe-outputs-pr.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@8547acd05c15c5727e663fb842576fc190030684
 ---
 
 # Python Coverage Checks And Suggested Fixes
@@ -91,37 +91,5 @@ propose and implement minimal, safe fixes that improve coverage and reliability.
   - Small correctness fixes discovered while writing tests.
 - Avoid broad refactors or unrelated formatting churn.
 - Keep commits coherent and reviewable.
-- When creating the pull request, consult the `pull-request-guide` skill.
-
-## skill: `pull-request-guide`
----
-description: Formatting rules, PR creation conventions, checklist items, and supplemental labels.
----
-
-### Formatting Step (Required before PR)
-
-Run `black` on every Python file that was added or modified:
-```bash
-pip install black
-black <modified_python_files>
-```
-If no Python files were changed, skip this sub-step.
-
-### Pull Request Output
-
-When changes exist, create exactly one PR using this fixed branch name:
-- Branch: `automation/coverage-autofix-python`
-- Base: `main`
-- Title style: `[coverage-autofix-py] <short summary>`
-- PR body must include:
-  - Summary of tests added/updated
-  - A note that coverage verification must be performed by the reviewer via Codecov/CI.
-  - Any limitations or follow-up recommendations
-
-### Human Verification Task
-
-Since local Docker-based verification is unavailable, you MUST create a task in the PR (e.g., as a checklist item or a comment) explicitly requesting the human reviewer to verify that the coverage has actually increased in the resulting CI run before merging.
-
-After creating the PR, attempt a best-effort follow-up label step:
-- Add supplemental labels: `coverage`, `tests`, `python`.
-- Treat this as non-critical metadata enrichment. If labeling fails, do not treat the run as a failure.
+- Run `black` on every Python file that was added or modified before finalizing.
+- Never use blanket staging commands (`git add .`, `git add -A`). Explicitly stage target files.

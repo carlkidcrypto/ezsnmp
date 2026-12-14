@@ -13,8 +13,8 @@ timeout-minutes: 15
 max-ai-credits: 25
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/docs-continuous-improvement-core.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+  - carlkidcrypto/shared-workflows/shared/docs-continuous-improvement-core.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@8547acd05c15c5727e663fb842576fc190030684
 ---
 
 # Documentation Continuous Improvement
@@ -38,21 +38,3 @@ Audit and improve:
 - Improve clarity where current text could cause user confusion
 - Add or correct missing/incorrect Python docstrings for public functions/classes
 - Keep edits small and focused each run (no massive rewrites)
-- When opening the PR, consult the `pull-request-guide` skill.
-
-## skill: `pull-request-guide`
----
-description: Conventions and required body contents for documentation improvement PRs.
----
-
-### Pull Request Output
-
-When changes are made, create or update one PR:
-- Branch: `automation/docs-continuous-improvement`
-- Base: `main`
-- Title style: `[docs-improvement] <short summary>`
-
-PR body must include:
-- Files updated
-- Types of improvements (typos, clarifications, docstrings, etc.)
-- Any follow-up documentation gaps discovered
