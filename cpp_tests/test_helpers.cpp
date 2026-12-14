@@ -867,7 +867,7 @@ TEST_F(EzsnmpParseArgsTest, MissingVersionAfterVFlagThrows) {
              ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
           } catch (ParseErrorBase const& e) {
              std::string msg(e.what());
-             EXPECT_NE(msg.find("Missing version after -v flag"), std::string::npos);
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
              throw;
           }
        },
