@@ -25,7 +25,7 @@ timeout-minutes: 20
 max-ai-credits: 40
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/auto-release-notes-core.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/auto-release-notes-core.md@a4fd4c862d701ebca58944ad31ec99267c5dcda1
 ---
 
 # Auto Update Release Notes
@@ -34,11 +34,7 @@ When a new release is published, generate and update its release notes body on G
 
 ## Repository-Specific Details
 
-- If triggered by `workflow_dispatch` with `backfill_all: false` or unset:
-  ```bash
-  python3 .github/scripts/generate_release_notes.py --latest --publish
-  ```
-  (Append `--additional-context "<context>"` if `additional_context` input is provided).
+- If triggered by `workflow_dispatch` with `backfill_all: false` or unset, pass `--latest --publish` to `$GEN_SCRIPT` (and append `--additional-context "<context>"` if `additional_context` input is provided).
 - PyPI project URL: `https://pypi.org/project/ezsnmp/<pypi_version>/`
 - Full Changelog URL: `https://github.com/carlkidcrypto/ezsnmp/compare/<base_tag>...<current_tag>`
 

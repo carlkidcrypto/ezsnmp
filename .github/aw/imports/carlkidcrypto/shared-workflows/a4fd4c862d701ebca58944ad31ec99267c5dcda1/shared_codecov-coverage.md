@@ -11,7 +11,13 @@ steps:
     env:
       CODECOV_BRANCH: main
       CODECOV_OUTPUT_DIR: /tmp/gh-aw/agent/codecov
-    run: python3 .github/scripts/fetch_codecov_report.py
+    run: |
+      if [ -f ".github/scripts/fetch_codecov_report.py" ]; then
+        python3 .github/scripts/fetch_codecov_report.py
+      else
+        curl -fsSL "https://raw.githubusercontent.com/carlkidcrypto/shared-workflows/main/scripts/fetch_codecov_report.py" -o /tmp/fetch_codecov_report.py
+        python3 /tmp/fetch_codecov_report.py
+      fi
 ---
 
 ## Codecov Coverage Data (pre-fetched)

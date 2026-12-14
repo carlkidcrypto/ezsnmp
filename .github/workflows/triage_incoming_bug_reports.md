@@ -17,8 +17,8 @@ timeout-minutes: 10
 max-ai-credits: 15
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/triage-bug-reports-core.md@8547acd05c15c5727e663fb842576fc190030684
-  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/triage-bug-reports-core.md@a4fd4c862d701ebca58944ad31ec99267c5dcda1
+  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@a4fd4c862d701ebca58944ad31ec99267c5dcda1
 ---
 
 # Bug Report Intake Triage

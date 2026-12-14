@@ -53,7 +53,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@8547acd05c15c5727e663fb842576fc190030684
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@a4fd4c862d701ebca58944ad31ec99267c5dcda1
         with:
           files: |
             .coveragerc
@@ -290,7 +290,7 @@ jobs:
 
       - name: Upload coverage to CodeCov
         if: steps.check-coverage.outputs.has_coverage == 'true'
-        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@8547acd05c15c5727e663fb842576fc190030684
+        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@a4fd4c862d701ebca58944ad31ec99267c5dcda1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./docker/coverage_*.xml,./coverage_*.xml
@@ -308,7 +308,7 @@ jobs:
 
       - name: Upload test results to Codecov
         if: steps.check-results.outputs.has_results == 'true'
-        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@8547acd05c15c5727e663fb842576fc190030684
+        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@a4fd4c862d701ebca58944ad31ec99267c5dcda1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./docker/test-results_*.xml,./test-results_*.xml
