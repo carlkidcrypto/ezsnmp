@@ -29,8 +29,9 @@ Options:
   -Python <exe>         Python executable to invoke (default: python)
 
 Available Tests:
-  - test_file_descriptors.py     File descriptor / OS handle leak tests
-  - test_swig_perf.py            SWIG/C++ hot-path performance benchmarks (#1578-#1582)
+  - test_file_descriptors.py          File descriptor / OS handle leak tests
+  - test_concurrent_stderr_capture.py Multi-threaded failing-stderr capture tests
+  - test_swig_perf.py                 SWIG/C++ hot-path performance benchmarks (#1578-#1582)
   - test_snmp_get.py             SNMP get operations (2,4,8,16,32 workers)
   - test_snmp_walk.py            SNMP walk operations (2,4,8,16,32 workers)
   - test_snmp_bulkwalk.py        SNMP bulkwalk operations (2,4,8,16,32 workers)
@@ -96,6 +97,22 @@ if ($testExitCode -eq 0) {
     Write-Output "[$(Get-Date -Format 'HH:mm:ss')] PASS: File descriptor tests completed successfully (${duration}s)"
 } else {
     Write-Output "[$(Get-Date -Format 'HH:mm:ss')] FAIL: File descriptor tests failed with exit code $testExitCode (${duration}s)"
+    $overallExitCode = 1
+}
+
+# --- Run concurrent failing-stderr capture tests ---
+Write-Output ''
+Write-Output "[$(Get-Date -Format 'HH:mm:ss')] Running concurrent failing-stderr capture tests..."
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+Invoke-LoggedPython -Arguments @('test_concurrent_stderr_capture.py', $outputDir) -LogPath (Join-Path $outputDir 'test_concurrent_stderr_capture.log')
+$stderrTestExitCode = $script:LastPythonExitCode
+$sw.Stop()
+$duration = [int]$sw.Elapsed.TotalSeconds
+
+if ($stderrTestExitCode -eq 0) {
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] PASS: Concurrent failing-stderr capture tests completed successfully (${duration}s)"
+} else {
+    Write-Output "[$(Get-Date -Format 'HH:mm:ss')] FAIL: Concurrent failing-stderr capture tests failed with exit code $stderrTestExitCode (${duration}s)"
     $overallExitCode = 1
 }
 

@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <stdexcept>
+#include <thread>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
@@ -796,4 +798,291 @@ TEST_F(EzsnmpParseArgsTest, OptProcThrowsRestoresStderr) {
    EXPECT_THROW(
        { ezsnmp_parse_args(argc, argv.get(), &session, "C:", throwing_optproc, ""); },
        std::runtime_error);
+}
+
+TEST_F(EzsnmpParseArgsTest, OversizedInvalidVersionThrowsWithoutBlocking) {
+   std::string huge_version(100000, '9');
+   int argc = 0;
+   auto argv = create_argv({"-v", huge_version, "-c", "public", "localhost"}, argc);
+   netsnmp_session session{};
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "C:", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
+             EXPECT_NE(msg.find("Invalid version specified after -v flag:"), std::string::npos);
+             EXPECT_NE(msg.find("..."), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, ValidArgsReturnPositionalIndex) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-c", "public", "localhost", "sysDescr.0"}, argc);
+
+   int arg = ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+   EXPECT_GE(arg, 0);
+   EXPECT_LT(arg, argc);
+}
+
+TEST_F(EzsnmpParseArgsTest, AttachedVersionFlagValidAndInvalid) {
+   {
+      netsnmp_session session{};
+      int argc = 0;
+      auto argv = create_argv({"-v2c", "-c", "public", "localhost", "sysDescr.0"}, argc);
+      int arg = ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+      EXPECT_GE(arg, 0);
+   }
+   {
+      netsnmp_session session{};
+      int argc = 0;
+      auto argv = create_argv({"-v999", "-c", "public", "localhost"}, argc);
+      EXPECT_THROW(
+          {
+             try {
+                ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+             } catch (ParseErrorBase const& e) {
+                std::string msg(e.what());
+                EXPECT_NE(msg.find("Invalid version specified after -v flag: 999"),
+                          std::string::npos);
+                throw;
+             }
+          },
+          ParseErrorBase);
+   }
+}
+
+TEST_F(EzsnmpParseArgsTest, MissingVersionAfterVFlagThrows) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, BooleanFlagAndDoubleDashHandledCleanly) {
+   netsnmp_session session{};
+   int argc = 0;
+   // -d is a boolean flag (parse_args_option_takes_value('d') == false)
+   // "--" stops pre-parse option scanning before positional arguments
+   auto argv =
+       create_argv({"-d", "-v", "2c", "-c", "public", "--", "localhost", "sysDescr.0"}, argc);
+
+   int arg = ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+   EXPECT_GE(arg, 0);
+}
+
+TEST_F(EzsnmpParseArgsTest, SingleDashPositionalArgSkippedInPreValidation) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-c", "public", "localhost", "-"}, argc);
+
+   int arg = ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+   EXPECT_GE(arg, 0);
+}
+
+TEST_F(EzsnmpParseArgsTest, OptProcErrorStringThrowsParseErrorBase) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-c", "public", "localhost", "sysDescr.0"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "custom optproc error");
+          } catch (ParseErrorBase const& e) {
+             EXPECT_STREQ(e.what(), "custom optproc error");
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, VersionFlagThrowsSuccessExit) {
+   auto noop_optproc = [](int, char* const*, int) {};
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-V"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", noop_optproc, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_SUCCESS_EXIT"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, InvalidRetriesThrowsParseArgsError) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-c", "public", "-r", "notanumber", "localhost"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, InvalidSecurityLevelThrowsParseArgsErrorWithLogs) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "3", "-l", "invalidLevel", "localhost"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, MissingHostnameThrowsParseArgsErrorUsage) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-c", "public"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR_USAGE"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, ShortV3PassphraseThrowsParseArgsError) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv(
+       {"-v", "3", "-l", "authNoPriv", "-u", "user", "-a", "SHA", "-A", "short", "localhost"},
+       argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, UnknownOptionFlagThrowsErrorUsageWithEmptyLogs) {
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-v", "2c", "-Z", "not_boots_time", "localhost"}, argc);
+
+   EXPECT_THROW(
+       {
+          try {
+             ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+          } catch (ParseErrorBase const& e) {
+             std::string msg(e.what());
+             EXPECT_NE(msg.find("NETSNMP_PARSE_ARGS_ERROR"), std::string::npos);
+             throw;
+          }
+       },
+       ParseErrorBase);
+}
+
+TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
+   constexpr int kNumThreads = 8;
+   constexpr int kIterationsPerThread = 8;
+   std::string const huge_version(100000, '9');
+   std::atomic<int> ready_count{0};
+   std::atomic<int> success_count{0};
+   std::atomic<int> unexpected_failures{0};
+
+   std::vector<std::thread> workers;
+   workers.reserve(kNumThreads);
+   for (int t = 0; t < kNumThreads; ++t) {
+      workers.emplace_back([&, t]() {
+         ready_count.fetch_add(1, std::memory_order_acq_rel);
+         while (ready_count.load(std::memory_order_acquire) < kNumThreads) {
+            std::this_thread::yield();
+         }
+
+         for (int iter = 0; iter < kIterationsPerThread; ++iter) {
+            netsnmp_session session{};
+            int argc = 0;
+            int const variant = (t + iter) % 4;
+            std::vector<std::string> args;
+            if (variant == 0) {
+               args = {"-v", "999", "-c", "public", "localhost"};
+            } else if (variant == 1) {
+               args = {"-v", huge_version, "-c", "public", "localhost"};
+            } else if (variant == 2) {
+               args = {"-v", "3", "-l", "invalidLevel", "localhost"};
+            } else {
+               args = {"-v", "2c", "-c", "public"};
+            }
+
+            auto argv = create_argv(args, argc);
+            try {
+               ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
+               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+            } catch (ParseErrorBase const& e) {
+               std::string msg(e.what());
+               bool ok = (msg.find("NETSNMP_PARSE_ARGS_ERROR") != std::string::npos);
+               if (variant == 1) {
+                  ok = ok && (msg.find("...") != std::string::npos) && (msg.size() <= 9000);
+               }
+               if (ok) {
+                  success_count.fetch_add(1, std::memory_order_relaxed);
+               } else {
+                  unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+               }
+            } catch (...) {
+               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+            }
+         }
+      });
+   }
+
+   for (auto& worker : workers) {
+      worker.join();
+   }
+
+   EXPECT_EQ(unexpected_failures.load(), 0);
+   EXPECT_EQ(success_count.load(), kNumThreads * kIterationsPerThread);
 }
