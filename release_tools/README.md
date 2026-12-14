@@ -8,11 +8,10 @@ The `release_tools/` directory provides consistent, cross-platform release utili
 
 ## Available Tools
 
-### `bump_version.sh` (or `release.sh`)
+### `release.sh`
 
 Atomically bumps version strings across all tracked build, package, and documentation files.
 
-- **Aliases**: `release_tools/release.sh` is a symlink to `bump_version.sh`.
 - **Validation**: Supports both Semantic Versioning (`2.5.0b0`) and Calendar Versioning (`2026.10.18a0`).
 - **Auto-detection**: Automatically extracts the current version from `setup.cfg` if omitted.
 - **Safety checks**:
@@ -24,16 +23,16 @@ Atomically bumps version strings across all tracked build, package, and document
 
 ```bash
 # Preview changes without modifying files
-./release_tools/bump_version.sh --dry-run 2.5.0b0
+./release_tools/release.sh --dry-run 2.5.0b0
 
 # Bump version and automatically verify code formatting, docs (-W), and tests
-./release_tools/bump_version.sh --verify 2.5.0b0
+./release_tools/release.sh --verify 2.5.0b0
 
 # Bump version directly
-./release_tools/bump_version.sh 2.5.0b0
+./release_tools/release.sh 2.5.0b0
 
 # Specify old version explicitly (if needed)
-./release_tools/bump_version.sh 2.5.0b0 2.5.0a2
+./release_tools/release.sh 2.5.0b0 2.5.0a2
 ```
 
 ### Options
@@ -48,7 +47,7 @@ Atomically bumps version strings across all tracked build, package, and document
 
 ## Managed File Touchpoints
 
-When running `bump_version.sh` in `ezsnmp`, the following files are synchronized:
+When running `release.sh` in `ezsnmp`, the following files are synchronized:
 
 1. `setup.cfg` &mdash; Python package distribution version (`version = <VER>`)
 2. `cpp_tests/meson.build` &mdash; C++ test suite project version (`version: '<VER>'`)
@@ -72,7 +71,7 @@ The following files are intentionally excluded from manual/automated bump script
    ```
 2. **Execute version bump with verification**:
    ```bash
-   ./release_tools/bump_version.sh --verify 2.5.0b0
+   ./release_tools/release.sh --verify 2.5.0b0
    ```
 3. **Inspect the git status and diff**:
    ```bash
