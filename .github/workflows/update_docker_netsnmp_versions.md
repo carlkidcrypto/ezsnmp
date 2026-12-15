@@ -38,8 +38,8 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@a4fd4c862d701ebca58944ad31ec99267c5dcda1
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@a4fd4c862d701ebca58944ad31ec99267c5dcda1
 ---
 
 # Update Net-SNMP Versions

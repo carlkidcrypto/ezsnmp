@@ -28,4 +28,4 @@ engine:
 - **Constraints**:
   - Do not change runtime logic or public API signatures; documentation and docstring edits only.
   - Do not modify generated build artifacts.
-  - Run `.github/scripts/audit_docs.py` (when present) before finalizing edits.
+  - Run `audit_docs.py` (from `.github/scripts/audit_docs.py` if present, or fetched from `https://raw.githubusercontent.com/carlkidcrypto/shared-workflows/main/scripts/audit_docs.py`) before finalizing edits.

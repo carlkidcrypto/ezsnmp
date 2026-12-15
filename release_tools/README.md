@@ -8,32 +8,27 @@ The `release_tools/` directory provides consistent, cross-platform release utili
 
 ## Available Tools
 
-### `bump_version.sh` (or `release.sh`)
+### `release.sh` & `release_config.json`
 
-Atomically bumps version strings across all tracked build, package, and documentation files.
+`release.sh` is a thin consumer shim delegating version bumps to `carlkidcrypto/shared-workflows/scripts/bump_version.py` (pinned to a 40-char commit SHA), configured per repository via `release_tools/release_config.json`.
 
-- **Aliases**: `release_tools/release.sh` is a symlink to `bump_version.sh`.
 - **Validation**: Supports both Semantic Versioning (`2.5.0b0`) and Calendar Versioning (`2026.10.18a0`).
-- **Auto-detection**: Automatically extracts the current version from `setup.cfg` if omitted.
+- **Auto-detection**: Automatically extracts the current version from `setup.cfg` (via `version_source` in `release_config.json`).
 - **Safety checks**:
-  - Ensures required target files contain the expected current version before making edits.
-  - Checks after replacement that no stale references to the old version remain in tracked active files.
-  - Leaves historical files (e.g. `CHANGELOG.md`) and deployment-managed files intact.
+  - Excludes historical, generated, and CI-managed files (`CHANGELOG.md`, `Formula/ezsnmp.rb`, `analysis/**`, `docs/**`, `sphinx_docs_build/landing/**`, etc.).
+  - Supports `--dry-run`, `--verify`, and `--json` modes.
 
 ### Command-Line Usage
 
 ```bash
 # Preview changes without modifying files
-./release_tools/bump_version.sh --dry-run 2.5.0b0
+./release_tools/release.sh --dry-run 2.5.0b0
 
 # Bump version and automatically verify code formatting, docs (-W), and tests
-./release_tools/bump_version.sh --verify 2.5.0b0
+./release_tools/release.sh --verify 2.5.0b0
 
 # Bump version directly
-./release_tools/bump_version.sh 2.5.0b0
-
-# Specify old version explicitly (if needed)
-./release_tools/bump_version.sh 2.5.0b0 2.5.0a2
+./release_tools/release.sh 2.5.0b0
 ```
 
 ### Options
@@ -48,7 +43,7 @@ Atomically bumps version strings across all tracked build, package, and document
 
 ## Managed File Touchpoints
 
-When running `bump_version.sh` in `ezsnmp`, the following files are synchronized:
+When running `release.sh` in `ezsnmp`, the following files are synchronized:
 
 1. `setup.cfg` &mdash; Python package distribution version (`version = <VER>`)
 2. `cpp_tests/meson.build` &mdash; C++ test suite project version (`version: '<VER>'`)
@@ -72,7 +67,7 @@ The following files are intentionally excluded from manual/automated bump script
    ```
 2. **Execute version bump with verification**:
    ```bash
-   ./release_tools/bump_version.sh --verify 2.5.0b0
+   ./release_tools/release.sh --verify 2.5.0b0
    ```
 3. **Inspect the git status and diff**:
    ```bash
