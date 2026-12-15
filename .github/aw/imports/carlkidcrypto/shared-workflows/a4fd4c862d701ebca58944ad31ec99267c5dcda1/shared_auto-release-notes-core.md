@@ -28,13 +28,21 @@ When a release is published (or `workflow_dispatch` is triggered), generate and 
 
 1. **Protected Release Guard**: Skip any release whose body contains `<!-- PROTECTED -->`.
 2. **Deterministic Helper Execution**:
-   - Single release (`release: published`):
+   - Resolve the release notes generator (prefer `shared-workflows` script; fall back to `.github/scripts/generate_release_notes.py` if present):
      ```bash
      mkdir -p /tmp/gh-aw/agent
-     python3 .github/scripts/generate_release_notes.py --tag "${{ github.event.release.tag_name }}" --output-file /tmp/gh-aw/agent/release_notes.md
+     GEN_SCRIPT=".github/scripts/generate_release_notes.py"
+     if [ ! -f "$GEN_SCRIPT" ]; then
+       GEN_SCRIPT="/tmp/gh-aw/agent/generate_release_notes.py"
+       curl -fsSL "https://raw.githubusercontent.com/carlkidcrypto/shared-workflows/main/scripts/generate_release_notes.py" -o "$GEN_SCRIPT"
+     fi
+     ```
+   - Single release (`release: published`):
+     ```bash
+     python3 "$GEN_SCRIPT" --tag "${{ github.event.release.tag_name }}" --output-file /tmp/gh-aw/agent/release_notes.md
      ```
    - Full backfill (`backfill_all: true`):
      ```bash
-     python3 .github/scripts/generate_release_notes.py --backfill --publish
+     python3 "$GEN_SCRIPT" --backfill --publish
      ```
 3. **Theme Grouping & PyPI Link**: Group changes into standard categories (Features / Enhancements, Bug Fixes, API / Core Library, Tests, Packaging, CI / Workflows, Documentation, Dependencies, Chores / Misc), include the PyPI install snippet when applicable, and update the release via `update_release`.
