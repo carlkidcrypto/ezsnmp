@@ -8,16 +8,15 @@ The `release_tools/` directory provides consistent, cross-platform release utili
 
 ## Available Tools
 
-### `release.sh`
+### `release.sh` & `release_config.json`
 
-Atomically bumps version strings across all tracked build, package, and documentation files.
+`release.sh` is a thin consumer shim delegating version bumps to `carlkidcrypto/shared-workflows/scripts/bump_version.py` (pinned to a 40-char commit SHA), configured per repository via `release_tools/release_config.json`.
 
 - **Validation**: Supports both Semantic Versioning (`2.5.0b0`) and Calendar Versioning (`2026.10.18a0`).
-- **Auto-detection**: Automatically extracts the current version from `setup.cfg` if omitted.
+- **Auto-detection**: Automatically extracts the current version from `setup.cfg` (via `version_source` in `release_config.json`).
 - **Safety checks**:
-  - Ensures required target files contain the expected current version before making edits.
-  - Checks after replacement that no stale references to the old version remain in tracked active files.
-  - Leaves historical files (e.g. `CHANGELOG.md`) and deployment-managed files intact.
+  - Excludes historical, generated, and CI-managed files (`CHANGELOG.md`, `Formula/ezsnmp.rb`, `analysis/**`, `docs/**`, `sphinx_docs_build/landing/**`, etc.).
+  - Supports `--dry-run`, `--verify`, and `--json` modes.
 
 ### Command-Line Usage
 
@@ -30,9 +29,6 @@ Atomically bumps version strings across all tracked build, package, and document
 
 # Bump version directly
 ./release_tools/release.sh 2.5.0b0
-
-# Specify old version explicitly (if needed)
-./release_tools/release.sh 2.5.0b0 2.5.0a2
 ```
 
 ### Options

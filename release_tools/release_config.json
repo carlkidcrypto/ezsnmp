@@ -1,0 +1,22 @@
+{
+  "version_source": "setup.cfg",
+  "excludes": [
+    "Formula/ezsnmp.rb",
+    "analysis/**"
+  ],
+  "verify_commands": [
+    [
+      "sphinx-build",
+      "-b",
+      "html",
+      "-W",
+      "sphinx_docs_build/landing/source",
+      "docs"
+    ],
+    [
+      "pytest",
+      ".github/scripts/tests/",
+      "-q"
+    ]
+  ]
+}
