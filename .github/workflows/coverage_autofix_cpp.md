@@ -35,10 +35,10 @@ tools:
   edit:
   bash: true
 imports:
-  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
-  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@ecdb36b050d7b41636d2ff9dd9d8fdf0329f2f11
+  - carlkidcrypto/shared-workflows/shared/copilot-defaults.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/codecov-coverage.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@8547acd05c15c5727e663fb842576fc190030684
+  - carlkidcrypto/shared-workflows/shared/supplemental-labels.md@8547acd05c15c5727e663fb842576fc190030684
 ---
 
 # C++ Coverage Checks And Suggested Fixes
@@ -104,34 +104,4 @@ propose and implement minimal, safe fixes that improve coverage and reliability.
   - Small correctness fixes discovered while writing tests.
 - Avoid broad refactors or unrelated formatting churn.
 - Keep commits coherent and reviewable.
-- When creating the pull request, consult the `pull-request-guide` skill.
-
-## skill: `pull-request-guide`
----
-description: Formatting rules, PR creation conventions, checklist items, and supplemental labels.
----
-
-### Formatting Step (Required before PR)
-
-Run `clang-format` on every C++ source or header file that was added or modified:
-```bash
-clang-format -i <modified_cpp_or_header_files>
-```
-Do **not** run clang-format on SWIG interface files (`.i` files under `ezsnmp/interface/`).
-
-### Pull Request Output
-
-When changes exist, create exactly one PR using this fixed branch name:
-- Branch: `automation/coverage-autofix-cpp`
-- Base: `main`
-- Title style: `[coverage-autofix-cpp] <short summary>`
-- PR body must include:
-  - Summary of tests added/updated
-  - A note that coverage verification must be performed by the reviewer via Codecov/CI.
-  - Any limitations or follow-up recommendations
-- Labels (`automated-pr`, `coverage`, `tests`, `cpp`) are attached automatically by `create-pull-request`; do not make separate labeling calls.
-- When committing changes to the branch, explicitly run `git add <modified_file1> <modified_file2>`. NEVER use `git add -A` or `git add .`.
-
-### Human Verification Task
-
-Since local Docker-based verification is unavailable, you MUST create a task in the PR (e.g., as a checklist item or a comment) explicitly requesting the human reviewer to verify that the coverage has actually increased in the resulting CI run before merging.
+- Run `clang-format -i` on every C++ source or header file that was added or modified (never on `.i` SWIG interface files under `ezsnmp/interface/`).
