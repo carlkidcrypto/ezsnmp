@@ -53,7 +53,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@a4fd4c862d701ebca58944ad31ec99267c5dcda1
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@20fd5b4b0a3d53a9090c80a8e3c87577a9166620
         with:
           files: |
             .github/workflows/integration_tests_docker.yml

@@ -1,3 +1,4 @@
+---
 name: Build and Publish Docker Images
 
 concurrency:
@@ -22,19 +23,19 @@ on:
       - docker/**
       - .github/workflows/build_and_publish_docker_images.yml
 
-env:
-  DOCKER_REPO: carlkidcrypto/ezsnmp_test_images
-  GHCR_REPO: ghcr.io/carlkidcrypto/ezsnmp_test_images
-
 jobs:
   verify-syntax:
     permissions: { contents: read }
     uses: ./.github/workflows/verify_syntax.yml
+
   set-matrix:
     needs: verify-syntax
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       distributions: ${{ steps.matrix.outputs.distributions }}
+      unique-tag: ${{ steps.matrix.outputs.unique-tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
@@ -57,7 +58,9 @@ jobs:
             fi
           fi
           JSON=$(printf '%s\n' $DISTROS | jq -R -s -c 'split("\n") | map(select(length>0))')
+          DATE_TAG=$(date -u +"%m-%d-%Y")
           echo "distributions=$JSON" >> "$GITHUB_OUTPUT"
+          echo "unique-tag=${DATE_TAG}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
   populate-build-cache:
     needs: set-matrix
@@ -110,8 +113,6 @@ jobs:
     needs:
       - set-matrix
       - populate-build-cache
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
@@ -119,67 +120,21 @@ jobs:
       fail-fast: false
       matrix:
         distribution: ${{ fromJson(needs.set-matrix.outputs.distributions) }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
-
-      - name: Log in to Docker Hub
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download build cache artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: docker-build-cache
-          path: docker/cache
-
-      # Safety net: the script only downloads files that are still missing.
-      - name: Ensure build cache is complete
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash docker/cache/download_build_cache.sh
-
-      - name: Compute tags
-        id: tags
-        shell: bash
-        run: |
-          set -euo pipefail
-          DATE_TAG=$(date -u +"%m-%d-%Y")
-          UNIQUE_TAG="${DATE_TAG}.${GITHUB_RUN_NUMBER}"
-          IMAGE="${DOCKER_REPO}:${{ matrix.distribution }}"
-          GHCR_IMAGE="${GHCR_REPO}:${{ matrix.distribution }}"
-          echo "dated=${IMAGE}-${UNIQUE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "latest=${IMAGE}-latest" >> "$GITHUB_OUTPUT"
-          echo "ghcr_dated=${GHCR_IMAGE}-${UNIQUE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "ghcr_latest=${GHCR_IMAGE}-latest" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/${{ matrix.distribution }}/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          outputs: ${{ github.event_name != 'pull_request' && 'type=registry,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true' || '' }}
-          pull: true
-          tags: |
-            ${{ steps.tags.outputs.dated }}
-            ${{ steps.tags.outputs.latest }}
-            ${{ steps.tags.outputs.ghcr_dated }}
-            ${{ steps.tags.outputs.ghcr_latest }}
-          cache-from: type=gha,scope=${{ matrix.distribution }}
-          cache-to: type=gha,mode=max,compression=zstd,scope=${{ matrix.distribution }}
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_docker_publish.yml@20fd5b4b0a3d53a9090c80a8e3c87577a9166620
+    with:
+      context: '.'
+      dockerfile: docker/${{ matrix.distribution }}/Dockerfile
+      docker-repo: 'carlkidcrypto/ezsnmp_test_images'
+      ghcr-repo: 'ghcr.io/carlkidcrypto/ezsnmp_test_images'
+      push: ${{ github.event_name != 'pull_request' }}
+      compression: 'zstd'
+      cache-scope: ${{ matrix.distribution }}
+      download-artifact-name: 'docker-build-cache'
+      download-artifact-path: 'docker/cache'
+      pre-build-cmd: 'bash docker/cache/download_build_cache.sh'
+      tags: |
+        carlkidcrypto/ezsnmp_test_images:${{ matrix.distribution }}-${{ needs.set-matrix.outputs.unique-tag }}
+        carlkidcrypto/ezsnmp_test_images:${{ matrix.distribution }}-latest
+        ghcr.io/carlkidcrypto/ezsnmp_test_images:${{ matrix.distribution }}-${{ needs.set-matrix.outputs.unique-tag }}
+        ghcr.io/carlkidcrypto/ezsnmp_test_images:${{ matrix.distribution }}-latest
+    secrets: inherit
