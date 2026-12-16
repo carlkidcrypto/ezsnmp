@@ -934,10 +934,17 @@ def main():
                 mw_rows, ["mode", "workers", "n", "mean", "sd", "min", "max"]
             ).splitlines():
                 out_lines.append("    " + line)
-    # write out_lines to the chosen output file
-    out_path = (
+    # write out_lines to the chosen output file (confined to workspace or results_dir)
+    cwd_root = Path.cwd().resolve()
+    results_root = results_dir.resolve()
+    raw_out = (
         Path(args.output) if args.output else (results_dir / "integration_summary.rst")
     )
+    out_path = raw_out.resolve()
+    if not (out_path.is_relative_to(cwd_root) or out_path.is_relative_to(results_root)):
+        raise ValueError(
+            f"Output path {out_path} must remain within {cwd_root} or {results_root}"
+        )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as fh:
         fh.write("""Integration tests summary
