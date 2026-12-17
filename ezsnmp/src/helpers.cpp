@@ -518,19 +518,11 @@ class StderrCaptureGuard {
             append_chunk(buf, static_cast<size_t>(n));
             continue;
          }
-         if (n == 0) {
-            break;
-         }
-         if (errno == EINTR) {
-            continue;
-         }
-         if (errno == EAGAIN || errno == EWOULDBLOCK) {
-            // If restore_stderr_fd() already ran and no bytes remain buffered,
-            // exit promptly even if another thread or spawned child inherited a
-            // duplicate of the pipe write end (preventing an infinite join deadlock).
-            if (m_stop_requested.load()) {
-               break;
-            }
+         // If restore_stderr_fd() already ran and no bytes remain buffered,
+         // exit promptly even if another thread or spawned child inherited a
+         // duplicate of the pipe write end (preventing an infinite join deadlock).
+         if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) &&
+             !m_stop_requested.load()) {
             struct pollfd pfd{};
             pfd.fd = m_pipe[0];
             pfd.events = POLLIN;
