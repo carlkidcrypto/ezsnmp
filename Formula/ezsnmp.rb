@@ -1,8 +1,8 @@
 class Ezsnmp < Formula
   desc "Blazingly fast Python SNMP library based on Net-SNMP"
   homepage "https://github.com/carlkidcrypto/ezsnmp"
-  url "https://github.com/carlkidcrypto/ezsnmp/archive/refs/tags/v2026.12.10b1.tar.gz"
-  sha256 "78d788c8cf7e595529a981f02508ed7a6a15d4971ee0ab15674cc64d857bb00b"
+  url "https://github.com/carlkidcrypto/ezsnmp/archive/refs/tags/v2026.12.16b0.tar.gz"
+  sha256 "9c00b02e2abaf632560a531fabf0b3715056ada5616689bd0cb47f60c5621aa8"
   license "BSD-3-Clause"
   head "https://github.com/carlkidcrypto/ezsnmp.git", branch: "main"
 
