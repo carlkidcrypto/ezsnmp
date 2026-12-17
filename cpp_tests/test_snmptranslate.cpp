@@ -257,8 +257,11 @@ TEST_F(SnmpTranslateTest, TestSequentialOidReportsDoNotLeakStyles) {
 }
 
 TEST_F(SnmpTranslateTest, TestCustomMibDirAndMultiModuleList) {
-   auto temp_dir = std::filesystem::temp_directory_path() / "ezsnmp_cpp_test_custom_mibs";
+   auto temp_dir = std::filesystem::current_path() / ".ezsnmp_cpp_test_custom_mibs";
    std::filesystem::create_directories(temp_dir);
+   std::error_code perm_ec;
+   std::filesystem::permissions(temp_dir, std::filesystem::perms::owner_all,
+                                std::filesystem::perm_options::replace, perm_ec);
 
    {
       std::ofstream alpha(temp_dir / "EZSNMP-CPP-ALPHA-MIB.txt");

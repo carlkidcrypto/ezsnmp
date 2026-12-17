@@ -156,15 +156,23 @@ def collect_target_files(args: List[str]) -> List[Path]:
         ]
     )
 
+    base_dir = Path.cwd().resolve()
+
     for pattern in patterns:
+        if ".." in Path(pattern).parts:
+            raise ValueError(f"Path traversal is not allowed in pattern: {pattern!r}")
         matched = glob.glob(pattern, recursive=True)
         if not matched and os.path.isfile(pattern):
             matched = [pattern]
         for p in matched:
             resolved = Path(p).resolve()
+            if not resolved.is_relative_to(base_dir):
+                raise ValueError(
+                    f"Target path {resolved} escapes workspace directory {base_dir}"
+                )
             if resolved.is_file() and resolved not in seen:
                 seen.add(resolved)
-                targets.append(Path(p))
+                targets.append(resolved)
 
     return targets
 

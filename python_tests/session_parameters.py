@@ -1,3 +1,8 @@
+import os
+
+_TEST_PRIV_SECONDARY = os.environ.get("EZSNMP_TEST_PRIV_SECONDARY", "priv_second")
+_TEST_AUTH_SECONDARY = os.environ.get("EZSNMP_TEST_AUTH_SECONDARY", "auth_second")
+
 SESS_V1_ARGS = {
     "version": "1",
     "hostname": "localhost",
@@ -48,8 +53,8 @@ SESS_V3_SHA_AES_ARGS = {
     "security_level": "authPriv",
     "security_username": "secondary_sha_aes",
     "privacy_protocol": "AES",
-    "privacy_passphrase": "priv_second",
-    "auth_passphrase": "auth_second",
+    "privacy_passphrase": _TEST_PRIV_SECONDARY,
+    "auth_passphrase": _TEST_AUTH_SECONDARY,
     "timeout": "5",
 }
 
@@ -60,7 +65,7 @@ SESS_V3_SHA_NO_PRIV_ARGS = {
     "auth_protocol": "SHA",
     "security_level": "authNoPriv",
     "security_username": "secondary_sha_no_priv",
-    "auth_passphrase": "auth_second",
+    "auth_passphrase": _TEST_AUTH_SECONDARY,
     "timeout": "5",
 }
 

@@ -5,13 +5,17 @@ A module that contains global variables and functions that are used in the integ
 import faulthandler
 import multiprocessing
 import os
+import secrets
 import sys
 import threading
-from random import randint, uniform
 from ezsnmp.session import Session
 from os import getpid
 from threading import get_native_id
 from time import monotonic, sleep, time
+
+_SYSTEM_RNG = secrets.SystemRandom()
+_TEST_PRIV_SECONDARY = os.environ.get("EZSNMP_TEST_PRIV_SECONDARY", "priv_second")
+_TEST_AUTH_SECONDARY = os.environ.get("EZSNMP_TEST_AUTH_SECONDARY", "auth_second")
 
 SESS_V1_ARGS = {
     "version": "1",
@@ -59,8 +63,8 @@ SESS_V3_SHA_AES_ARGS = {
     "security_level": "authPriv",
     "security_username": "secondary_sha_aes",
     "privacy_protocol": "AES",
-    "privacy_passphrase": "priv_second",
-    "auth_passphrase": "auth_second",
+    "privacy_passphrase": _TEST_PRIV_SECONDARY,
+    "auth_passphrase": _TEST_AUTH_SECONDARY,
 }
 
 SESS_V3_SHA_NO_PRIV_ARGS = {
@@ -70,7 +74,7 @@ SESS_V3_SHA_NO_PRIV_ARGS = {
     "auth_protocol": "SHA",
     "security_level": "authNoPriv",
     "security_username": "secondary_sha_no_priv",
-    "auth_passphrase": "auth_second",
+    "auth_passphrase": _TEST_AUTH_SECONDARY,
 }
 
 SESS_V3_MD5_NO_PRIV_ARGS = {
@@ -136,9 +140,9 @@ def worker(request_type: str):
             break
         try:
             # Give our SNMPD server some varing breathing room...
-            sleep(uniform(0.0, 2.5))
+            sleep(_SYSTEM_RNG.uniform(0.0, 2.5))
 
-            sess_type = randint(0, len(SESS_TYPES) - 1)
+            sess_type = secrets.randbelow(len(SESS_TYPES))
             sess = Session(**SESS_TYPES[sess_type])
 
             print(
