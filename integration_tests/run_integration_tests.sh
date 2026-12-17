@@ -93,10 +93,40 @@ echo "=========================================="
 
 # --- Run file descriptor tests ---
 OVERALL_EXIT_CODE=0
+TEST_TIMEOUT_SECONDS="${EZSNMP_TEST_TIMEOUT_SECONDS:-180}"
+
+run_with_timeout() {
+	local timeout_secs="$1"
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout --kill-after=10 "${timeout_secs}" "$@"
+	elif command -v gtimeout >/dev/null 2>&1; then
+		gtimeout --kill-after=10 "${timeout_secs}" "$@"
+	else
+		python3 -c '
+import subprocess, sys
+timeout_s = float(sys.argv[1])
+cmd = sys.argv[2:]
+proc = subprocess.Popen(cmd)
+try:
+    sys.exit(proc.wait(timeout=timeout_s))
+except subprocess.TimeoutExpired:
+    print(f"ERROR: Command timed out after {timeout_s}s: {cmd}", file=sys.stderr, flush=True)
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    sys.exit(124)
+' "${timeout_secs}" "$@"
+	fi
+}
+
 echo ""
 echo "[$(date +%H:%M:%S)] Running file descriptor tests..."
 START_TIME=$(date +%s)
-python3 test_file_descriptors.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_file_descriptors.log"
+run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_file_descriptors.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_file_descriptors.log"
 TEST_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
@@ -112,7 +142,7 @@ fi
 echo ""
 echo "[$(date +%H:%M:%S)] Running concurrent failing-stderr capture tests..."
 START_TIME=$(date +%s)
-python3 test_concurrent_stderr_capture.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_concurrent_stderr_capture.log"
+run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_concurrent_stderr_capture.py "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_concurrent_stderr_capture.log"
 STDERR_TEST_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
@@ -128,7 +158,7 @@ fi
 echo ""
 echo "[$(date +%H:%M:%S)] Running SWIG/C++ performance benchmarks..."
 START_TIME=$(date +%s)
-python3 test_swig_perf.py --live-snmp --repeats 100 "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_swig_perf.log"
+run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_swig_perf.py --live-snmp --repeats 100 "$OUTPUT_DIR" 2>&1 | tee "$OUTPUT_DIR/test_swig_perf.log"
 PERF_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
@@ -146,17 +176,21 @@ echo "[$(date +%H:%M:%S)] Running SNMP get tests..."
 for i in 2 4 8 16 32; do
 	echo "  - [$(date +%H:%M:%S)] test_snmp_get.py with $i processes"
 	START_TIME=$(date +%s)
-	python3 test_snmp_get.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_get_${i}_process.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_get.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_get_${i}_process.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
-	
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+
 	echo "  - [$(date +%H:%M:%S)] test_snmp_get.py with $i threads"
 	START_TIME=$(date +%s)
-	python3 test_snmp_get.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_get_${i}_thread.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_get.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_get_${i}_thread.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP get tests"
 
@@ -169,17 +203,21 @@ echo "[$(date +%H:%M:%S)] Running SNMP walk tests..."
 for i in 2 4 8 16 32; do
 	echo "  - [$(date +%H:%M:%S)] test_snmp_walk.py with $i processes"
 	START_TIME=$(date +%s)
-	python3 test_snmp_walk.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_walk_${i}_process.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_walk.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_walk_${i}_process.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
-	
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+
 	echo "  - [$(date +%H:%M:%S)] test_snmp_walk.py with $i threads"
 	START_TIME=$(date +%s)
-	python3 test_snmp_walk.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_walk_${i}_thread.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_walk.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_walk_${i}_thread.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP walk tests"
 
@@ -192,17 +230,21 @@ echo "[$(date +%H:%M:%S)] Running SNMP bulkwalk tests..."
 for i in 2 4 8 16 32; do
 	echo "  - [$(date +%H:%M:%S)] test_snmp_bulkwalk.py with $i processes"
 	START_TIME=$(date +%s)
-	python3 test_snmp_bulkwalk.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_bulkwalk_${i}_process.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_bulkwalk.py "$i" process 2>&1 | tee "$OUTPUT_DIR/test_snmp_bulkwalk_${i}_process.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
-	
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+
 	echo "  - [$(date +%H:%M:%S)] test_snmp_bulkwalk.py with $i threads"
 	START_TIME=$(date +%s)
-	python3 test_snmp_bulkwalk.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_bulkwalk_${i}_thread.log"
+	run_with_timeout "$TEST_TIMEOUT_SECONDS" python3 test_snmp_bulkwalk.py "$i" thread 2>&1 | tee "$OUTPUT_DIR/test_snmp_bulkwalk_${i}_thread.log"
+	STEP_RC=${PIPESTATUS[0]}
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
-	echo "    Completed in ${DURATION}s"
+	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
+	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP bulkwalk tests"
 

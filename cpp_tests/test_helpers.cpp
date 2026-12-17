@@ -1086,3 +1086,39 @@ TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
    EXPECT_EQ(unexpected_failures.load(), 0);
    EXPECT_EQ(success_count.load(), kNumThreads * kIterationsPerThread);
 }
+
+#ifndef _WIN32
+namespace {
+int g_leaked_stderr_dup_fd = -1;
+
+void optproc_dup_stderr(int, char* const*, int) {
+   // Simulate a concurrent thread or child process inheriting/duplicating
+   // STDERR_FILENO while StderrCaptureGuard has redirected fd 2 to a pipe.
+   if (g_leaked_stderr_dup_fd < 0) {
+      g_leaked_stderr_dup_fd = dup(STDERR_FILENO);
+   }
+}
+} // namespace
+
+TEST_F(EzsnmpParseArgsTest, LeakedStderrDupDoesNotDeadlockParseArgs) {
+   g_leaked_stderr_dup_fd = -1;
+   netsnmp_session session{};
+   int argc = 0;
+   auto argv = create_argv({"-C", "x", "-v", "2c", "-c", "public", "localhost"}, argc);
+
+   // Without non-blocking poll() + stop flag in StderrCaptureGuard, this call
+   // would deadlock forever in m_reader.join() waiting for EOF on the pipe.
+   try {
+      (void)ezsnmp_parse_args(argc, argv.get(), &session, "C:", optproc_dup_stderr, "");
+   } catch (ParseErrorBase const&) {
+      // Either success or ParseErrorBase is acceptable; the invariant is returning promptly.
+   }
+
+   int const leaked_fd = g_leaked_stderr_dup_fd;
+   g_leaked_stderr_dup_fd = -1;
+   EXPECT_GE(leaked_fd, 0);
+   if (leaked_fd >= 0) {
+      close(leaked_fd);
+   }
+}
+#endif
