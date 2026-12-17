@@ -1,6 +1,49 @@
-Last Updated: 2026-12-11 07:51:25 UTC
+Last Updated: 2026-12-16 22:45:37 UTC
 
 # Changelog
+
+<a name="v2026.12.16b0"></a>
+## [v2026.12.16b0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.10b1...v2026.12.16b0) (2026-12-16)
+
+### Changes
+
+#### Bug Fixes
+- fix(helpers): prevent stderr pipe deadlock with bounded drain thread and add std::exception handlers ([#1670](https://github.com/carlkidcrypto/ezsnmp/issues/1670))
+
+#### Code Refactoring
+- refactor(tests): split cpp_tests/test_sessionbase.cpp into focused parameterized suites ([#1669](https://github.com/carlkidcrypto/ezsnmp/issues/1669))
+
+#### Continuous Integration
+- ci(dry): bump shared-workflows to 8547acd, enable validate-repo-configs, and slim agentic workflows ([#1672](https://github.com/carlkidcrypto/ezsnmp/issues/1672))
+
+#### Documentation Updates
+- docs(analysis): update integration test history and charts ([#1681](https://github.com/carlkidcrypto/ezsnmp/issues/1681))
+- docs(analysis): update integration test history and charts ([#1664](https://github.com/carlkidcrypto/ezsnmp/issues/1664))
+- docs: add versioned documentation for v2026.12.10b1 ([#1650](https://github.com/carlkidcrypto/ezsnmp/issues/1650))
+- docs(analysis): update integration test history and charts ([#1649](https://github.com/carlkidcrypto/ezsnmp/issues/1649))
+
+#### Maintenance
+- chore(release): bump version to v2026.12.16b0 ([#1682](https://github.com/carlkidcrypto/ezsnmp/issues/1682))
+- chore(ci): bump shared-workflows SHA and DRY wheel/docker workflows ([#1680](https://github.com/carlkidcrypto/ezsnmp/issues/1680))
+- chore(sonar): include tests and release_tools in SonarCloud analysis ([#1677](https://github.com/carlkidcrypto/ezsnmp/issues/1677))
+- chore(release): migrate release_tools/release.sh to shared-workflows shim ([#1676](https://github.com/carlkidcrypto/ezsnmp/issues/1676))
+- chore(ci): migrate auto_integration_test_history and tests_cpp_native to shared-workflows ([#1675](https://github.com/carlkidcrypto/ezsnmp/issues/1675))
+- chore(dry): wave 3 — bump shared-workflows to a4fd4c8 and prune duplicated scripts ([#1673](https://github.com/carlkidcrypto/ezsnmp/issues/1673))
+- chore(dry): prune drifted local agents and shared-workflows-covered skills ([#1671](https://github.com/carlkidcrypto/ezsnmp/issues/1671))
+- chore(ci): bump carlkidcrypto/shared-workflows to ecdb36b050d7 ([#1665](https://github.com/carlkidcrypto/ezsnmp/issues/1665))
+- chore(ci): bump carlkidcrypto/os-specific-runner to v2026.12.10-beta.0 (8ff6636) ([#1653](https://github.com/carlkidcrypto/ezsnmp/issues/1653))
+- chore: update Homebrew formula for v2026.12.10b1 ([#1648](https://github.com/carlkidcrypto/ezsnmp/issues/1648))
+
+#### Performance Improvements
+- perf(docker): enable zstd registry and Buildx cache compression ([#1659](https://github.com/carlkidcrypto/ezsnmp/issues/1659))
+- perf(docker): switch Debian to slim base and drop unused CPython build deps (PR 3/4) ([#1658](https://github.com/carlkidcrypto/ezsnmp/issues/1658))
+- perf(docker): use BuildKit bind mounts for Net-SNMP, pip --no-cache-dir, and prune unused artifacts ([#1657](https://github.com/carlkidcrypto/ezsnmp/issues/1657))
+- perf(docker): replace CPython source builds with uv python install across all 5 test images ([#1655](https://github.com/carlkidcrypto/ezsnmp/issues/1655))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1647](https://github.com/carlkidcrypto/ezsnmp/issues/1647))
+
+---
 
 <a name="v2026.12.10b1"></a>
 ## [v2026.12.10b1](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.10b0...v2026.12.10b1) (2026-12-10)
