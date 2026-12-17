@@ -49,8 +49,10 @@ jobs:
           MAX_PRS: ${{ github.event.inputs.max_prs || '1000' }}
         run: |
           set -o pipefail
+          set +e
           python .github/scripts/analyze_valgrind_pr_history.py | tee valgrind-pr-history-console.log
           exit_code=${PIPESTATUS[0]}
+          set -e
           # Exit code 1 means leak records were found (valid report result, not a workflow failure).
           # Exit code 2 means a configuration or credential error — treat as a real failure.
           if [[ $exit_code -eq 1 ]]; then

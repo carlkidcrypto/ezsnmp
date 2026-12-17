@@ -49,7 +49,7 @@ fi
 
 TMP_ENGINE=$(mktemp "${TMPDIR:-/tmp}/bump_version.XXXXXX.py")
 trap 'rm -f "$TMP_ENGINE"' EXIT
-curl -fsSL \
+curl --proto '=https' --tlsv1.2 -fsSL \
     "https://raw.githubusercontent.com/carlkidcrypto/shared-workflows/${SHARED_WORKFLOWS_SHA}/scripts/bump_version.py" \
     -o "$TMP_ENGINE"
 python3 "$TMP_ENGINE" --repo-root "$REPO_ROOT" "$@"
