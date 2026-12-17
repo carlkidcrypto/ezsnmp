@@ -486,7 +486,7 @@ class StderrCaptureGuard {
       if (m_active) {
          m_active = false;
          restore_stderr_fd();
-         m_stop_requested.store(true, std::memory_order_release);
+         m_stop_requested.store(true);
       }
       if (m_reader.joinable()) {
          m_reader.join();
@@ -528,7 +528,7 @@ class StderrCaptureGuard {
             // If restore_stderr_fd() already ran and no bytes remain buffered,
             // exit promptly even if another thread or spawned child inherited a
             // duplicate of the pipe write end (preventing an infinite join deadlock).
-            if (m_stop_requested.load(std::memory_order_acquire)) {
+            if (m_stop_requested.load()) {
                break;
             }
             struct pollfd pfd{};

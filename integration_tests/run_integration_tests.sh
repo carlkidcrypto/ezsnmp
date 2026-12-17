@@ -181,7 +181,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 
 	echo "  - [$(date +%H:%M:%S)] test_snmp_get.py with $i threads"
 	START_TIME=$(date +%s)
@@ -190,7 +190,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP get tests"
 
@@ -208,7 +208,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 
 	echo "  - [$(date +%H:%M:%S)] test_snmp_walk.py with $i threads"
 	START_TIME=$(date +%s)
@@ -217,7 +217,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP walk tests"
 
@@ -235,7 +235,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 
 	echo "  - [$(date +%H:%M:%S)] test_snmp_bulkwalk.py with $i threads"
 	START_TIME=$(date +%s)
@@ -244,7 +244,7 @@ for i in 2 4 8 16 32; do
 	END_TIME=$(date +%s)
 	DURATION=$((END_TIME - START_TIME))
 	echo "    Completed in ${DURATION}s (rc=${STEP_RC})"
-	[ "$STEP_RC" -ne 0 ] && OVERALL_EXIT_CODE=1
+	[[ "$STEP_RC" -ne 0 ]] && OVERALL_EXIT_CODE=1
 done
 echo "[$(date +%H:%M:%S)] COMPLETED: SNMP bulkwalk tests"
 
