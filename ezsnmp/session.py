@@ -56,6 +56,30 @@ class Session(SessionBase):
         print_timeticks_numerically: bool = False,
         print_hex_strings: bool = False,
         set_max_repeaters_to_num: Union[str, int] = "10",
+        print_oid_suffix_only: bool = False,
+        print_oid_module_name: bool = False,
+        print_oid_ucd_style: bool = False,
+        print_ascii_strings: bool = False,
+        print_leading_zero_hex: bool = False,
+        print_hex_text: bool = False,
+        dont_breakdown_oids: bool = False,
+        escape_quotes_in_indexes: bool = False,
+        extended_index_format: bool = False,
+        dont_print_units: bool = False,
+        output_precision: str = "",
+        regex_oid_matching: bool = False,
+        ignore_display_hints: bool = False,
+        dont_check_range: bool = False,
+        random_access_oid: bool = False,
+        read_ucd_style_oid: bool = False,
+        oid_suffix: str = "",
+        oid_prefix: str = "",
+        non_repeaters: Union[str, int] = "",
+        walk_dont_check_lexicographic: bool = False,
+        walk_include_requested: bool = False,
+        walk_dont_get_requested: bool = False,
+        walk_end_oid: str = "",
+        dont_fix_pdus: bool = False,
     ):
         """Initialize the Session object with NetSNMP session parameters.
 
@@ -117,6 +141,54 @@ class Session(SessionBase):
         :type print_hex_strings: bool
         :param set_max_repeaters_to_num: The maximum number of repeaters for GETBULK PDUs. Defaults to 10. Only applies to :meth:`bulk_get` and :meth:`bulk_walk`.
         :type set_max_repeaters_to_num: Union[str, int]
+        :param print_oid_suffix_only: Print only the last symbolic OID element (``-O s``).
+        :type print_oid_suffix_only: bool
+        :param print_oid_module_name: Print module name plus last symbolic element (``-O S``).
+        :type print_oid_module_name: bool
+        :param print_oid_ucd_style: Print OIDs in UCD-style (``-O u``).
+        :type print_oid_ucd_style: bool
+        :param print_ascii_strings: Print strings as ASCII (``-O a``).
+        :type print_ascii_strings: bool
+        :param print_leading_zero_hex: Print leading zeroes in hex strings (``-O 0``).
+        :type print_leading_zero_hex: bool
+        :param print_hex_text: Print ASCII text alongside hex output (``-O T``).
+        :type print_hex_text: bool
+        :param dont_breakdown_oids: Disable OID index breakdown (``-O b``).
+        :type dont_breakdown_oids: bool
+        :param escape_quotes_in_indexes: Escape quotes in string indexes (``-O E``).
+        :type escape_quotes_in_indexes: bool
+        :param extended_index_format: Print indexes in bracketed extended format (``-O X``).
+        :type extended_index_format: bool
+        :param dont_print_units: Suppress MIB units in output (``-O U``).
+        :type dont_print_units: bool
+        :param output_precision: Net-SNMP precision fragment for float/double output (``-O p``), e.g. ``".2"`` (complete printf formats like ``"%.2f"`` are automatically normalized).
+        :type output_precision: str
+        :param regex_oid_matching: Enable regex OID matching (``-I b``).
+        :type regex_oid_matching: bool
+        :param ignore_display_hints: Ignore MIB DISPLAY-HINTs on input (``-I h``).
+        :type ignore_display_hints: bool
+        :param dont_check_range: Disable range checks on input values (``-I r``).
+        :type dont_check_range: bool
+        :param random_access_oid: Enable random-access OID lookup (``-I R``).
+        :type random_access_oid: bool
+        :param read_ucd_style_oid: Read OIDs relative to UCD default prefix (``-I u``).
+        :type read_ucd_style_oid: bool
+        :param oid_suffix: Suffix to append to input OIDs (``-I s``).
+        :type oid_suffix: str
+        :param oid_prefix: Prefix to prepend to input OIDs (``-I S``).
+        :type oid_prefix: str
+        :param non_repeaters: Non-repeaters for GETBULK PDUs (``-C n``).
+        :type non_repeaters: Union[str, int]
+        :param walk_dont_check_lexicographic: Disable lexicographical OID checks during walks (``-C c``).
+        :type walk_dont_check_lexicographic: bool
+        :param walk_include_requested: Include requested OID in walk results (``-C i``).
+        :type walk_include_requested: bool
+        :param walk_dont_get_requested: Skip GET fallback when walk returns nothing (``-C I``).
+        :type walk_dont_get_requested: bool
+        :param walk_end_oid: OID at which to stop walking (``-C E``).
+        :type walk_end_oid: str
+        :param dont_fix_pdus: Disable PDU error fixing on GET/GETNEXT (``-C f``).
+        :type dont_fix_pdus: bool
 
         """
 
@@ -153,6 +225,30 @@ class Session(SessionBase):
             print_timeticks_numerically,
             print_hex_strings,
             "",  # Set to empty string here. We will set it in the bulk methods.
+            print_oid_suffix_only,
+            print_oid_module_name,
+            print_oid_ucd_style,
+            print_ascii_strings,
+            print_leading_zero_hex,
+            print_hex_text,
+            dont_breakdown_oids,
+            escape_quotes_in_indexes,
+            extended_index_format,
+            dont_print_units,
+            output_precision,
+            regex_oid_matching,
+            ignore_display_hints,
+            dont_check_range,
+            random_access_oid,
+            read_ucd_style_oid,
+            oid_suffix,
+            oid_prefix,
+            str(non_repeaters),
+            walk_dont_check_lexicographic,
+            walk_include_requested,
+            walk_dont_get_requested,
+            walk_end_oid,
+            dont_fix_pdus,
         )
 
         # Track the closed state for __del__ and multiple closes
