@@ -25,17 +25,17 @@ RUN dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ gcc-toolset-13-binu
 # Set gcc-toolset-13 PATH persistently for non-login shells
 ENV PATH="/opt/rh/gcc-toolset-13/root/usr/bin:$PATH"
 
-# Copy and build NetSNMP 5.10.rc1 from cache
-RUN --mount=type=bind,source=docker/cache/net-snmp-5.10.rc1.tar.gz,target=/tmp/net-snmp-5.10.rc1.tar.gz \
+# Copy and build NetSNMP 5.10.rc2 from cache
+RUN --mount=type=bind,source=docker/cache/net-snmp-5.10.rc2.tar.gz,target=/tmp/net-snmp-5.10.rc2.tar.gz \
     cd /tmp && \
-    tar -xzf /tmp/net-snmp-5.10.rc1.tar.gz && \
-    cd net-snmp-5.10.rc1 && \
+    tar -xzf /tmp/net-snmp-5.10.rc2.tar.gz && \
+    cd net-snmp-5.10.rc2 && \
     ./configure --prefix=/usr --enable-shared --disable-embedded-perl --without-perl-modules --disable-manuals --disable-scripts --with-mib-modules="mibII/system_mib mibII/sysORTable snmpv3mibs notification notification-log-mib" && \
     make -j$(nproc) && \
     make install && \
     ldconfig && \
     cd /tmp && \
-    rm -rf net-snmp-5.10.rc1 && \
+    rm -rf net-snmp-5.10.rc2 && \
     net-snmp-config --version
 
 # Install uv and pre-built Python versions (replaces source builds for smaller images and faster builds)
