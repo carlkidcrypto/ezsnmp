@@ -659,8 +659,16 @@ def test_prepare_netsnmp_source_reuses_existing_valid_tree(tmp_path, monkeypatch
     resolved = prepare_netsnmp_source.ensure_netsnmp_source()
     assert resolved == vendored.resolve()
 
-    assert prepare_netsnmp_source._resolve_safe_tag("v5.10.rc1")[0] == "v5.10.rc1"
-    assert prepare_netsnmp_source._resolve_safe_tag("5.10.rc1")[0] == "v5.10.rc1"
+    assert (
+        prepare_netsnmp_source._resolve_safe_tag(prepare_netsnmp_source.NETSNMP_TAG)[0]
+        == prepare_netsnmp_source.NETSNMP_TAG
+    )
+    assert (
+        prepare_netsnmp_source._resolve_safe_tag(
+            prepare_netsnmp_source.NETSNMP_VERSION
+        )[0]
+        == prepare_netsnmp_source.NETSNMP_TAG
+    )
     with pytest.raises(ValueError, match="Unsupported Net-SNMP tag"):
         prepare_netsnmp_source._resolve_safe_tag("--upload-pack=evil")
     with pytest.raises(ValueError, match="must remain within repository root"):
