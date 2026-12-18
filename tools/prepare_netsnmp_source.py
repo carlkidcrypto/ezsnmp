@@ -16,13 +16,13 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NETSNMP_REPO_URL = "https://github.com/net-snmp/net-snmp.git"
-NETSNMP_VERSION = "5.10.rc1"
+NETSNMP_VERSION = "5.10.rc2"
 NETSNMP_TAG = f"v{NETSNMP_VERSION}"
 NETSNMP_ARCHIVE_URL = (
     f"https://github.com/net-snmp/net-snmp/archive/refs/tags/{NETSNMP_TAG}.tar.gz"
 )
 NETSNMP_EXPECTED_SHA256 = (
-    "009cbda7879b1c75cee01df9f4eab2797df47c6c5f90b70aed3e51dce89d8e76"
+    "9718da8edfd2091eded0da63a113e376aca6eacbd3a5765f05003a996a5f9180"
 )
 ALLOWED_TAGS: dict[str, tuple[str, str, str]] = {
     NETSNMP_TAG: (NETSNMP_TAG, NETSNMP_VERSION, NETSNMP_EXPECTED_SHA256),
