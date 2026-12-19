@@ -50,7 +50,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_INCLUDE_PRERELEASE: ${{ inputs.include_prerelease }}
         run: |
-          args=(--github-output "${GITHUB_OUTPUT}")
+          args=(--github-output)
           if [ -n "${INPUT_VERSION}" ]; then
             args+=(--version "${INPUT_VERSION}")
           fi

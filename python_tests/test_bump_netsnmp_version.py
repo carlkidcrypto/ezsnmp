@@ -147,3 +147,59 @@ def test_update_all_pins_updates_every_target_file(tmp_path: Path) -> None:
 def test_compute_url_sha256_rejects_unexpected_url() -> None:
     with pytest.raises(ValueError, match="Refusing unexpected archive URL"):
         bumper.compute_url_sha256("https://example.com/evil.tar.gz")
+
+
+def test_write_github_output_appends_key_values(tmp_path: Path) -> None:
+    out_file = tmp_path / "github_output.txt"
+    bumper.write_github_output(out_file, {"foo": "bar", "update_needed": "true"})
+    content = out_file.read_text(encoding="utf-8")
+    assert "foo=bar\n" in content
+    assert "update_needed=true\n" in content
+
+
+def test_main_github_output_uses_env_var(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prep = tmp_path / "tools" / "prepare_netsnmp_source.py"
+    prep.parent.mkdir(parents=True, exist_ok=True)
+    prep.write_text('NETSNMP_VERSION = "5.10.rc1"\n', encoding="utf-8")
+
+    out_file = tmp_path / "gh_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+
+    rc = bumper.main(
+        [
+            "--repo-root",
+            str(tmp_path),
+            "--version",
+            "5.10.rc2",
+            "--github-output",
+        ]
+    )
+    assert rc == 0
+    content = out_file.read_text(encoding="utf-8")
+    assert "current_version=5.10.rc1\n" in content
+    assert "target_version=5.10.rc2\n" in content
+    assert "target_tag=v5.10.rc2\n" in content
+    assert "update_needed=true\n" in content
+
+
+def test_main_github_output_errors_without_env_var(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prep = tmp_path / "tools" / "prepare_netsnmp_source.py"
+    prep.parent.mkdir(parents=True, exist_ok=True)
+    prep.write_text('NETSNMP_VERSION = "5.10.rc1"\n', encoding="utf-8")
+
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+
+    rc = bumper.main(
+        [
+            "--repo-root",
+            str(tmp_path),
+            "--version",
+            "5.10.rc2",
+            "--github-output",
+        ]
+    )
+    assert rc == 2

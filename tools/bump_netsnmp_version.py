@@ -363,7 +363,8 @@ def regenerate_patches(repo_root: Path, track: tuple[int, int]) -> None:
 
 
 def write_github_output(output_path: Path, values: dict[str, str]) -> None:
-    with output_path.open("a", encoding="utf-8") as fh:
+    resolved = output_path.resolve()
+    with resolved.open("a", encoding="utf-8") as fh:
         for key, val in values.items():
             fh.write(f"{key}={val}\n")
 
@@ -405,9 +406,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--github-output",
-        type=Path,
-        default=None,
-        help="Optional GITHUB_OUTPUT file path to write workflow outputs.",
+        action="store_true",
+        help="Write workflow outputs to the GITHUB_OUTPUT environment file.",
     )
     parser.add_argument(
         "--json",
@@ -477,9 +477,16 @@ def main(argv: list[str] | None = None) -> int:
         summary["zip_sha256"] = zip_sha256
         summary["changed_files"] = changed
 
-    if args.github_output is not None:
+    if args.github_output:
+        github_output_env = os.environ.get("GITHUB_OUTPUT", "").strip()
+        if not github_output_env:
+            print(
+                "ERROR: --github-output was requested but GITHUB_OUTPUT is not set",
+                file=sys.stderr,
+            )
+            return 2
         write_github_output(
-            args.github_output,
+            Path(github_output_env),
             {
                 "current_version": str(summary["current_version"]),
                 "target_version": str(summary["target_version"]),
