@@ -8,7 +8,7 @@ ezsnmp benefits from thoughtful AI-assisted development, but contributors must m
 
 .. note::
 
-   Shared ecosystem agents, skills, and reusable workflows are maintained centrally; see `.github/README.md <.github/README.md>`_ for details and `.github/copilot-instructions.md <.github/copilot-instructions.md>`_ for Copilot instructions.
+   Shared ecosystem agents, skills, and reusable workflows are maintained centrally; see `.github/AI_TOOLING.md <.github/AI_TOOLING.md>`_ for details and `.github/copilot-instructions.md <.github/copilot-instructions.md>`_ for Copilot instructions.
 
 ----
 
