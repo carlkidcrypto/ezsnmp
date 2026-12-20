@@ -1,0 +1,10 @@
+# LeakSanitizer (LSan) suppression file for known upstream Net-SNMP allocations.
+# See https://github.com/carlkidcrypto/ezsnmp/issues/1519 for upstream tclist leak tracking.
+#
+# Usage:
+#   LSAN_OPTIONS="suppressions=$(pwd)/cpp_tests/lsan.supp" meson test -C cpp_tests/build-asan
+
+# Known upstream Net-SNMP library global / init_snmp allocations
+leak:libnetsnmp
+leak:init_snmp
+leak:netsnmp_tdomain_init
