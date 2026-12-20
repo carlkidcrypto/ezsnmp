@@ -1,4 +1,4 @@
-project('ezsnmp_tests', 'cpp', version: '2026.12.16b0', default_options: ['cpp_std=c++17', 'b_coverage=true'])
+project('ezsnmp_tests', 'cpp', version: '2026.12.19', default_options: ['cpp_std=c++17', 'b_coverage=true'])
 
 # Find required dependencies
 gtest_dep = dependency('gtest', main: true)
@@ -392,13 +392,19 @@ test_helpers_session_perror_shim = executable(
     dependencies: common_deps
 )
 
-test_helpers_branches_shim = executable(
-    'test_helpers_branches_shim',
-    ['test_helpers_branches_shim.cpp'],
-    objects: ezsnmp_shared_objs.extract_objects(common_shim_sources),
-    include_directories: include_dirs,
-    dependencies: common_deps
-)
+# test_helpers_branches_shim interposes calloc()/strdup(), which conflicts with
+# ASan's allocator interceptors when compiling with -Db_sanitize=address.
+enable_allocator_interposition_shims = get_option('b_sanitize') == 'none'
+
+if enable_allocator_interposition_shims
+    test_helpers_branches_shim = executable(
+        'test_helpers_branches_shim',
+        ['test_helpers_branches_shim.cpp'],
+        objects: ezsnmp_shared_objs.extract_objects(common_shim_sources),
+        include_directories: include_dirs,
+        dependencies: common_deps
+    )
+endif
 
 test_helpers_single_sess_perror_shim = executable(
     'test_helpers_single_sess_perror_shim',
@@ -565,7 +571,9 @@ test('snmpbulkwalk_shim_test', test_snmpbulkwalk_shim, env: test_env, is_paralle
 test('snmpbulkwalk_null_shim_test', test_snmpbulkwalk_null_shim, env: test_env, is_parallel: tests_is_parallel)
 test('exceptionsbase_test', test_exceptionsbase, env: test_env, is_parallel: tests_is_parallel)
 test('helpers_session_perror_shim_test', test_helpers_session_perror_shim, env: test_env, is_parallel: tests_is_parallel)
-test('helpers_branches_shim_test', test_helpers_branches_shim, env: test_env, is_parallel: tests_is_parallel)
+if enable_allocator_interposition_shims
+    test('helpers_branches_shim_test', test_helpers_branches_shim, env: test_env, is_parallel: tests_is_parallel)
+endif
 test('helpers_single_sess_perror_shim_test', test_helpers_single_sess_perror_shim, env: test_env, is_parallel: tests_is_parallel)
 test('helpers_snmp_perror_shim_test', test_helpers_snmp_perror_shim, env: test_env, is_parallel: tests_is_parallel)
 test('helpers_connection_error_variants_shim_test', test_helpers_connection_error_variants_shim, env: test_env, is_parallel: tests_is_parallel)

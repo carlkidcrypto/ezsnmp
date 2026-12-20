@@ -261,8 +261,8 @@ TEST_F(ResultConvertedValueTest, HandlesOid) {
 }
 
 TEST_F(ResultConvertedValueTest, HandlesIpAddress) {
-   auto converted = result_obj._make_converted_value("IpAddress", "172.25.10.171");
-   EXPECT_EQ(std::get<std::string>(converted), "172.25.10.171");
+   auto converted = result_obj._make_converted_value("IpAddress", "192.0.2.1");
+   EXPECT_EQ(std::get<std::string>(converted), "192.0.2.1");
 }
 
 TEST_F(ResultConvertedValueTest, HandlesInvalidInteger) {
@@ -506,9 +506,9 @@ TEST(ResultIntegrationTest, IpSystemStatsHCInReceivesCounter64) {
 
 TEST(ResultIntegrationTest, IpAddressIpAddress) {
    testResultConversion(
-       "RFC1213-MIB::ipAdEntAddr", "172.25.10.171", "IpAddress", "172.25.10.171",
-       "oid: RFC1213-MIB::ipAdEntAddr, index: 172.25.10.171, type: IpAddress, value: 172.25.10.171",
-       std::string("172.25.10.171"));
+       "RFC1213-MIB::ipAdEntAddr", "192.0.2.1", "IpAddress", "192.0.2.1",
+       "oid: RFC1213-MIB::ipAdEntAddr, index: 192.0.2.1, type: IpAddress, value: 192.0.2.1",
+       std::string("192.0.2.1"));
 }
 
 TEST(ResultIntegrationTest, TcpMaxConnNegativeInteger) {

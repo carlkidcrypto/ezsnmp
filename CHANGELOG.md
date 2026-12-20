@@ -1,6 +1,43 @@
-Last Updated: 2026-12-16 22:45:37 UTC
+Last Updated: 2026-12-20 04:40:12 UTC
 
 # Changelog
+
+<a name="v2026.12.19"></a>
+## [v2026.12.19](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.16b0...v2026.12.19) (2026-12-19)
+
+### Changes
+
+#### Bug Fixes
+- fix(docs): rename .github/README.md to .github/AI_TOOLING.md so GitHub renders root README ([#1707](https://github.com/carlkidcrypto/ezsnmp/issues/1707))
+- fix(ci): harden StderrCaptureGuard against pipe-EOF deadlocks and bound integration test timeouts ([#1692](https://github.com/carlkidcrypto/ezsnmp/issues/1692))
+- fix(sonar): resolve all 11 open SonarQube Cloud security vulnerabilities ([#1691](https://github.com/carlkidcrypto/ezsnmp/issues/1691))
+- fix(ci): disable errexit before PIPESTATUS check in valgrind_pr_history_report.yml ([#1690](https://github.com/carlkidcrypto/ezsnmp/issues/1690))
+
+#### Documentation Updates
+- docs: fix wrapped app count, Result usage comment, and RST inline literals ([#1711](https://github.com/carlkidcrypto/ezsnmp/issues/1711))
+- docs(analysis): update integration test history and charts ([#1703](https://github.com/carlkidcrypto/ezsnmp/issues/1703))
+- docs: add versioned documentation for v2026.12.16b0 ([#1688](https://github.com/carlkidcrypto/ezsnmp/issues/1688))
+- docs(analysis): update integration test history and charts ([#1687](https://github.com/carlkidcrypto/ezsnmp/issues/1687))
+
+#### Features
+- feat(ci): automate deterministic Net-SNMP upstream tag bumps ([#1697](https://github.com/carlkidcrypto/ezsnmp/issues/1697))
+
+#### Maintenance
+- chore(release): prepare stable release v2026.12.19 ([#1714](https://github.com/carlkidcrypto/ezsnmp/issues/1714))
+- chore(aw): upgrade gh-aw to v1.4.8 and recompile agentic workflows ([#1708](https://github.com/carlkidcrypto/ezsnmp/issues/1708))
+- chore(deps): bump net-snmp from 5.10.rc1 to 5.10.rc2 ([#1698](https://github.com/carlkidcrypto/ezsnmp/issues/1698))
+- chore(ci): bump shared-workflows SHA to e3c8f17 and migrate homebrew_deploy ([#1695](https://github.com/carlkidcrypto/ezsnmp/issues/1695))
+- chore(deps): bump the github-actions group with 4 updates ([#1694](https://github.com/carlkidcrypto/ezsnmp/issues/1694))w
+- chore(deps): bump the python-dependencies group with 2 updates ([#1693](https://github.com/carlkidcrypto/ezsnmp/issues/1693))
+- chore: update Homebrew formula for v2026.12.16b0 ([#1686](https://github.com/carlkidcrypto/ezsnmp/issues/1686))
+
+#### Styles
+- style: auto-format with clang-format ([#1717](https://github.com/carlkidcrypto/ezsnmp/issues/1717))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1685](https://github.com/carlkidcrypto/ezsnmp/issues/1685))
+
+---
 
 <a name="v2026.12.16b0"></a>
 ## [v2026.12.16b0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.10b1...v2026.12.16b0) (2026-12-16)

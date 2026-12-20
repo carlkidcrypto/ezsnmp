@@ -51,17 +51,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 # --- Handle Previous Logs ---
-if [ ${PRESERVE_LOGS} -eq 1 ]; then
+if [[ ${PRESERVE_LOGS} -eq 1 ]]; then
 	# Check if there are any existing test_results directories to preserve
 	HAS_LOGS=0
 	if compgen -G "test_results_*/" > /dev/null; then
 		HAS_LOGS=1
 	fi
 	
-	if [ ${HAS_LOGS} -eq 1 ]; then
+	if [[ ${HAS_LOGS} -eq 1 ]]; then
 		echo "Preserving previous logs..."
 		for dir in test_results_*; do
-			if [ -d "$dir" ]; then
+			if [[ -d "$dir" ]]; then
 				# Extract timestamp from directory name
 				OLD_TIMESTAMP=$(echo "$dir" | sed 's/test_results_//')
 				# Create new directory name with previous_results prefix
@@ -131,7 +131,7 @@ TEST_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 
-if [ "$TEST_EXIT_CODE" -eq 0 ]; then
+if [[ "$TEST_EXIT_CODE" -eq 0 ]]; then
 	printf '[%s] PASS: File descriptor tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
 	printf '[%s] FAIL: File descriptor tests failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$TEST_EXIT_CODE" "$DURATION"
@@ -147,7 +147,7 @@ STDERR_TEST_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 
-if [ "$STDERR_TEST_EXIT_CODE" -eq 0 ]; then
+if [[ "$STDERR_TEST_EXIT_CODE" -eq 0 ]]; then
 	printf '[%s] PASS: Concurrent failing-stderr capture tests completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
 	printf '[%s] FAIL: Concurrent failing-stderr capture tests failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$STDERR_TEST_EXIT_CODE" "$DURATION"
@@ -163,7 +163,7 @@ PERF_EXIT_CODE=${PIPESTATUS[0]}
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 
-if [ "$PERF_EXIT_CODE" -eq 0 ]; then
+if [[ "$PERF_EXIT_CODE" -eq 0 ]]; then
 	printf '[%s] PASS: SWIG/C++ performance benchmarks completed successfully (%ds)\n' "$(date +%H:%M:%S)" "$DURATION"
 else
 	printf '[%s] FAIL: SWIG/C++ performance benchmarks failed with exit code %d (%ds)\n' "$(date +%H:%M:%S)" "$PERF_EXIT_CODE" "$DURATION"

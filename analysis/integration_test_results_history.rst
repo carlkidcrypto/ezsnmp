@@ -4,23 +4,23 @@ Integration Test Results History
 This report aggregates every currently recoverable successful PR comment tagged with
 ``<!-- integration-test-summary -->``.
 
-**Report generated:** ``2026-12-16T22:48:57Z``
+**Report generated:** ``2026-12-20T04:49:56Z``
 
 Notes
 -----
 
 * GitHub updates these PR comments in place, so older successful run bodies are overwritten.
-* Accessible successful comment summaries found: ``220``.
+* Accessible successful comment summaries found: ``234``.
 * ``Unavailable`` in the status CSV means the older comment body did not expose a file-descriptor status line.
 
 Dataset
 -------
 
-* Comments analyzed: ``220``
-* Newest PR update in sample: ``2026-12-16T08:27:50Z``
+* Comments analyzed: ``234``
+* Newest PR update in sample: ``2026-12-20T04:13:53Z``
 * Oldest PR update in sample: ``2026-01-18T23:13:24Z``
-* Performance rows parsed: ``5658`` (152 comments with tabular performance data)
-* File descriptor rows parsed: ``15288`` (138 comments with tabular FD data)
+* Performance rows parsed: ``6078`` (161 comments with tabular performance data)
+* File descriptor rows parsed: ``16660`` (147 comments with tabular FD data)
 
 CSV files
 ---------

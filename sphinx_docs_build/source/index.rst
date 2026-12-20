@@ -137,8 +137,8 @@ something like this:
 
 
 If you have import issues like what's below, try reinstalling the package forcing a build from source.
-First remove any lingering folders like `build/` or `ezsnmp.egg-info/`.
-Then run the same command that is shown above `pip install --force-reinstall --no-binary :all: ezsnmp`.
+First remove any lingering folders like ``build/`` or ``ezsnmp.egg-info/``.
+Then run the same command that is shown above: ``pip install --force-reinstall --no-binary :all: ezsnmp``.
 
 .. code-block:: python
 
@@ -183,8 +183,8 @@ are planning on requesting multiple pieces of SNMP data from a source.
     # Perform an SNMP walk
     system_items = session.walk('system')
 
-    # Each returned item can be used normally as its related type (str or int)
-    # but also has several extended attributes with SNMP-specific information
+    # Each returned item is a Result object with oid, index, type, value (str),
+    # and converted_value (typed Python int, float, str, or bytes) attributes
     for item in system_items:
         print('{}.{} {} = {}'.format(
             item.oid, item.index, item.type, item.value
