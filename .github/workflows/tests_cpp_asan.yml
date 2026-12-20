@@ -42,6 +42,7 @@ jobs:
             meson \
             ninja-build \
             pkg-config \
+            snmp \
             snmpd \
             snmp-mibs-downloader
           sudo download-mibs
@@ -49,9 +50,20 @@ jobs:
           sudo bash ./tools/prepare_linux_netsnmp.sh
           echo "PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
-      - name: Start test snmpd
+      - name: Start SNMP daemon
         run: |
-          bash ./docker/start_snmpd.sh || true
+          SNMPD=$(command -v snmpd)
+          "$SNMPD" -C -c configs/snmpd.conf -r -Le -m ALL
+          for attempt in $(seq 1 15); do
+            if snmpget -v2c -c public -t 1 -r 0 udp:127.0.0.1:11161 .1.3.6.1.2.1.1.1.0 >/dev/null 2>&1; then
+              break
+            fi
+            if [ "$attempt" -eq 15 ]; then
+              echo "SNMP daemon did not become ready on 127.0.0.1:11161" >&2
+              exit 1
+            fi
+            sleep 1
+          done
 
       - name: Configure Meson with ASan + UBSan
         run: |
