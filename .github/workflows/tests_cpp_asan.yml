@@ -1,0 +1,76 @@
+---
+# POC workflow: compile and execute the C++17 GoogleTest suite with
+# AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan).
+# Tracks https://github.com/carlkidcrypto/ezsnmp/issues/1719
+name: C++ Sanitizer Tests (ASan + UBSan)
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/tests_cpp_asan.yml'
+      - 'cpp_tests/**'
+      - 'ezsnmp/**/*.cpp'
+      - 'ezsnmp/**/*.h'
+      - 'build_utils.py'
+      - 'setup.py'
+
+permissions:
+  contents: read
+
+jobs:
+  asan-ubsan-cpp-tests:
+    name: C++ Tests (ASan + UBSan / ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v5
+
+      - name: Install build & test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libgtest-dev \
+            libssl-dev \
+            meson \
+            ninja-build \
+            pkg-config \
+            snmpd \
+            snmp-mibs-downloader
+          sudo download-mibs
+          sudo apt-get purge -y libsnmp-dev || true
+          sudo bash ./tools/prepare_linux_netsnmp.sh
+          echo "PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
+
+      - name: Start test snmpd
+        run: |
+          bash ./docker/start_snmpd.sh || true
+
+      - name: Configure Meson with ASan + UBSan
+        run: |
+          meson setup cpp_tests/build-asan cpp_tests \
+            -Db_sanitize=address,undefined \
+            -Db_coverage=false \
+            -Dbuildtype=debugoptimized
+
+      - name: Build C++ test suite with ASan + UBSan
+        run: |
+          ninja -C cpp_tests/build-asan
+
+      - name: Run C++ test suite under ASan + UBSan
+        env:
+          ASAN_OPTIONS: >-
+            detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: >-
+            print_stacktrace=1:halt_on_error=1
+          LSAN_OPTIONS: >-
+            suppressions=${{ github.workspace }}/cpp_tests/lsan.supp
+        run: |
+          meson test -C cpp_tests/build-asan --print-errorlogs
