@@ -477,105 +477,60 @@ TEST_F(SnmpUsmShimTest, TestOidExceedsMaxLenThrows) {
    EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
 }
 
+namespace {
+std::vector<std::string> make_v3_usm_args(std::vector<std::string> prefix,
+                                          std::string const &user,
+                                          std::string const &level,
+                                          std::string const &auth_proto,
+                                          std::string const &auth_pass,
+                                          std::string const &priv_proto,
+                                          std::string const &priv_pass,
+                                          std::vector<std::string> const &tail) {
+   std::vector<std::string> out = std::move(prefix);
+   std::vector<std::string> common = {"-v", "3",  "-e",  "800000020109840301",
+                                      "-E", "800000020109840301", "-u", user, "-l", level};
+   out.insert(out.end(), common.begin(), common.end());
+   if (!auth_proto.empty()) {
+      out.push_back("-a");
+      out.push_back(auth_proto);
+      out.push_back("-A");
+      out.push_back(auth_pass);
+   }
+   if (!priv_proto.empty()) {
+      out.push_back("-x");
+      out.push_back(priv_proto);
+      out.push_back("-X");
+      out.push_back(priv_pass);
+   }
+   out.insert(out.end(), {"-r", "0", "-t", "0.05", "localhost:11161"});
+   out.insert(out.end(), tail.begin(), tail.end());
+   return out;
+}
+} // namespace
+
 TEST_F(SnmpUsmShimTest, TestPasswdVariantsAndErrors) {
+   std::vector<std::string> const kKeyChanged = {"SNMPv3 Key(s) successfully changed."};
+
    // Own key (no user arg), MD5 + AES
-   std::vector<std::string> args = {"-v",
-                                    "3",
-                                    "-e",
-                                    "800000020109840301",
-                                    "-E",
-                                    "800000020109840301",
-                                    "-u",
-                                    "initial_md5_aes",
-                                    "-l",
-                                    "authPriv",
-                                    "-a",
-                                    "MD5",
-                                    "-A",
-                                    "auth_pass",
-                                    "-x",
-                                    "AES",
-                                    "-X",
-                                    "priv_pass",
-                                    "-r",
-                                    "0",
-                                    "-t",
-                                    "0.05",
-                                    "localhost:11161",
-                                    "passwd",
-                                    "oldpass123",
-                                    "newpass123"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   auto args = make_v3_usm_args({}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                                "priv_pass", {"passwd", "oldpass123", "newpass123"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // -Ca only with target user
-   args = {"-Ca",
-           "-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           "newpass123",
-           "targetu"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   args = make_v3_usm_args({"-Ca"}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass", {"passwd", "oldpass123", "newpass123", "targetu"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // -Cx only with target user
    args[0] = "-Cx";
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // -Ck localized keys (valid hex)
-   args = {"-Ck",
-           "-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "0x0123456789abcdef0123456789abcdef",
-           "0xfedcba9876543210fedcba9876543210",
-           "targetu"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   args = make_v3_usm_args({"-Ck"}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass",
+                           {"passwd", "0x0123456789abcdef0123456789abcdef",
+                            "0xfedcba9876543210fedcba9876543210", "targetu"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // -Ck bad old hex
    args[25] = "0xZZZZZZZZZZZZZZ";
@@ -587,67 +542,16 @@ TEST_F(SnmpUsmShimTest, TestPasswdVariantsAndErrors) {
    EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
 
    // SHA + AES128 (oldkulpriv_len > properlength truncation branch)
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "secondary_sha_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "SHA",
-           "-A",
-           "auth_second",
-           "-x",
-           "AES",
-           "-X",
-           "priv_second",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           "newpass123"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   args = make_v3_usm_args({}, "secondary_sha_aes", "authPriv", "SHA", "auth_second", "AES",
+                           "priv_second", {"passwd", "oldpass123", "newpass123"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // -Ck with short 8-byte localized key + MD5 + AES (oldkulpriv_len < properlength ->
    // netsnmp_extend_kul)
-   args = {"-Ck",
-           "-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "0x0123456789abcdef",
-           "0xfedcba9876543210",
-           "targetu"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   args = make_v3_usm_args({"-Ck"}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass",
+                           {"passwd", "0x0123456789abcdef", "0xfedcba9876543210", "targetu"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // No securityName (v2c)
    args = {"-v",         "2c",        "-c",   "public",          "-r",
@@ -656,168 +560,33 @@ TEST_F(SnmpUsmShimTest, TestPasswdVariantsAndErrors) {
    EXPECT_THROW(snmpusm(args, "shim"), ParseErrorBase);
 
    // No priv proto (authNoPriv)
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_no_priv",
-           "-l",
-           "authNoPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           "newpass123"};
+   args = make_v3_usm_args({}, "initial_md5_no_priv", "authNoPriv", "MD5", "auth_pass", "", "",
+                           {"passwd", "oldpass123", "newpass123"});
    EXPECT_THROW(snmpusm(args, "shim"), ParseErrorBase);
 
    // No auth proto (noAuthNoPriv) -> hits default auth proto branch before priv proto check
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_no_priv",
-           "-l",
-           "noAuthNoPriv",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           "newpass123"};
+   args = make_v3_usm_args({}, "initial_md5_no_priv", "noAuthNoPriv", "", "", "", "",
+                           {"passwd", "oldpass123", "newpass123"});
    EXPECT_THROW(snmpusm(args, "shim"), ParseErrorBase);
 
    // MD5 + DES (hits USM_CREATE_USER_PRIV_DES branch)
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_des",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "DES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           "newpass123"};
-   EXPECT_EQ(snmpusm(args, "shim"),
-             std::vector<std::string>({"SNMPv3 Key(s) successfully changed."}));
+   args = make_v3_usm_args({}, "initial_md5_des", "authPriv", "MD5", "auth_pass", "DES",
+                           "priv_pass", {"passwd", "oldpass123", "newpass123"});
+   EXPECT_EQ(snmpusm(args, "shim"), kKeyChanged);
 
    // Empty oldpass -> generate_Ku fails for old Ku
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "",
-           "newpass123"};
+   args = make_v3_usm_args({}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass", {"passwd", "", "newpass123"});
    EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
 
    // Empty newpass -> generate_Ku fails for new Ku
-   args = {"-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "oldpass123",
-           ""};
+   args = make_v3_usm_args({}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass", {"passwd", "oldpass123", ""});
    EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
 
    // -Ck with mismatched localized key lengths -> encode_keychange fails for auth and priv
-   args = {"-Ca",
-           "-Ck",
-           "-v",
-           "3",
-           "-e",
-           "800000020109840301",
-           "-E",
-           "800000020109840301",
-           "-u",
-           "initial_md5_aes",
-           "-l",
-           "authPriv",
-           "-a",
-           "MD5",
-           "-A",
-           "auth_pass",
-           "-x",
-           "AES",
-           "-X",
-           "priv_pass",
-           "-r",
-           "0",
-           "-t",
-           "0.05",
-           "localhost:11161",
-           "passwd",
-           "0x1234",
-           "0x56789abc"};
+   args = make_v3_usm_args({"-Ca", "-Ck"}, "initial_md5_aes", "authPriv", "MD5", "auth_pass", "AES",
+                           "priv_pass", {"passwd", "0x1234", "0x56789abc"});
    EXPECT_THROW(snmpusm(args, "shim"), GenericErrorBase);
 
    args[0] = "-Cx";

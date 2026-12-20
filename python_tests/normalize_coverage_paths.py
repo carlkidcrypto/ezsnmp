@@ -15,21 +15,12 @@ so Codecov and other reporting tools correctly attribute line coverage
 to the repository source files.
 """
 
-import glob
-import os
+import fnmatch
 import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Tuple
-
-# Pattern matching installed site-packages, dist-packages, or renamed ezsnmp directories
-_RE_SITE_PACKAGES = re.compile(
-    r"^(?:.*?[/\\])?(?:site-packages|dist-packages)[/\\]ezsnmp[/\\](.*)$"
-)
-_RE_SHADOW_EZSNMP = re.compile(r"^(?:.*?[/\\])?_ezsnmp[/\\](.*)$")
-_RE_NESTED_EZSNMP = re.compile(r"^(?:.*?[/\\])?ezsnmp[/\\]ezsnmp[/\\](.*)$")
-_RE_ABSOLUTE_EZSNMP = re.compile(r"^(?:[A-Za-z]:[/\\]|/|\\).*?[/\\]ezsnmp[/\\](.*)$")
 
 
 def normalize_filename(filename: str) -> str:
@@ -48,9 +39,12 @@ def normalize_filename(filename: str) -> str:
         return "ezsnmp/" + normalized.split("_ezsnmp/", 1)[1]
 
     # Check for site-packages / dist-packages
-    m = _RE_SITE_PACKAGES.match(normalized)
-    if m:
-        return f"ezsnmp/{m.group(1)}"
+    for marker in ("/site-packages/ezsnmp/", "/dist-packages/ezsnmp/"):
+        if marker in normalized:
+            return "ezsnmp/" + normalized.split(marker)[-1]
+    for prefix in ("site-packages/ezsnmp/", "dist-packages/ezsnmp/"):
+        if normalized.startswith(prefix):
+            return "ezsnmp/" + normalized[len(prefix) :]
 
     # Check for any path containing /ezsnmp/ (e.g. /home/runner/work/ezsnmp/ezsnmp/ezsnmp/session.py)
     if "/ezsnmp/" in normalized:
@@ -136,6 +130,22 @@ def normalize_coverage_file(file_path: Path) -> bool:
         return False
 
 
+def _matches_pattern(rel_posix: str, pattern: str) -> bool:
+    """Return True if a workspace-relative POSIX path matches a glob or exact path."""
+    norm = pattern.replace("\\", "/").lstrip("./")
+    if not norm:
+        return False
+    if rel_posix == norm:
+        return True
+    if norm.startswith("**/"):
+        sub = norm[3:]
+        if fnmatch.fnmatch(rel_posix, sub) or fnmatch.fnmatch(
+            rel_posix.rsplit("/", 1)[-1], sub
+        ):
+            return True
+    return fnmatch.fnmatch(rel_posix, norm)
+
+
 def collect_target_files(args: List[str]) -> List[Path]:
     """Collect unique target XML files from arguments or default globs.
 
@@ -158,21 +168,31 @@ def collect_target_files(args: List[str]) -> List[Path]:
 
     base_dir = Path.cwd().resolve()
 
+    validated_patterns: List[str] = []
     for pattern in patterns:
-        if ".." in Path(pattern).parts:
+        p_obj = Path(pattern)
+        if ".." in p_obj.parts:
             raise ValueError(f"Path traversal is not allowed in pattern: {pattern!r}")
-        matched = glob.glob(pattern, recursive=True)
-        if not matched and os.path.isfile(pattern):
-            matched = [pattern]
-        for p in matched:
-            resolved = Path(p).resolve()
-            if not resolved.is_relative_to(base_dir):
+        if p_obj.is_absolute():
+            resolved_arg = p_obj.resolve()
+            if not resolved_arg.is_relative_to(base_dir):
                 raise ValueError(
-                    f"Target path {resolved} escapes workspace directory {base_dir}"
+                    f"Target path {resolved_arg} escapes workspace directory {base_dir}"
                 )
-            if resolved.is_file() and resolved not in seen:
-                seen.add(resolved)
-                targets.append(resolved)
+            validated_patterns.append(resolved_arg.relative_to(base_dir).as_posix())
+        else:
+            validated_patterns.append(pattern)
+
+    all_xml = sorted(p.resolve() for p in base_dir.rglob("*.xml") if p.is_file())
+
+    for pattern in validated_patterns:
+        for candidate in all_xml:
+            if not candidate.is_relative_to(base_dir):
+                continue
+            rel_posix = candidate.relative_to(base_dir).as_posix()
+            if _matches_pattern(rel_posix, pattern) and candidate not in seen:
+                seen.add(candidate)
+                targets.append(candidate)
 
     return targets
 
@@ -192,7 +212,7 @@ def main() -> int:
             success += 1
 
     print(f"Finished: normalized {success}/{len(files)} coverage file(s).")
-    return 0
+    return 0 if success == len(files) else 1
 
 
 if __name__ == "__main__":

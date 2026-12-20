@@ -2,8 +2,8 @@
 #include <net-snmp/net-snmp-config.h>
 #include <net-snmp/net-snmp-includes.h>
 
-#include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "exceptionsbase.h"
@@ -48,7 +48,8 @@ void add_sysor_row(netsnmp_pdu *pdu,
    if (include_descr) {
       oid descr_oid[] = {1, 3, 6, 1, 2, 1, 1, 9, 1, 3, index_val};
       snmp_varlist_add_variable(&pdu->variables, descr_oid, OID_LENGTH(descr_oid), ASN_OCTET_STR,
-                                reinterpret_cast<u_char const *>(descr), std::strlen(descr));
+                                reinterpret_cast<u_char const *>(descr),
+                                std::string_view(descr).size());
    }
 
    oid up_oid[] = {1, 3, 6, 1, 2, 1, 1, 9, 1, 4, index_val};
@@ -124,13 +125,13 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
 
       case TableShimMode::GETBULK_DUPLICATE_OID: {
          oid descr_oid[] = {1, 3, 6, 1, 2, 1, 1, 9, 1, 3, 1};
-         char const *descr = "dup";
+         std::string_view const descr = "dup";
          snmp_varlist_add_variable(&resp->variables, descr_oid, OID_LENGTH(descr_oid),
-                                   ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr),
-                                   std::strlen(descr));
+                                   ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr.data()),
+                                   descr.size());
          snmp_varlist_add_variable(&resp->variables, descr_oid, OID_LENGTH(descr_oid),
-                                   ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr),
-                                   std::strlen(descr));
+                                   ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr.data()),
+                                   descr.size());
          break;
       }
 
@@ -167,10 +168,10 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
             snmp_varlist_add_variable(&resp->variables, id_oid, OID_LENGTH(id_oid), ASN_OBJECT_ID,
                                       reinterpret_cast<u_char *>(id_val), sizeof(id_val));
             oid descr_oid[] = {1, 3, 6, 1, 2, 1, 1, 9, 1, 3, 2};
-            char const *descr = "SparseRow2";
+            std::string_view const descr = "SparseRow2";
             snmp_varlist_add_variable(&resp->variables, descr_oid, OID_LENGTH(descr_oid),
-                                      ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr),
-                                      std::strlen(descr));
+                                      ASN_OCTET_STR, reinterpret_cast<u_char const *>(descr.data()),
+                                      descr.size());
             oid up_oid[] = {1, 3, 6, 1, 2, 1, 1, 9, 1, 4, 2};
             long up_val = 200;
             snmp_varlist_add_variable(&resp->variables, up_oid, OID_LENGTH(up_oid), ASN_TIMETICKS,
