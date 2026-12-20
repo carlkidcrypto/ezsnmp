@@ -553,6 +553,61 @@ def ensure_netsnmp_5_10_configuration(cfg, repo_root=None):
 # ---------------------------------------------------------------------------
 
 
+_ALLOWED_SANITIZERS = frozenset({"address", "undefined", "leak", "thread"})
+
+
+def resolve_sanitizer_flags(
+    platform_name: str,
+    env: dict[str, str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Return opt-in (compile_args, link_args) for compile-time sanitizers.
+
+    Controlled by:
+      - ``EZSNMP_SANITIZERS``: comma-separated list (e.g. ``address``, ``address,undefined``)
+      - ``EZSNMP_ENABLE_ASAN``: truthy shorthand (``1``, ``true``, ``yes``, ``on``) for ``address``
+    """
+    source_env = os.environ if env is None else env
+    raw = (source_env.get("EZSNMP_SANITIZERS") or "").strip()
+    if not raw:
+        enable_asan = (source_env.get("EZSNMP_ENABLE_ASAN") or "").strip().lower()
+        if enable_asan in ("1", "true", "yes", "on"):
+            raw = "address"
+        else:
+            return [], []
+
+    tokens: list[str] = []
+    for part in raw.split(","):
+        token = part.strip().lower()
+        if not token:
+            continue
+        if token not in _ALLOWED_SANITIZERS:
+            raise ValueError(
+                f"Unsupported sanitizer {token!r} in EZSNMP_SANITIZERS={raw!r}. "
+                f"Allowed values: {', '.join(sorted(_ALLOWED_SANITIZERS))}."
+            )
+        if token not in tokens:
+            tokens.append(token)
+
+    if not tokens:
+        return [], []
+
+    if platform_name == "win32":
+        unsupported = [t for t in tokens if t != "address"]
+        if unsupported:
+            raise ValueError(
+                f"MSVC only supports 'address' sanitizer; unsupported: {', '.join(unsupported)}."
+            )
+        return ["/fsanitize=address", "/Zi"], []
+
+    joined = ",".join(tokens)
+    san_compile = [f"-fsanitize={joined}", "-fno-omit-frame-pointer", "-g"]
+    san_link = [f"-fsanitize={joined}"]
+    if platform_name.startswith("linux") and "address" in tokens:
+        san_compile.append("-shared-libasan")
+        san_link.append("-shared-libasan")
+    return san_compile, san_link
+
+
 def gather_build_configuration():
     basedir = None
     in_tree = False
@@ -768,6 +823,14 @@ def gather_build_configuration():
         *openssl_library_dirs,
         *(directory for directory in libdirs if directory not in openssl_library_dirs),
     ]
+
+    san_compile_args, san_link_args = resolve_sanitizer_flags(platform)
+    for flag in san_compile_args:
+        if flag not in compile_args:
+            compile_args.append(flag)
+    for flag in san_link_args:
+        if flag not in link_args:
+            link_args.append(flag)
 
     return {
         "basedir": basedir,
