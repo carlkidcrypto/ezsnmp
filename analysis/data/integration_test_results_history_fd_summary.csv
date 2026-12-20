@@ -1,99 +1,99 @@
 Session,Operation,Mode,Runs,Leak warnings,Mean FD leak,Avg Exec (s),Avg Avg/Call (s)
-DIRECT_API,netsnmp_parse_error,close,24,0,0.0,0.156917,0.015699
-DIRECT_API,netsnmp_snmpbulkget,close,24,0,0.0,0.159583,0.015961
-DIRECT_API,netsnmp_snmpbulkwalk,close,24,0,0.0,0.164417,0.016449
-DIRECT_API,netsnmp_snmpdf,close,24,0,0.0,0.196042,0.019594
-DIRECT_API,netsnmp_snmpget,close,24,0,0.0,0.159667,0.015971
-DIRECT_API,netsnmp_snmpgetnext,close,24,0,0.0,0.159917,0.01599
-DIRECT_API,netsnmp_snmpstatus,close,24,0,0.0,0.166625,0.016677
-DIRECT_API,netsnmp_snmptable,close,24,0,0.0,0.163708,0.016369
-DIRECT_API,netsnmp_snmptranslate,close,24,0,0.0,0.155833,0.015586
-DIRECT_API,netsnmp_snmpwalk,close,24,0,0.0,0.19075,0.019074
-DIRECT_API,session_ctx_get,close,24,0,0.0,0.159417,0.015938
-DIRECT_API,session_parse_error,close,24,0,0.0,0.157292,0.015725
-DIRECT_API,sessionbase_direct_close,close,24,0,0.0,0.145708,0.014565
-DIRECT_API,sessionbase_parse_error,close,24,0,0.0,0.141208,0.014122
-V1,bulk_get,close,178,0,0.0,0.046264,0.00132
-V1,bulk_get,no close,178,0,0.0,0.046073,0.001345
-V1,bulk_walk,close,178,0,0.0,0.047118,0.001319
-V1,bulk_walk,no close,178,0,0.0,0.048365,0.001336
-V1,get,close,178,0,0.0,2.66591,0.062085
-V1,get,no close,178,0,0.0,2.780848,0.067986
-V1,get_next,close,178,0,0.0,2.67064,0.062135
-V1,get_next,no close,178,0,0.0,2.655056,0.062021
-V1,set,close,178,0,0.0,0.167573,0.008841
-V1,set,no close,178,0,0.0,0.169669,0.00903
-V1,walk,close,178,0,0.0,2.742888,0.064265
-V1,walk,no close,178,0,0.0,2.741978,0.064311
-V2,bulk_get,close,178,0,0.0,2.645011,0.061976
-V2,bulk_get,no close,178,0,0.0,2.609551,0.061589
-V2,bulk_walk,close,178,0,0.0,2.635011,0.061999
-V2,bulk_walk,no close,178,0,0.0,2.645876,0.062082
-V2,get,close,178,0,0.0,2.667376,0.062143
-V2,get,no close,178,0,0.0,2.663118,0.062018
-V2,get_next,close,178,0,0.0,2.639045,0.061846
-V2,get_next,no close,178,0,0.0,2.653629,0.062026
-V2,set,close,178,0,0.0,0.169365,0.008968
-V2,set,no close,178,0,0.0,0.166045,0.008995
-V2,walk,close,178,0,0.0,2.706337,0.063849
-V2,walk,no close,178,0,0.0,2.712972,0.063901
-V3_MD5_AES,bulk_get,close,178,0,0.0,2.904893,0.067841
-V3_MD5_AES,bulk_get,no close,178,0,0.0,2.890051,0.067613
-V3_MD5_AES,bulk_walk,close,178,0,0.0,2.941612,0.068311
-V3_MD5_AES,bulk_walk,no close,178,0,0.0,2.918848,0.068144
-V3_MD5_AES,get,close,178,0,0.0,2.940326,0.067937
-V3_MD5_AES,get,no close,178,0,0.0,2.967927,0.068285
-V3_MD5_AES,get_next,close,178,0,0.0,2.905629,0.067648
-V3_MD5_AES,get_next,no close,178,0,0.0,2.922528,0.067881
-V3_MD5_AES,set,close,178,0,0.0,0.747331,0.020619
-V3_MD5_AES,set,no close,178,0,0.0,0.744045,0.020649
-V3_MD5_AES,walk,close,178,0,0.0,2.996399,0.070393
-V3_MD5_AES,walk,no close,178,0,0.0,2.991961,0.070447
-V3_MD5_DES,bulk_get,close,178,0,0.0,2.909848,0.067741
-V3_MD5_DES,bulk_get,no close,178,0,0.0,2.914292,0.067786
-V3_MD5_DES,bulk_walk,close,178,0,0.0,2.924,0.068077
-V3_MD5_DES,bulk_walk,no close,178,0,0.0,2.932096,0.068211
-V3_MD5_DES,get,close,178,0,0.0,2.909073,0.067498
-V3_MD5_DES,get,no close,178,0,0.0,2.90732,0.06754
-V3_MD5_DES,get_next,close,178,0,0.0,2.892219,0.067453
-V3_MD5_DES,get_next,no close,178,0,0.0,2.905916,0.067553
-V3_MD5_DES,set,close,178,0,0.0,0.753978,0.02068
-V3_MD5_DES,set,no close,178,0,0.0,0.751022,0.020676
-V3_MD5_DES,walk,close,178,0,0.0,3.013135,0.070437
-V3_MD5_DES,walk,no close,178,0,0.0,3.008635,0.070406
-V3_MD5_NO_PRIV,bulk_get,close,178,0,0.0,2.747966,0.064734
-V3_MD5_NO_PRIV,bulk_get,no close,178,0,0.0,2.750219,0.064699
-V3_MD5_NO_PRIV,bulk_walk,close,178,0,0.0,2.743601,0.064724
-V3_MD5_NO_PRIV,bulk_walk,no close,178,0,0.0,2.75064,0.064847
-V3_MD5_NO_PRIV,get,close,178,0,0.0,2.735225,0.064402
-V3_MD5_NO_PRIV,get,no close,178,0,0.0,2.756275,0.064528
-V3_MD5_NO_PRIV,get_next,close,178,0,0.0,2.727612,0.06429
-V3_MD5_NO_PRIV,get_next,no close,178,0,0.0,2.743579,0.064472
-V3_MD5_NO_PRIV,set,close,178,0,0.0,0.454792,0.014652
-V3_MD5_NO_PRIV,set,no close,178,0,0.0,0.45268,0.014722
-V3_MD5_NO_PRIV,walk,close,178,0,0.0,2.831899,0.067024
-V3_MD5_NO_PRIV,walk,no close,178,0,0.0,2.845876,0.067186
-V3_SHA_AES,bulk_get,close,178,0,0.0,2.816062,0.065993
-V3_SHA_AES,bulk_get,no close,178,0,0.0,2.823388,0.066082
-V3_SHA_AES,bulk_walk,close,178,0,0.0,2.835747,0.066392
-V3_SHA_AES,bulk_walk,no close,178,0,0.0,2.836287,0.066496
-V3_SHA_AES,get,close,178,0,0.0,2.825629,0.066041
-V3_SHA_AES,get,no close,178,0,0.0,2.849893,0.066288
-V3_SHA_AES,get_next,close,178,0,0.0,2.827331,0.066055
-V3_SHA_AES,get_next,no close,178,0,0.0,2.818326,0.065976
-V3_SHA_AES,set,close,178,0,0.0,0.561691,0.017044
-V3_SHA_AES,set,no close,178,0,0.0,0.552247,0.017023
-V3_SHA_AES,walk,close,178,0,0.0,2.92136,0.068872
-V3_SHA_AES,walk,no close,178,0,0.0,2.924388,0.068939
-V3_SHA_NO_PRIV,bulk_get,close,178,0,0.0,2.710011,0.063756
-V3_SHA_NO_PRIV,bulk_get,no close,178,0,0.0,2.718236,0.063895
-V3_SHA_NO_PRIV,bulk_walk,close,178,0,0.0,2.725944,0.06406
-V3_SHA_NO_PRIV,bulk_walk,no close,178,0,0.0,2.721534,0.064051
-V3_SHA_NO_PRIV,get,close,178,0,0.0,2.708809,0.063764
-V3_SHA_NO_PRIV,get,no close,178,0,0.0,2.743663,0.064026
-V3_SHA_NO_PRIV,get_next,close,178,0,0.0,2.691084,0.063557
-V3_SHA_NO_PRIV,get_next,no close,178,0,0.0,2.698989,0.063627
-V3_SHA_NO_PRIV,set,close,178,0,0.0,0.367264,0.013029
-V3_SHA_NO_PRIV,set,no close,178,0,0.0,0.364348,0.01305
-V3_SHA_NO_PRIV,walk,close,178,0,0.0,2.799213,0.066286
-V3_SHA_NO_PRIV,walk,no close,178,0,0.0,2.792713,0.066261
+DIRECT_API,netsnmp_parse_error,close,32,0,0.0,0.157594,0.015765
+DIRECT_API,netsnmp_snmpbulkget,close,32,0,0.0,0.160219,0.016025
+DIRECT_API,netsnmp_snmpbulkwalk,close,32,0,0.0,0.164656,0.016467
+DIRECT_API,netsnmp_snmpdf,close,32,0,0.0,0.195312,0.019524
+DIRECT_API,netsnmp_snmpget,close,32,0,0.0,0.159812,0.015987
+DIRECT_API,netsnmp_snmpgetnext,close,32,0,0.0,0.160469,0.016047
+DIRECT_API,netsnmp_snmpstatus,close,32,0,0.0,0.167094,0.016719
+DIRECT_API,netsnmp_snmptable,close,32,0,0.0,0.163906,0.016388
+DIRECT_API,netsnmp_snmptranslate,close,32,0,0.0,0.156594,0.015663
+DIRECT_API,netsnmp_snmpwalk,close,32,0,0.0,0.1905,0.019047
+DIRECT_API,session_ctx_get,close,32,0,0.0,0.15975,0.015971
+DIRECT_API,session_parse_error,close,32,0,0.0,0.157188,0.015719
+DIRECT_API,sessionbase_direct_close,close,32,0,0.0,0.149469,0.014942
+DIRECT_API,sessionbase_parse_error,close,32,0,0.0,0.145906,0.014589
+V1,bulk_get,close,186,0,0.0,0.045457,0.001381
+V1,bulk_get,no close,186,0,0.0,0.045296,0.001408
+V1,bulk_walk,close,186,0,0.0,0.04629,0.001382
+V1,bulk_walk,no close,186,0,0.0,0.04743,0.001394
+V1,get,close,186,0,0.0,2.558285,0.060119
+V1,get,no close,186,0,0.0,2.672532,0.066191
+V1,get_next,close,186,0,0.0,2.562973,0.060183
+V1,get_next,no close,186,0,0.0,2.548027,0.06007
+V1,set,close,186,0,0.0,0.168688,0.009294
+V1,set,no close,186,0,0.0,0.170801,0.009485
+V1,walk,close,186,0,0.0,2.633355,0.062344
+V1,walk,no close,186,0,0.0,2.632452,0.062385
+V2,bulk_get,close,186,0,0.0,2.53836,0.060022
+V2,bulk_get,no close,186,0,0.0,2.504382,0.059646
+V2,bulk_walk,close,186,0,0.0,2.528914,0.060056
+V2,bulk_walk,no close,186,0,0.0,2.539296,0.060134
+V2,get,close,186,0,0.0,2.559726,0.060177
+V2,get,no close,186,0,0.0,2.555581,0.060051
+V2,get_next,close,186,0,0.0,2.532704,0.059903
+V2,get_next,no close,186,0,0.0,2.546548,0.060065
+V2,set,close,186,0,0.0,0.171409,0.009515
+V2,set,no close,186,0,0.0,0.167296,0.009448
+V2,walk,close,186,0,0.0,2.598177,0.061927
+V2,walk,no close,186,0,0.0,2.604618,0.061986
+V3_MD5_AES,bulk_get,close,186,0,0.0,2.790441,0.065971
+V3_MD5_AES,bulk_get,no close,186,0,0.0,2.776097,0.065739
+V3_MD5_AES,bulk_walk,close,186,0,0.0,2.825602,0.066424
+V3_MD5_AES,bulk_walk,no close,186,0,0.0,2.803812,0.066264
+V3_MD5_AES,get,close,186,0,0.0,2.824215,0.06605
+V3_MD5_AES,get,no close,186,0,0.0,2.850597,0.066381
+V3_MD5_AES,get_next,close,186,0,0.0,2.790892,0.065762
+V3_MD5_AES,get_next,no close,186,0,0.0,2.807108,0.065989
+V3_MD5_AES,set,close,186,0,0.0,0.729339,0.021146
+V3_MD5_AES,set,no close,186,0,0.0,0.726317,0.021188
+V3_MD5_AES,walk,close,186,0,0.0,2.879371,0.068551
+V3_MD5_AES,walk,no close,186,0,0.0,2.87528,0.068618
+V3_MD5_DES,bulk_get,close,186,0,0.0,2.79514,0.065873
+V3_MD5_DES,bulk_get,no close,186,0,0.0,2.799403,0.065917
+V3_MD5_DES,bulk_walk,close,186,0,0.0,2.808839,0.066209
+V3_MD5_DES,bulk_walk,no close,186,0,0.0,2.816554,0.066335
+V3_MD5_DES,get,close,186,0,0.0,2.794344,0.065634
+V3_MD5_DES,get,no close,186,0,0.0,2.792919,0.065699
+V3_MD5_DES,get_next,close,186,0,0.0,2.778177,0.065587
+V3_MD5_DES,get_next,no close,186,0,0.0,2.791296,0.065684
+V3_MD5_DES,set,close,186,0,0.0,0.736167,0.021253
+V3_MD5_DES,set,no close,186,0,0.0,0.733145,0.021229
+V3_MD5_DES,walk,close,186,0,0.0,2.895586,0.068613
+V3_MD5_DES,walk,no close,186,0,0.0,2.891392,0.068594
+V3_MD5_NO_PRIV,bulk_get,close,186,0,0.0,2.638543,0.062827
+V3_MD5_NO_PRIV,bulk_get,no close,186,0,0.0,2.640763,0.062799
+V3_MD5_NO_PRIV,bulk_walk,close,186,0,0.0,2.634452,0.062826
+V3_MD5_NO_PRIV,bulk_walk,no close,186,0,0.0,2.641215,0.062946
+V3_MD5_NO_PRIV,get,close,186,0,0.0,2.626204,0.062494
+V3_MD5_NO_PRIV,get,no close,186,0,0.0,2.646392,0.062619
+V3_MD5_NO_PRIV,get_next,close,186,0,0.0,2.618957,0.062392
+V3_MD5_NO_PRIV,get_next,no close,186,0,0.0,2.634118,0.062553
+V3_MD5_NO_PRIV,set,close,186,0,0.0,0.446683,0.015167
+V3_MD5_NO_PRIV,set,no close,186,0,0.0,0.444495,0.015218
+V3_MD5_NO_PRIV,walk,close,186,0,0.0,2.72028,0.065159
+V3_MD5_NO_PRIV,walk,no close,186,0,0.0,2.733817,0.065331
+V3_SHA_AES,bulk_get,close,186,0,0.0,2.704694,0.064131
+V3_SHA_AES,bulk_get,no close,186,0,0.0,2.711672,0.064212
+V3_SHA_AES,bulk_walk,close,186,0,0.0,2.723672,0.064526
+V3_SHA_AES,bulk_walk,no close,186,0,0.0,2.724156,0.064622
+V3_SHA_AES,get,close,186,0,0.0,2.71357,0.064149
+V3_SHA_AES,get,no close,186,0,0.0,2.736855,0.06439
+V3_SHA_AES,get_next,close,186,0,0.0,2.715323,0.064174
+V3_SHA_AES,get_next,no close,186,0,0.0,2.706699,0.064098
+V3_SHA_AES,set,close,186,0,0.0,0.550398,0.017598
+V3_SHA_AES,set,no close,186,0,0.0,0.541328,0.017574
+V3_SHA_AES,walk,close,186,0,0.0,2.807032,0.067042
+V3_SHA_AES,walk,no close,186,0,0.0,2.810005,0.067113
+V3_SHA_NO_PRIV,bulk_get,close,186,0,0.0,2.601769,0.061846
+V3_SHA_NO_PRIV,bulk_get,no close,186,0,0.0,2.609742,0.061988
+V3_SHA_NO_PRIV,bulk_walk,close,186,0,0.0,2.617333,0.062168
+V3_SHA_NO_PRIV,bulk_walk,no close,186,0,0.0,2.612968,0.062145
+V3_SHA_NO_PRIV,get,close,186,0,0.0,2.6005,0.061841
+V3_SHA_NO_PRIV,get,no close,186,0,0.0,2.633774,0.062084
+V3_SHA_NO_PRIV,get_next,close,186,0,0.0,2.583661,0.061656
+V3_SHA_NO_PRIV,get_next,no close,186,0,0.0,2.591263,0.061726
+V3_SHA_NO_PRIV,set,close,186,0,0.0,0.361892,0.013511
+V3_SHA_NO_PRIV,set,no close,186,0,0.0,0.359258,0.013546
+V3_SHA_NO_PRIV,walk,close,186,0,0.0,2.688575,0.064411
+V3_SHA_NO_PRIV,walk,no close,186,0,0.0,2.682468,0.064398
