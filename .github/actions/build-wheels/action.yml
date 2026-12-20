@@ -24,7 +24,7 @@ runs:
   using: composite
   steps:
     - name: Build wheels via shared-workflows
-      uses: carlkidcrypto/shared-workflows/actions/build-wheels@a4fd4c862d701ebca58944ad31ec99267c5dcda1
+      uses: carlkidcrypto/shared-workflows/actions/build-wheels@e3c8f17974d590acbc50a16212b2837510ea45ef
       with:
         os: ${{ inputs.os }}
         arch: ${{ inputs.arch }}
@@ -35,6 +35,6 @@ runs:
         obj-cache-dir: "ezsnmp-obj-cache"
         obj-cache-hash: ${{ hashFiles('ezsnmp/include/**', 'ezsnmp/src/**/*.cpp', 'setup.py', 'build_utils.py') }}
         prepare-windows-netsnmp: "true"
-        net-snmp-version: "5.10.rc1"
-        net-snmp-sha256: "a81b239f877910af4959c16e6c71872bd10507404d00650b7cba28df9ce0bb20"
+        net-snmp-version: "5.10.rc2"
+        net-snmp-sha256: "968893ebdc49b0b7513074b1d4ac1eede4e19a87273b06a928e2b2cc35c00954"
         macos-deployment-target-from-build-utils: "true"
