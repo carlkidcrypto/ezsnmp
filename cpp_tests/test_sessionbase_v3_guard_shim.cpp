@@ -7,6 +7,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -143,15 +144,82 @@ TEST_F(SessionBaseV3GuardShimTest, CleansCacheBeforeAndAfterException) {
    EXPECT_EQ(g_cache_removals, expected);
 }
 
+template <typename T>
+struct ThreadedTask {
+   std::future<T> future;
+   std::thread worker;
+
+   ~ThreadedTask() {
+      if (worker.joinable()) {
+         worker.join();
+      }
+   }
+
+   ThreadedTask(ThreadedTask const &) = delete;
+   ThreadedTask &operator=(ThreadedTask const &) = delete;
+   ThreadedTask(ThreadedTask &&) noexcept = default;
+   ThreadedTask &operator=(ThreadedTask &&) noexcept = default;
+
+   T get() {
+      T result = future.get();
+      if (worker.joinable()) {
+         worker.join();
+      }
+      return result;
+   }
+
+   template <typename Rep, typename Period>
+   std::future_status wait_for(std::chrono::duration<Rep, Period> const &timeout) const {
+      return future.wait_for(timeout);
+   }
+};
+
+template <>
+struct ThreadedTask<void> {
+   std::future<void> future;
+   std::thread worker;
+
+   ~ThreadedTask() {
+      if (worker.joinable()) {
+         worker.join();
+      }
+   }
+
+   ThreadedTask(ThreadedTask const &) = delete;
+   ThreadedTask &operator=(ThreadedTask const &) = delete;
+   ThreadedTask(ThreadedTask &&) noexcept = default;
+   ThreadedTask &operator=(ThreadedTask &&) noexcept = default;
+
+   void get() {
+      future.get();
+      if (worker.joinable()) {
+         worker.join();
+      }
+   }
+
+   template <typename Rep, typename Period>
+   std::future_status wait_for(std::chrono::duration<Rep, Period> const &timeout) const {
+      return future.wait_for(timeout);
+   }
+};
+
+template <typename Fn>
+auto spawn_task(Fn &&fn) {
+   using R = std::invoke_result_t<Fn>;
+   std::packaged_task<R()> task(std::forward<Fn>(fn));
+   auto fut = task.get_future();
+   return ThreadedTask<R>{std::move(fut), std::thread(std::move(task))};
+}
+
 TEST_F(SessionBaseV3GuardShimTest, SerializesConcurrentV3OperationsAndTheirCleanup) {
    SessionBase first = make_v3_session("alice", "engine-a");
    SessionBase second = make_v3_session("bob", "engine-b");
    g_get_behavior = GetBehavior::Block;
 
-   auto first_get = std::async(std::launch::async, [&first] { return first.get(".1"); });
+   auto first_get = spawn_task([&first] { return first.get(".1"); });
    ASSERT_TRUE(wait_for_first_get_or_release());
 
-   auto second_get = std::async(std::launch::async, [&second] { return second.get(".1"); });
+   auto second_get = spawn_task([&second] { return second.get(".1"); });
    {
       std::unique_lock<std::mutex> lock(g_state_mutex);
       EXPECT_FALSE(g_state_changed.wait_for(lock, std::chrono::milliseconds(100),
@@ -175,10 +243,10 @@ TEST_F(SessionBaseV3GuardShimTest, AllowsConcurrentV2Operations) {
    SessionBase second = make_v2_session(true);
    g_get_behavior = GetBehavior::Block;
 
-   auto first_get = std::async(std::launch::async, [&first] { return first.get(".1"); });
+   auto first_get = spawn_task([&first] { return first.get(".1"); });
    ASSERT_TRUE(wait_for_first_get_or_release());
 
-   auto second_get = std::async(std::launch::async, [&second] { return second.get(".1"); });
+   auto second_get = spawn_task([&second] { return second.get(".1"); });
    {
       std::unique_lock<std::mutex> lock(g_state_mutex);
       EXPECT_TRUE(g_state_changed.wait_for(lock, std::chrono::seconds(2),
@@ -199,12 +267,12 @@ TEST_F(SessionBaseV3GuardShimTest, SerializesContextEngineIdSetterAndCleanup) {
    SessionBase session = make_v3_session("alice", "engine-old");
    g_get_behavior = GetBehavior::Block;
 
-   auto get = std::async(std::launch::async, [&session] { return session.get(".1"); });
+   auto get = spawn_task([&session] { return session.get(".1"); });
    ASSERT_TRUE(wait_for_first_get_or_release());
 
    std::promise<void> setter_started;
    auto setter_started_future = setter_started.get_future();
-   auto setter = std::async(std::launch::async, [&session, &setter_started] {
+   auto setter = spawn_task([&session, &setter_started] {
       setter_started.set_value();
       session._set_context_engine_id("engine-new");
    });

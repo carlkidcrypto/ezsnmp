@@ -1037,8 +1037,8 @@ TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
    workers.reserve(kNumThreads);
    for (int t = 0; t < kNumThreads; ++t) {
       workers.emplace_back([&, t]() {
-         ready_count.fetch_add(1, std::memory_order_acq_rel);
-         while (ready_count.load(std::memory_order_acquire) < kNumThreads) {
+         ready_count.fetch_add(1);
+         while (ready_count.load() < kNumThreads) {
             std::this_thread::yield();
          }
 
@@ -1060,7 +1060,7 @@ TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
             auto argv = create_argv(args, argc);
             try {
                ezsnmp_parse_args(argc, argv.get(), &session, "", nullptr, "");
-               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+               unexpected_failures.fetch_add(1);
             } catch (ParseErrorBase const& e) {
                std::string msg(e.what());
                bool ok = (msg.find("NETSNMP_PARSE_ARGS_ERROR") != std::string::npos);
@@ -1068,12 +1068,12 @@ TEST_F(EzsnmpParseArgsTest, ConcurrentFailingStderrCallsDoNotDeadlock) {
                   ok = ok && (msg.find("...") != std::string::npos) && (msg.size() <= 9000);
                }
                if (ok) {
-                  success_count.fetch_add(1, std::memory_order_relaxed);
+                  success_count.fetch_add(1);
                } else {
-                  unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+                  unexpected_failures.fetch_add(1);
                }
             } catch (...) {
-               unexpected_failures.fetch_add(1, std::memory_order_relaxed);
+               unexpected_failures.fetch_add(1);
             }
          }
       });

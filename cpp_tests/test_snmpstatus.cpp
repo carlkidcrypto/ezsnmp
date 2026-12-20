@@ -130,9 +130,17 @@ struct ParsedRequest {
    std::vector<std::vector<uint32_t>> oids;
 };
 
+bool consume_tag(uint8_t const *buf, size_t limit, size_t &pos, uint8_t expected) {
+   if (pos >= limit || buf[pos] != expected) {
+      return false;
+   }
+   ++pos;
+   return true;
+}
+
 bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
    size_t pos = 0;
-   if (pos >= len || buf[pos++] != 0x30) {
+   if (!consume_tag(buf, len, pos, 0x30)) {
       return false;
    }
    size_t seq_len = 0;
@@ -140,7 +148,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
       return false;
    }
    // version
-   if (pos >= len || buf[pos++] != 0x02) {
+   if (!consume_tag(buf, len, pos, 0x02)) {
       return false;
    }
    size_t vlen = 0;
@@ -150,7 +158,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
    req.version_bytes.assign(buf + pos, buf + pos + vlen);
    pos += vlen;
    // community
-   if (pos >= len || buf[pos++] != 0x04) {
+   if (!consume_tag(buf, len, pos, 0x04)) {
       return false;
    }
    size_t clen = 0;
@@ -169,7 +177,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
       return false;
    }
    // request-id
-   if (pos >= len || buf[pos++] != 0x02) {
+   if (!consume_tag(buf, len, pos, 0x02)) {
       return false;
    }
    size_t rid_len = 0;
@@ -180,7 +188,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
    pos += rid_len;
    // error-status & error-index
    for (int i = 0; i < 2; ++i) {
-      if (pos >= len || buf[pos++] != 0x02) {
+      if (!consume_tag(buf, len, pos, 0x02)) {
          return false;
       }
       size_t elen = 0;
@@ -190,7 +198,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
       pos += elen;
    }
    // varbind list
-   if (pos >= len || buf[pos++] != 0x30) {
+   if (!consume_tag(buf, len, pos, 0x30)) {
       return false;
    }
    size_t vbl_len = 0;
@@ -207,7 +215,7 @@ bool parse_snmp_request(uint8_t const *buf, size_t len, ParsedRequest &req) {
          return false;
       }
       size_t vb_end = pos + vb_len;
-      if (pos >= vb_end || buf[pos++] != 0x06) {
+      if (!consume_tag(buf, vb_end, pos, 0x06)) {
          return false;
       }
       size_t oid_len = 0;

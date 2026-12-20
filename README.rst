@@ -158,7 +158,7 @@ License
 -------
 
 EzSnmp is released under the **BSD** license. Please see the
-`LICENSE <LICENSE>`_
+`LICENSE <LICENSE>`__
 file for more details.
 
 Copyright
