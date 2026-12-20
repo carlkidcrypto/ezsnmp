@@ -487,8 +487,8 @@ std::vector<std::string> make_v3_usm_args(std::vector<std::string> prefix,
                                           std::string const &priv_pass,
                                           std::vector<std::string> const &tail) {
    std::vector<std::string> out = std::move(prefix);
-   std::vector<std::string> common = {"-v", "3",  "-e",  "800000020109840301",
-                                      "-E", "800000020109840301", "-u", user, "-l", level};
+   std::vector<std::string> common = {
+       "-v", "3", "-e", "800000020109840301", "-E", "800000020109840301", "-u", user, "-l", level};
    out.insert(out.end(), common.begin(), common.end());
    if (!auth_proto.empty()) {
       out.push_back("-a");
