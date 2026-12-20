@@ -7,8 +7,8 @@ class Ezsnmp < Formula
   head "https://github.com/carlkidcrypto/ezsnmp.git", branch: "main"
 
   resource "net-snmp" do
-    url "https://github.com/net-snmp/net-snmp/archive/refs/tags/v5.10.rc1.tar.gz"
-    sha256 "009cbda7879b1c75cee01df9f4eab2797df47c6c5f90b70aed3e51dce89d8e76"
+    url "https://github.com/net-snmp/net-snmp/archive/refs/tags/v5.10.rc2.tar.gz"
+    sha256 "9718da8edfd2091eded0da63a113e376aca6eacbd3a5765f05003a996a5f9180"
   end
 
   depends_on "swig" => :build

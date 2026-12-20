@@ -209,7 +209,7 @@ generate Python ↔ C++ bindings.
 
 [BUILD-02] The build system and all CI test workflows (including Python, C++ Meson, Homebrew,
 Docker, and integration test suites) shall strictly require and link against Net-SNMP 5.10 and
-newer, pin Net-SNMP 5.10 (``v5.10.rc1``) as a shallow Git submodule at ``third_party/net-snmp``,
+newer, pin Net-SNMP 5.10 (``v5.10.rc2``) as a shallow Git submodule at ``third_party/net-snmp``,
 automatically build and statically link Net-SNMP 5.10 (PIC ``libnetsnmp.a`` with no build-tree
 ``rpath``) out-of-tree into ``third_party/net-snmp-install`` (including a ``netsnmp.pc``
 pkg-config manifest) when Net-SNMP 5.10+ is not already installed on the host (unless disabled via

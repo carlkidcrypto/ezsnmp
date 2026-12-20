@@ -21,14 +21,14 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@1713fb5e0ec5186fb3b94f9e8db228240178ba37
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@e3c8f17974d590acbc50a16212b2837510ea45ef
     with:
       target: 'pypi'
       environment-name: 'build_and_publish_to_pypi'
       use-local-wheel-action: true
       python-version: '3.14'
       third-party-repo: 'net-snmp/net-snmp'
-      third-party-ref: 'v5.10.rc1'
+      third-party-ref: 'v5.10.rc2'
       third-party-path: 'third_party/net-snmp'
       sdist-setup-cmd: 'sudo bash ./tools/prepare_linux_netsnmp.sh'
       skip-existing: false
