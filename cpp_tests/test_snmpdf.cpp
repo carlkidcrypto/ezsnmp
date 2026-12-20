@@ -124,9 +124,17 @@ bool read_oid(uint8_t const *buf, size_t len, size_t &pos, std::vector<uint32_t>
    return true;
 }
 
+bool consume_tag(uint8_t const *buf, size_t limit, size_t &pos, uint8_t expected) {
+   if (pos >= limit || buf[pos] != expected) {
+      return false;
+   }
+   ++pos;
+   return true;
+}
+
 bool decode_snmp_request(uint8_t const *buf, size_t len, MockRequest &req) {
    size_t pos = 0;
-   if (pos >= len || buf[pos++] != 0x30) {
+   if (!consume_tag(buf, len, pos, 0x30)) {
       return false;
    }
    size_t msg_len = 0;
@@ -136,7 +144,7 @@ bool decode_snmp_request(uint8_t const *buf, size_t len, MockRequest &req) {
    if (!read_integer(buf, len, pos, req.version)) {
       return false;
    }
-   if (pos >= len || buf[pos++] != 0x04) {
+   if (!consume_tag(buf, len, pos, 0x04)) {
       return false;
    }
    size_t comm_len = 0;
@@ -161,7 +169,7 @@ bool decode_snmp_request(uint8_t const *buf, size_t len, MockRequest &req) {
    if (!read_integer(buf, len, pos, err_stat) || !read_integer(buf, len, pos, err_idx)) {
       return false;
    }
-   if (pos >= len || buf[pos++] != 0x30) {
+   if (!consume_tag(buf, len, pos, 0x30)) {
       return false;
    }
    size_t vbl_len = 0;

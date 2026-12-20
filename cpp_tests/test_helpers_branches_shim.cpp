@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "helpers.h"
@@ -74,7 +75,11 @@ extern "C" char *strdup(char const *src) {
       return nullptr;
    }
 
-   size_t const length = std::strlen(src) + 1;
+   size_t length = 0;
+   while (src[length] != '\0') {
+      ++length;
+   }
+   ++length;
    auto *out = static_cast<char *>(std::malloc(length));
    if (out != nullptr) {
       // Use volatile to prevent compiler from optimizing malloc+memcpy into recursive strdup call
@@ -93,15 +98,15 @@ extern "C" int sprint_realloc_variable(u_char **buf,
                                        oid const *,
                                        size_t,
                                        netsnmp_variable_list const *) {
-   char const *text = g_force_sprint_variable_fail ? "partial" : "ok";
-   size_t const need = std::strlen(text);
+   std::string_view const text = g_force_sprint_variable_fail ? "partial" : "ok";
+   size_t const need = text.size();
 
    if (buf == nullptr || *buf == nullptr || buf_len == nullptr || *buf_len <= need ||
        out_len == nullptr) {
       return 0;
    }
 
-   std::memcpy(*buf, text, need);
+   std::memcpy(*buf, text.data(), need);
    (*buf)[need] = '\0';
    *out_len = need;
 
@@ -110,12 +115,12 @@ extern "C" int sprint_realloc_variable(u_char **buf,
 
 extern "C" struct tree *netsnmp_sprint_realloc_objid_tree(
     u_char **buf, size_t *buf_len, size_t *out_len, int, int *buf_overflow, oid const *, size_t) {
-   char const *text = "obj";
-   size_t const need = std::strlen(text);
+   constexpr std::string_view text = "obj";
+   size_t const need = text.size();
 
    if (buf != nullptr && *buf != nullptr && buf_len != nullptr && *buf_len > need &&
        out_len != nullptr) {
-      std::memcpy(*buf, text, need);
+      std::memcpy(*buf, text.data(), need);
       (*buf)[need] = '\0';
       *out_len = need;
    }
