@@ -22,10 +22,10 @@ Next you may generate the documentation as follows:
     # Install Sphinx
     # See this website for install instructions https://www.sphinx-doc.org/en/master/usage/installation.html
 
-    # Build the documentation into static HTML pages
+    # Build the documentation into static HTML pages (treat warnings as errors)
     cd sphinx_docs_build
     python3 -m pip install -r requirements.txt
-    make html
+    make html SPHINXOPTS="-W"
 
 The generated documentation will be built into the ``docs/`` directory. The current build outputs (``docs/html/``, ``docs/_static/``, etc.) are ignored by git, but versioned documentation folders are kept for historical reference.
 The documentation is automatically deployed to https://carlkidcrypto.github.io/ezsnmp/ via GitHub Actions.
@@ -239,7 +239,7 @@ To run Python tests in Docker:
 
     # Execute Python tests inside the container using pytest
     sudo docker exec -t almalinux10_netsnmp_5.10_test_container bash -c '
-      export PATH=/usr/local/bin:/opt/rh/gcc-toolset-11/root/usr/bin:/opt/rh/devtoolset-11/root/usr/bin:$PATH;
+      export PATH=/usr/local/bin:$PATH;
       export LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib64:${LD_LIBRARY_PATH:-};
       python3.14 -m venv /tmp/venv_test;
       /tmp/venv_test/bin/pip install -r /ezsnmp/python_tests/requirements.txt;
