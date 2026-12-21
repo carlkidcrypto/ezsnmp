@@ -22,6 +22,7 @@ Renamed Parameters
 - ``use_numeric`` → ``print_oids_numerically``
 - ``use_long_names`` → ``print_full_oids``
 - ``use_enums`` → ``print_enums_numerically`` (note: semantics are inverted — ``use_enums=True`` in V1 enabled named enum values; ``print_enums_numerically=True`` in V2 prints enum values as numbers instead)
+- ``engine_boots`` and ``engine_time`` → combined into ``boots_time`` (formatted as ``"BOOTS,TIME"``, e.g., ``"1,100"``)
 
 Removed Parameters
 ~~~~~~~~~~~~~~~~~~
@@ -30,8 +31,6 @@ The following parameters have been removed in V2.X.X and will be reintroduced in
 as we focus on stabilizing core functionality:
 
 - ``local_port``
-- ``engine_boots``
-- ``engine_time``
 - ``our_identity``
 - ``their_identity``
 - ``their_hostname``
@@ -113,6 +112,10 @@ The following table maps EzSnmp parameter names to their corresponding net-snmp 
        - ``-O n``
      * - ``print_timeticks_numerically``
        - ``-O t``
+     * - ``print_hex_strings``
+       - ``-O x``
+     * - ``set_max_repeaters_to_num``
+       - ``-Cr NUM``
 
 
 Migration Example
