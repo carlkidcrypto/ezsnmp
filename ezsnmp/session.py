@@ -101,9 +101,9 @@ class Session(SessionBase):
         :type retries: Union[str, int]
         :param timeout: The timeout value in seconds.
         :type timeout: Union[str, int]
-        :param load_mibs: Comma-separated string of MIB modules to load.
+        :param load_mibs: Colon-separated (semicolon-separated on Windows) string of MIB modules to load (passed to Net-SNMP ``-m``).
         :type load_mibs: str
-        :param mib_directories: Comma-separated string of directories to search for MIB files.
+        :param mib_directories: Colon-separated (semicolon-separated on Windows) string of directories to search for MIB files (passed to Net-SNMP ``-M``).
         :type mib_directories: str
         :param print_enums_numerically: Whether to print enums numerically.
         :type print_enums_numerically: bool
@@ -209,7 +209,8 @@ class Session(SessionBase):
         :type oid: str
 
         :return: A tuple of Result objects containing SNMP variable bindings. Each Result object has
-            attributes: oid (str), index (str), value (str), and type (str)
+            attributes: oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises ConnectionError: If the exception type is `ConnectionErrorBase`.
@@ -253,7 +254,8 @@ class Session(SessionBase):
             Defaults to ``None``, which is treated as an empty list.
         :type oids: Union[str, list[str], None]
         :return: A tuple of Result objects containing SNMP variable bindings. Each Result object has
-            attributes: oid (str), index (str), value (str), and type (str)
+            attributes: oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises ConnectionError: If the exception type is `ConnectionErrorBase`.
@@ -306,7 +308,8 @@ class Session(SessionBase):
             values from. Defaults to ``None``, which is treated as an empty list.
         :type oids: Union[str, list[str], None]
         :return: A tuple of Result objects containing SNMP variable bindings with attributes:
-            oid (str), index (str), value (str), and type (str)
+            oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises GenericError: If the exception type is `GenericErrorBase`.
@@ -352,7 +355,8 @@ class Session(SessionBase):
             next values from. Defaults to ``None``, which is treated as an empty list.
         :type oids: Union[str, list[str], None]
         :return: A tuple of Result objects containing SNMP variable bindings with attributes:
-            oid (str), index (str), value (str), and type (str)
+            oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises GenericError: If the exception type is `GenericErrorBase`.
@@ -396,7 +400,8 @@ class Session(SessionBase):
             values from. Defaults to ``None``, which is treated as an empty list.
         :type oids: Union[str, list[str], None]
         :return: A tuple of Result objects containing SNMP variable bindings with attributes:
-            oid (str), index (str), value (str), and type (str)
+            oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises GenericError: If the exception type is `GenericErrorBase`.
@@ -447,9 +452,10 @@ class Session(SessionBase):
             ``'x'`` for HEX STRING). For the full list see
             `snmpset(1) <https://www.net-snmp.org/docs/man/snmpset.html>`_.
             Defaults to ``None``, treated as an empty list.
-        :type oids: list
+        :type oids: Union[list[str], None]
         :return: A tuple of Result objects containing SNMP variable bindings with attributes:
-            oid (str), index (str), value (str), and type (str)
+            oid (str), index (str), value (str), converted_value (int | float | str | bytes),
+            and type (str).
         :rtype: tuple[Result]
 
         :raises GenericError: If the exception type is `GenericErrorBase`.
