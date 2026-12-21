@@ -74,9 +74,10 @@ Before submitting AI-assisted code, confirm that:
 - Code is formatted: ``black`` for Python, ``clang-format`` for C++
 - Workflow files pass ``yamllint`` and ``actionlint``
 
-Install the Python workflow linter with ``python -m pip install -r requirements.txt``.
-The official ``actionlint`` binary is managed via ``carlkidcrypto/shared-workflows``
-(``reusable_verify_syntax.yml`` / ``actions/setup-actionlint``).
+  Install the Python workflow linter with ``python -m pip install -r requirements.txt``.
+  The official ``actionlint`` binary is managed via ``carlkidcrypto/shared-workflows``
+  (``reusable_verify_syntax.yml`` / ``actions/setup-actionlint``).
+
 - Docs are updated: README.rst, Sphinx docs, and Doxygen comments
 - Code follows existing patterns in both languages
 
@@ -233,7 +234,7 @@ Ask: "I want to understand how SNMP GET requests work. Which files should I read
 AI might suggest:
 
 - Python layer: ``ezsnmp/session.py`` (Session.get method)
-- C++ layer: ``ezsnmp/src/sessionbase.cpp`` (SessionBase::get_list)
+- C++ layer: ``ezsnmp/src/sessionbase.cpp`` (SessionBase::get)
 - SWIG interface: ``ezsnmp/interface/sessionbase.i``
 
 **Understanding patterns:**
@@ -356,7 +357,7 @@ Example 3: Adding a New Session Method
     cat ezsnmp/session.py | grep -A 20 "def get"
 
     # Look at C++ implementation
-    cat ezsnmp/src/sessionbase.cpp | grep -A 30 "get_list"
+    cat ezsnmp/src/sessionbase.cpp | grep -A 30 "SessionBase::get("
 
 **Step 2 - Ask AI to draft the implementation:**
 
@@ -392,7 +393,7 @@ Example 3: Adding a New Session Method
 
     # Run full test suite
     pytest python_tests/
-    cd cpp_tests && meson test
+    cd cpp_tests && meson test -C build
 
     # Update documentation
     cd sphinx_docs_build && make html
