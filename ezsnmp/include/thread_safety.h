@@ -62,15 +62,21 @@ SessionInputOptions capture_net_snmp_input_options();
 // Apply a captured SessionInputOptions snapshot to Net-SNMP default store.
 void apply_net_snmp_input_options(SessionInputOptions const& opts) noexcept;
 
-// RAII guard that resets Net-SNMP -I input options on entry and exit (used around
-// snmp_parse_args under g_netsnmp_setup_mutex so failed parses cannot leak -I state).
+// RAII guard that locks g_netsnmp_mib_mutex (respecting the canonical
+// g_netsnmp_setup_mutex -> g_netsnmp_mib_mutex lock order) and resets Net-SNMP
+// -I input options on entry and exit. Holding g_netsnmp_mib_mutex across
+// snmp_parse_args prevents concurrent ScopedInputOptions / parse_result calls
+// from racing on netsnmp_ds_set_string() (which frees/reallocates shared DS strings).
 class InputOptionsResetGuard {
   public:
-   InputOptionsResetGuard() noexcept { reset_net_snmp_input_options(); }
+   InputOptionsResetGuard() { reset_net_snmp_input_options(); }
    ~InputOptionsResetGuard() noexcept { reset_net_snmp_input_options(); }
 
    InputOptionsResetGuard(InputOptionsResetGuard const&) = delete;
    InputOptionsResetGuard& operator=(InputOptionsResetGuard const&) = delete;
+
+  private:
+   std::lock_guard<std::mutex> m_mib_lock{g_netsnmp_mib_mutex};
 };
 
 // RAII guard that applies per-operation SessionInputOptions while holding
