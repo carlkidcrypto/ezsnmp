@@ -27,13 +27,15 @@ Repository Documentation
 **Directory READMEs**
     Each major directory contains its own README.rst:
     
+    * ``analysis/README.rst`` - Test history and performance analysis reports
     * ``cml_tests/README.rst`` - CML testing overview
     * ``cpp_tests/README.rst`` - C++ unit tests documentation
     * ``python_tests/README.rst`` - Python test suite with setup instructions
     * ``ezsnmp/README.rst`` - Source code structure and build process
+    * ``ezsnmp/patches/README.rst`` - Net-SNMP patch generation and application workflow
     * ``images/README.rst`` - Image assets documentation
     * ``integration_tests/README.rst`` - Integration test scenarios
-    * ``docker/*/README.rst`` - Docker container documentation for each platform
+    * ``docker/README.rst`` and ``docker/*/README.rst`` - Docker test suite and per-distribution container documentation
 
 Sphinx Documentation
 --------------------
@@ -52,8 +54,10 @@ The Sphinx documentation (this site) provides:
     * SWIG interface documentation
 
 **Guides**
+    * :doc:`threading-vs-multiprocessing` - Concurrency guide for threading and multiprocessing
     * :doc:`migration_guide` - Migrating from v1.x to v2.x
     * :doc:`development` - Development and contribution guide
+    * :doc:`software_requirements` - Software Requirements Specification (SRS)
 
 Building Documentation
 ======================
@@ -186,10 +190,10 @@ Before committing documentation changes, you can optionally build locally to ver
     # Build doxygen
     doxygen .doxygen
     
-    # Build sphinx
+    # Build sphinx (treating warnings as errors, matching CI)
     cd sphinx_docs_build
     make clean
-    make html
+    make html SPHINXOPTS="-W"
     
     # Check for warnings
     # Sphinx will show warnings for:
