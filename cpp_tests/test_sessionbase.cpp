@@ -15,21 +15,67 @@
 
 class SessionBaseTest : public ::testing::Test {};
 
-TEST_F(SessionBaseTest, TestGetters) {
+namespace {
+
+SessionOptions make_v3_options(std::string const& community,
+                               std::string const& auth_protocol,
+                               std::string const& auth_token,
+                               std::string const& security_engine_id,
+                               std::string const& context_engine_id,
+                               std::string const& security_level,
+                               std::string const& context,
+                               std::string const& security_username,
+                               std::string const& privacy_protocol,
+                               std::string const& priv_token) {
    SessionOptions opts;
    opts.hostname = "localhost";
    opts.port_number = "161";
    opts.version = "3";
-   opts.community = "public";
-   opts.auth_protocol = "SHA";
-   opts.auth_passphrase = "auth_pass";
-   opts.security_engine_id = "8000000001020304";
-   opts.context_engine_id = "8000000001020305";
-   opts.security_level = "authPriv";
-   opts.context = "context1";
-   opts.security_username = "username";
-   opts.privacy_protocol = "AES";
-   opts.privacy_passphrase = "priv_pass";
+   opts.community = community;
+   opts.auth_protocol = auth_protocol;
+   opts.auth_passphrase = auth_token;
+   opts.security_engine_id = security_engine_id;
+   opts.context_engine_id = context_engine_id;
+   opts.security_level = security_level;
+   opts.context = context;
+   opts.security_username = security_username;
+   opts.privacy_protocol = privacy_protocol;
+   opts.privacy_passphrase = priv_token;
+   return opts;
+}
+
+void expect_session_options(SessionBase const& session, SessionOptions const& expected) {
+   EXPECT_EQ(session._get_hostname(), expected.hostname);
+   EXPECT_EQ(session._get_port_number(), expected.port_number);
+   EXPECT_EQ(session._get_version(), expected.version);
+   EXPECT_EQ(session._get_community(), expected.community);
+   EXPECT_EQ(session._get_auth_protocol(), expected.auth_protocol);
+   EXPECT_EQ(session._get_auth_passphrase(), expected.auth_passphrase);
+   EXPECT_EQ(session._get_security_engine_id(), expected.security_engine_id);
+   EXPECT_EQ(session._get_context_engine_id(), expected.context_engine_id);
+   EXPECT_EQ(session._get_security_level(), expected.security_level);
+   EXPECT_EQ(session._get_context(), expected.context);
+   EXPECT_EQ(session._get_security_username(), expected.security_username);
+   EXPECT_EQ(session._get_privacy_protocol(), expected.privacy_protocol);
+   EXPECT_EQ(session._get_privacy_passphrase(), expected.privacy_passphrase);
+   EXPECT_EQ(session._get_boots_time(), expected.boots_time);
+   EXPECT_EQ(session._get_retries(), expected.retries);
+   EXPECT_EQ(session._get_timeout(), expected.timeout);
+   EXPECT_EQ(session._get_load_mibs(), expected.load_mibs);
+   EXPECT_EQ(session._get_mib_directories(), expected.mib_directories);
+   EXPECT_EQ(session._get_print_enums_numerically(), expected.print_enums_numerically);
+   EXPECT_EQ(session._get_print_full_oids(), expected.print_full_oids);
+   EXPECT_EQ(session._get_print_oids_numerically(), expected.print_oids_numerically);
+   EXPECT_EQ(session._get_print_timeticks_numerically(), expected.print_timeticks_numerically);
+   EXPECT_EQ(session._get_set_max_repeaters_to_num(), expected.set_max_repeaters_to_num);
+}
+
+} // namespace
+
+TEST_F(SessionBaseTest, TestGetters) {
+   SessionOptions opts =
+       make_v3_options("public", "SHA", "auth_pass", "8000000001020304", "8000000001020305",
+                       "authPriv", "context1", "username", "AES", "priv_pass");
    opts.boots_time = "1,2";
    opts.retries = "5";
    opts.timeout = "10";
@@ -43,29 +89,7 @@ TEST_F(SessionBaseTest, TestGetters) {
    opts.set_max_repeaters_to_num = "25";
    SessionBase session(opts);
 
-   EXPECT_EQ(session._get_hostname(), "localhost");
-   EXPECT_EQ(session._get_port_number(), "161");
-   EXPECT_EQ(session._get_version(), "3");
-   EXPECT_EQ(session._get_community(), "public");
-   EXPECT_EQ(session._get_auth_protocol(), "SHA");
-   EXPECT_EQ(session._get_auth_passphrase(), "auth_pass");
-   EXPECT_EQ(session._get_security_engine_id(), "8000000001020304");
-   EXPECT_EQ(session._get_context_engine_id(), "8000000001020305");
-   EXPECT_EQ(session._get_security_level(), "authPriv");
-   EXPECT_EQ(session._get_context(), "context1");
-   EXPECT_EQ(session._get_security_username(), "username");
-   EXPECT_EQ(session._get_privacy_protocol(), "AES");
-   EXPECT_EQ(session._get_privacy_passphrase(), "priv_pass");
-   EXPECT_EQ(session._get_boots_time(), "1,2");
-   EXPECT_EQ(session._get_retries(), "5");
-   EXPECT_EQ(session._get_timeout(), "10");
-   EXPECT_EQ(session._get_load_mibs(), "ALL");
-   EXPECT_EQ(session._get_mib_directories(), "/usr/share/snmp/mibs");
-   EXPECT_TRUE(session._get_print_enums_numerically());
-   EXPECT_TRUE(session._get_print_full_oids());
-   EXPECT_TRUE(session._get_print_oids_numerically());
-   EXPECT_TRUE(session._get_print_timeticks_numerically());
-   EXPECT_EQ(session._get_set_max_repeaters_to_num(), "25");
+   expect_session_options(session, opts);
 }
 
 TEST_F(SessionBaseTest, TestSetters) {
@@ -140,20 +164,8 @@ TEST_F(SessionBaseTest, TestSetters) {
 }
 
 TEST_F(SessionBaseTest, TestAllV3Parameters) {
-   SessionOptions opts;
-   opts.hostname = "localhost";
-   opts.port_number = "161";
-   opts.version = "3";
-   opts.community = "";
-   opts.auth_protocol = "SHA";
-   opts.auth_passphrase = "authpass";
-   opts.security_engine_id = "80000001";
-   opts.context_engine_id = "80000002";
-   opts.security_level = "authPriv";
-   opts.context = "mycontext";
-   opts.security_username = "myuser";
-   opts.privacy_protocol = "AES";
-   opts.privacy_passphrase = "privpass";
+   SessionOptions opts = make_v3_options("", "SHA", "authpass", "80000001", "80000002", "authPriv",
+                                         "mycontext", "myuser", "AES", "privpass");
    opts.boots_time = "1,2";
    opts.retries = "5";
    opts.timeout = "10";
@@ -195,37 +207,16 @@ TEST_F(SessionBaseTest, TestAllV3Parameters) {
 }
 
 TEST_F(SessionBaseTest, TestV3WithCommunityIgnored) {
-   SessionOptions opts;
-   opts.hostname = "localhost";
-   opts.port_number = "161";
-   opts.version = "3";
-   opts.community = "public";
-   opts.auth_protocol = "SHA";
-   opts.auth_passphrase = "authpass";
-   opts.security_level = "authPriv";
-   opts.security_username = "myuser";
-   opts.privacy_protocol = "AES";
-   opts.privacy_passphrase = "privpass";
-   SessionBase session(opts);
+   SessionBase session(make_v3_options("public", "SHA", "authpass", "", "", "authPriv", "",
+                                       "myuser", "AES", "privpass"));
 
    auto args = session._get_args();
    EXPECT_EQ(std::find(args.begin(), args.end(), "-c"), args.end());
 }
 
 TEST_F(SessionBaseTest, TestV3SettersWorkWithoutThrow) {
-   SessionOptions opts;
-   opts.hostname = "localhost";
-   opts.port_number = "161";
-   opts.version = "3";
-   opts.community = "";
-   opts.auth_protocol = "SHA";
-   opts.auth_passphrase = "authpass";
-   opts.context_engine_id = "engine123";
-   opts.security_level = "authPriv";
-   opts.security_username = "testuser";
-   opts.privacy_protocol = "AES";
-   opts.privacy_passphrase = "privpass";
-   SessionBase session(opts);
+   SessionBase session(make_v3_options("", "SHA", "authpass", "", "engine123", "authPriv", "",
+                                       "testuser", "AES", "privpass"));
    session._set_auth_protocol("MD5");
    EXPECT_EQ(session._get_auth_protocol(), "MD5");
 
@@ -244,30 +235,7 @@ TEST_F(SessionBaseTest, TestV3SettersWorkWithoutThrow) {
 // must not crash.
 TEST_F(SessionBaseTest, TestDefaultConstructedGettersDoNotCrash) {
    SessionBase session;
-
-   EXPECT_EQ(session._get_hostname(), "localhost");
-   EXPECT_EQ(session._get_port_number(), "");
-   EXPECT_EQ(session._get_version(), "3");
-   EXPECT_EQ(session._get_community(), "public");
-   EXPECT_EQ(session._get_auth_protocol(), "");
-   EXPECT_EQ(session._get_auth_passphrase(), "");
-   EXPECT_EQ(session._get_security_engine_id(), "");
-   EXPECT_EQ(session._get_context_engine_id(), "");
-   EXPECT_EQ(session._get_security_level(), "");
-   EXPECT_EQ(session._get_context(), "");
-   EXPECT_EQ(session._get_security_username(), "");
-   EXPECT_EQ(session._get_privacy_protocol(), "");
-   EXPECT_EQ(session._get_privacy_passphrase(), "");
-   EXPECT_EQ(session._get_boots_time(), "");
-   EXPECT_EQ(session._get_retries(), "3");
-   EXPECT_EQ(session._get_timeout(), "1");
-   EXPECT_EQ(session._get_load_mibs(), "");
-   EXPECT_EQ(session._get_mib_directories(), "");
-   EXPECT_FALSE(session._get_print_enums_numerically());
-   EXPECT_FALSE(session._get_print_full_oids());
-   EXPECT_FALSE(session._get_print_oids_numerically());
-   EXPECT_FALSE(session._get_print_timeticks_numerically());
-   EXPECT_EQ(session._get_set_max_repeaters_to_num(), "");
+   expect_session_options(session, SessionOptions{});
 
    auto args = session._get_args();
    EXPECT_FALSE(args.empty());

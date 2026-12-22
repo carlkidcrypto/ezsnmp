@@ -79,21 +79,30 @@ SessionOptions make_v2c_options(std::string const& retries = "3",
    return opts;
 }
 
-SessionOptions make_v3_md5_aes_options() {
+SessionOptions make_v3_options(std::string const& auth_protocol,
+                               std::string const& auth_token,
+                               std::string const& security_level,
+                               std::string const& username,
+                               std::string const& privacy_protocol,
+                               std::string const& priv_token) {
    SessionOptions opts;
    opts.hostname = "localhost";
    opts.port_number = "11161";
    opts.version = "3";
    opts.community = "";
-   opts.auth_protocol = "MD5";
-   opts.auth_passphrase = "auth_pass";
-   opts.security_level = "authPriv";
-   opts.security_username = "initial_md5_aes";
-   opts.privacy_protocol = "AES";
-   opts.privacy_passphrase = "priv_pass";
+   opts.auth_protocol = auth_protocol;
+   opts.auth_passphrase = auth_token;
+   opts.security_level = security_level;
+   opts.security_username = username;
+   opts.privacy_protocol = privacy_protocol;
+   opts.privacy_passphrase = priv_token;
    opts.retries = "3";
    opts.timeout = "5";
    return opts;
+}
+
+SessionOptions make_v3_md5_aes_options() {
+   return make_v3_options("MD5", "auth_pass", "authPriv", "initial_md5_aes", "AES", "priv_pass");
 }
 
 } // namespace
@@ -267,20 +276,8 @@ TEST_F(SessionBaseOperationsTest, GetSingleMibAndSetRoundTrip) {
 }
 
 TEST_F(SessionBaseOperationsTest, GetV3MD5DES) {
-   SessionOptions opts;
-   opts.hostname = "localhost";
-   opts.port_number = "11161";
-   opts.version = "3";
-   opts.community = "";
-   opts.auth_protocol = "MD5";
-   opts.auth_passphrase = "auth_pass";
-   opts.security_level = "authPriv";
-   opts.security_username = "initial_md5_des";
-   opts.privacy_protocol = "DES";
-   opts.privacy_passphrase = "priv_pass";
-   opts.retries = "3";
-   opts.timeout = "5";
-   SessionBase session(opts);
+   SessionBase session(
+       make_v3_options("MD5", "auth_pass", "authPriv", "initial_md5_des", "DES", "priv_pass"));
    try {
       auto result = session.get("SNMPv2-MIB::sysLocation.0");
       ASSERT_FALSE(result.empty());
@@ -323,20 +320,8 @@ class SessionBaseV3GetTest : public ::testing::TestWithParam<V3GetCase> {};
 
 TEST_P(SessionBaseV3GetTest, GetsSysLocation) {
    V3GetCase const& tc = GetParam();
-   SessionOptions opts;
-   opts.hostname = "localhost";
-   opts.port_number = "11161";
-   opts.version = "3";
-   opts.community = "";
-   opts.auth_protocol = "SHA";
-   opts.auth_passphrase = "auth_second";
-   opts.security_level = tc.security_level;
-   opts.security_username = tc.username;
-   opts.privacy_protocol = tc.privacy_protocol;
-   opts.privacy_passphrase = tc.privacy_passphrase;
-   opts.retries = "3";
-   opts.timeout = "5";
-   SessionBase session(opts);
+   SessionBase session(make_v3_options("SHA", "auth_second", tc.security_level, tc.username,
+                                       tc.privacy_protocol, tc.privacy_passphrase));
    auto result = session.get("SNMPv2-MIB::sysLocation.0");
    ASSERT_FALSE(result.empty());
    EXPECT_EQ(result[0]._to_string(),
