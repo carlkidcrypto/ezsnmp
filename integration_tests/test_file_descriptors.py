@@ -46,7 +46,7 @@ from globals import (  # noqa: E402
     SESS_V3_SHA_NO_PRIV_ARGS,
 )
 from ezsnmp import GenericError, ParseError, Session, netsnmp  # noqa: E402
-from ezsnmp.sessionbase import SessionBase  # noqa: E402
+from ezsnmp.sessionbase import SessionBase, SessionOptions  # noqa: E402
 
 SESS_TYPES_NAMES = [
     "SESS_V1_ARGS",
@@ -247,18 +247,22 @@ def _exec_direct_case(case_name: str) -> None:
         finally:
             s.close()
     elif case_name == "sessionbase_direct_close":
-        sb = SessionBase(
-            hostname=str(SESS_V2_ARGS["hostname"]),
-            port_number=str(SESS_V2_ARGS["port_number"]),
-            version=str(SESS_V2_ARGS["version"]),
-            community=str(SESS_V2_ARGS["community"]),
-        )
+        opts = SessionOptions()
+        opts.hostname = str(SESS_V2_ARGS["hostname"])
+        opts.port_number = str(SESS_V2_ARGS["port_number"])
+        opts.version = str(SESS_V2_ARGS["version"])
+        opts.community = str(SESS_V2_ARGS["community"])
+        sb = SessionBase(opts)
         try:
             sb.get("sysDescr.0")
         finally:
             sb._close()
     elif case_name == "sessionbase_parse_error":
-        sb = SessionBase(hostname="127.0.0.1", port_number="11161", version="999")
+        opts = SessionOptions()
+        opts.hostname = "127.0.0.1"
+        opts.port_number = "11161"
+        opts.version = "999"
+        sb = SessionBase(opts)
         try:
             sb.get("1.3.6.1.2.1.1.1.0")
         except ParseError:
