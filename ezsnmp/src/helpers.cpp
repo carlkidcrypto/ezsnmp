@@ -199,6 +199,64 @@ std::regex const OID_INDEX_RE3(R"(^(RFC1213-MIB::[\w-]+)\.([\d\.]+)$)");
 // The pattern specifically looks for quoted strings as index components: \"[^\"]*\"
 std::regex const OID_INDEX_RE4(R"(^([\w-]+::[\w-]+)\.(.+\"[^\"]*\".*)$)");
 
+// Splits Net-SNMP extended index format (-O X) bracketed table OIDs such as:
+//   - IF-MIB::ifDescr[1] -> base="IF-MIB::ifDescr", index="1"
+//   - SNMP-VIEW-BASED-ACM-MIB::vacmGroupName[1]["public"]
+//       -> base="SNMP-VIEW-BASED-ACM-MIB::vacmGroupName", index="1.\"public\""
+//   - IP-MIB::ipNetToPhysicalPhysAddress[16][ipv4]["192.168.1.181"]
+//       -> base="IP-MIB::ipNetToPhysicalPhysAddress", index="16.ipv4.\"192.168.1.181\""
+static bool try_split_bracketed_oid(std::string const &oid_str,
+                                    std::string &out_base,
+                                    std::string &out_index) {
+   if (oid_str.empty() || oid_str.back() != ']') {
+      return false;
+   }
+
+   size_t const first_bracket = oid_str.find('[');
+   if (first_bracket == std::string::npos || first_bracket == 0) {
+      return false;
+   }
+
+   std::string combined_index;
+   size_t pos = first_bracket;
+   while (pos < oid_str.size()) {
+      if (oid_str[pos] != '[') {
+         return false;
+      }
+      size_t const start = pos + 1;
+      size_t cursor = start;
+      bool in_quotes = false;
+      bool escaped = false;
+      bool found_close = false;
+      while (cursor < oid_str.size()) {
+         char const ch = oid_str[cursor];
+         if (escaped) {
+            escaped = false;
+         } else if (ch == '\\' && in_quotes) {
+            escaped = true;
+         } else if (ch == '"') {
+            in_quotes = !in_quotes;
+         } else if (ch == ']' && !in_quotes) {
+            found_close = true;
+            break;
+         }
+         ++cursor;
+      }
+      if (!found_close) {
+         return false;
+      }
+      if (!combined_index.empty()) {
+         combined_index.push_back('.');
+      }
+      combined_index.append(oid_str, start, cursor - start);
+      pos = cursor + 1;
+   }
+
+   out_base = oid_str.substr(0, first_bracket);
+   out_index = std::move(combined_index);
+   return true;
+}
+
 // This is a helper to turn OID results into a Result type
 Result parse_result(std::string const &input) {
    Result result;
@@ -209,17 +267,23 @@ Result parse_result(std::string const &input) {
    std::getline(ss, result.oid, '=');
    result.oid = result.oid.substr(0, result.oid.find_last_not_of(' ') + 1);
 
-   // Extract OID index using regexes (matching Python logic)
+   // Extract OID index using bracket-aware parsing (-O X) first, then dotted regexes
    std::smatch first_match;
    std::smatch second_match;
    std::smatch third_match;
    std::smatch fourth_match;
+   std::string bracket_base;
+   std::string bracket_index;
 
-   // Try OID_INDEX_RE4 first (MIB-style OIDs with potential quoted strings)
+   if (try_split_bracketed_oid(result.oid, bracket_base, bracket_index)) {
+      result.oid = std::move(bracket_base);
+      result.index = std::move(bracket_index);
+   }
+   // Try OID_INDEX_RE4 next (MIB-style OIDs with potential quoted strings)
    // This handles cases like IP-MIB::ipNetToPhysicalPhysAddress.16.ipv4."192.168.1.181"
    // IMPORTANT: Must be checked before OID_INDEX_RE2, which would incorrectly split
    // inside quoted strings (e.g., splitting "192.168.1.181" at the last dot)
-   if (std::regex_match(result.oid, fourth_match, OID_INDEX_RE4)) {
+   else if (std::regex_match(result.oid, fourth_match, OID_INDEX_RE4)) {
       std::string temp_oid = fourth_match[1].str();
       std::string temp_index = fourth_match[2].str();
       result.oid = std::move(temp_oid);
@@ -368,13 +432,27 @@ void clear_net_snmp_library_data() {
    std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
    // From:
    // https://github.com/net-snmp/net-snmp/blob/be3f27119346acbcc2e200bb6e33e98677a47b2d/include/net-snmp/library/default_store.h#
+   // -O Output Display Options
    netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
-                      0); // Clear -O n && Clear -O f
+                      0); // Clear -O n, -O f, -O s, -O S, -O u
    netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_NUMERIC_ENUM,
                           0);                                                          // Clear -O e
    netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NUMERIC_TIMETICKS, 0); // Clear -O t
    netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT,
-                      0); // Clear -O x
+                      0); // Clear -O x, -O a
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_2DIGIT_HEX_OUTPUT,
+                          0);                                                       // Clear -O 0
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_HEX_TEXT, 0); // Clear -O T
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_BREAKDOWN_OIDS,
+                          0);                                                         // Clear -O b
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_ESCAPE_QUOTES, 0);    // Clear -O E
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_EXTENDED_INDEX, 0);   // Clear -O X
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_PRINT_UNITS, 0); // Clear -O U
+   netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OUTPUT_PRECISION,
+                         nullptr); // Clear -O p
+
+   // -I Input Parsing Options
+   reset_net_snmp_input_options();
 }
 
 SockCleanupGuard::~SockCleanupGuard() {
@@ -396,6 +474,7 @@ std::mutex g_parse_args_mutex;
 class StderrCaptureGuard {
   public:
    StderrCaptureGuard() {
+      std::clearerr(stderr);
       std::fflush(stderr);
 #ifdef _WIN32
       m_saved_fd = _dup(_fileno(stderr));

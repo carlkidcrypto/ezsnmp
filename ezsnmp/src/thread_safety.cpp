@@ -68,6 +68,73 @@ void netsnmp_thread_init(std::string const& app_name) {
    }
 }
 
+std::string normalize_output_precision(std::string const& precision) {
+   if (precision.empty()) {
+      return "";
+   }
+   std::string normalized = precision;
+   if (!normalized.empty() && normalized.front() == '%') {
+      normalized.erase(0, 1);
+   }
+   if (!normalized.empty() && (normalized.back() == 'f' || normalized.back() == 'F')) {
+      normalized.pop_back();
+      if (!normalized.empty() && (normalized.back() == 'l' || normalized.back() == 'L')) {
+         normalized.pop_back();
+      }
+   }
+   return normalized;
+}
+
+void reset_net_snmp_input_options() noexcept {
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_REGEX_ACCESS, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NO_DISPLAY_HINT, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_CHECK_RANGE, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_RANDOM_ACCESS, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_READ_UCD_STYLE_OID, 0);
+   netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDSUFFIX, nullptr);
+   netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDPREFIX, nullptr);
+}
+
+SessionInputOptions capture_net_snmp_input_options() {
+   SessionInputOptions opts{};
+   opts.regex_oid_matching =
+       netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_REGEX_ACCESS) != 0;
+   opts.ignore_display_hints =
+       netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NO_DISPLAY_HINT) != 0;
+   opts.dont_check_range =
+       netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_CHECK_RANGE) != 0;
+   opts.random_access_oid =
+       netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_RANDOM_ACCESS) != 0;
+   opts.read_ucd_style_oid =
+       netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_READ_UCD_STYLE_OID) != 0;
+   char const* suffix = netsnmp_ds_get_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDSUFFIX);
+   if (suffix != nullptr) {
+      opts.oid_suffix = suffix;
+   }
+   char const* prefix = netsnmp_ds_get_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDPREFIX);
+   if (prefix != nullptr) {
+      opts.oid_prefix = prefix;
+   }
+   return opts;
+}
+
+void apply_net_snmp_input_options(SessionInputOptions const& opts) noexcept {
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_REGEX_ACCESS,
+                          opts.regex_oid_matching ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NO_DISPLAY_HINT,
+                          opts.ignore_display_hints ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_CHECK_RANGE,
+                          opts.dont_check_range ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_RANDOM_ACCESS,
+                          opts.random_access_oid ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_READ_UCD_STYLE_OID,
+                          opts.read_ucd_style_oid ? 1 : 0);
+   netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDSUFFIX,
+                         opts.oid_suffix.empty() ? nullptr : opts.oid_suffix.c_str());
+   netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDPREFIX,
+                         opts.oid_prefix.empty() ? nullptr : opts.oid_prefix.c_str());
+}
+
 void netsnmp_thread_cleanup(std::string const& app_name) {
    (void)app_name;
    std::lock_guard<std::mutex> lock(g_netsnmp_lifecycle_mutex);
@@ -106,6 +173,22 @@ void apply_current_formatting_options() {
                              t_session_formatting_options.print_enums_numerically ? 1 : 0);
       netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NUMERIC_TIMETICKS,
                              t_session_formatting_options.print_timeticks_numerically ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_2DIGIT_HEX_OUTPUT,
+                             t_session_formatting_options.print_leading_zero_hex ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_PRINT_HEX_TEXT,
+                             t_session_formatting_options.print_hex_text ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_BREAKDOWN_OIDS,
+                             t_session_formatting_options.dont_breakdown_oids ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_ESCAPE_QUOTES,
+                             t_session_formatting_options.escape_quotes_in_indexes ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_EXTENDED_INDEX,
+                             t_session_formatting_options.extended_index_format ? 1 : 0);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_DONT_PRINT_UNITS,
+                             t_session_formatting_options.dont_print_units ? 1 : 0);
+      std::string const normalized_precision =
+          normalize_output_precision(t_session_formatting_options.output_precision);
+      netsnmp_ds_set_string(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OUTPUT_PRECISION,
+                            normalized_precision.empty() ? nullptr : normalized_precision.c_str());
 
       if (t_session_formatting_options.print_oids_numerically) {
          netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
@@ -113,6 +196,15 @@ void apply_current_formatting_options() {
       } else if (t_session_formatting_options.print_full_oids) {
          netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
                             NETSNMP_OID_OUTPUT_FULL);
+      } else if (t_session_formatting_options.print_oid_suffix_only) {
+         netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
+                            NETSNMP_OID_OUTPUT_SUFFIX);
+      } else if (t_session_formatting_options.print_oid_module_name) {
+         netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
+                            NETSNMP_OID_OUTPUT_MODULE);
+      } else if (t_session_formatting_options.print_oid_ucd_style) {
+         netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT,
+                            NETSNMP_OID_OUTPUT_UCD);
       } else {
          netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT, 0);
       }
@@ -120,6 +212,9 @@ void apply_current_formatting_options() {
       if (t_session_formatting_options.print_hex_strings) {
          netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT,
                             NETSNMP_STRING_OUTPUT_HEX);
+      } else if (t_session_formatting_options.print_ascii_strings) {
+         netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT,
+                            NETSNMP_STRING_OUTPUT_ASCII);
       } else {
          netsnmp_ds_set_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT, 0);
       }
