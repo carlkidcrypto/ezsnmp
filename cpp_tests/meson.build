@@ -195,6 +195,14 @@ test_sessionbase_parameters = executable(
     dependencies: common_deps
 )
 
+test_sessionbase_cli_options = executable(
+    'test_sessionbase_cli_options',
+    ['test_sessionbase_cli_options.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects(sessionbase_all_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
 test_sessionbase_v3_guard_shim = executable(
     'test_sessionbase_v3_guard_shim',
     ['test_sessionbase_v3_guard_shim.cpp'],
@@ -533,6 +541,7 @@ test('sessionbase_addressing_test', test_sessionbase_addressing, env: test_env, 
 test('sessionbase_operations_test', test_sessionbase_operations, env: test_env, is_parallel: tests_is_parallel)
 test('file_descriptors_test', test_file_descriptors, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_parameters_test', test_sessionbase_parameters, env: test_env, is_parallel: tests_is_parallel)
+test('sessionbase_cli_options_test', test_sessionbase_cli_options, env: test_env, is_parallel: tests_is_parallel)
 test('sessionbase_v3_guard_shim_test', test_sessionbase_v3_guard_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpget_test', test_snmpget, env: test_env, is_parallel: tests_is_parallel)
 test('snmpget_shim_test', test_snmpget_shim, env: test_env, is_parallel: tests_is_parallel)
