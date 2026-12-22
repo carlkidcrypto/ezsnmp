@@ -27,7 +27,7 @@ from ezsnmp import (
 )
 from ezsnmp import exceptions as ez_exceptions
 from ezsnmp import netsnmp
-from ezsnmp.sessionbase import Result as SessionBaseResult, SessionBase
+from ezsnmp.sessionbase import Result as SessionBaseResult, SessionBase, SessionOptions
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -298,7 +298,11 @@ def test_1581_native_sessionbase_descriptors_and_special_methods() -> None:
 def test_1582_direct_public_exceptions_without_rewrapping() -> None:
     """Verify C++ raises exact canonical ezsnmp.exceptions classes directly."""
     # 1. Direct from SessionBase (bypassing Session wrapper completely)
-    base = SessionBase(hostname="127.0.0.1", version="999", community="public")
+    opts = SessionOptions()
+    opts.hostname = "127.0.0.1"
+    opts.version = "999"
+    opts.community = "public"
+    base = SessionBase(opts)
     try:
         with pytest.raises(ParseError) as exc_info:
             base.get("1.3.6.1.2.1.1.1.0")

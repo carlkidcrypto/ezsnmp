@@ -7,6 +7,41 @@
 #include "datatypes.h"
 
 /**
+ * @brief Configuration options for constructing a SessionBase instance.
+ *
+ * Aggregate struct holding all Net-SNMP session connection, authentication,
+ * MIB, output formatting, and application options with their default values.
+ */
+struct SessionOptions {
+   std::string hostname = "localhost"; ///< Hostname or IP address of the SNMP agent [AGENT].
+   std::string port_number = "";       ///< Port number for the SNMP agent.
+   std::string version = "3";          ///< SNMP version (1|2c|3).
+   std::string community = "public";   ///< Community string (COMMUNITY).
+   std::string auth_protocol =
+       ""; ///< Authentication protocol (MD5|SHA|SHA-224|SHA-256|SHA-384|SHA-512).
+   std::string auth_passphrase = "";    ///< Authentication protocol pass phrase (PASSPHRASE).
+   std::string security_engine_id = ""; ///< Security engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string context_engine_id = "";  ///< Context engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string security_level = "";     ///< Security level (noAuthNoPriv|authNoPriv|authPriv).
+   std::string context = "";            ///< Context name (CONTEXT e.g. bridge1).
+   std::string security_username = "";  ///< Security name (USER-NAME e.g. bert).
+   std::string privacy_protocol = "";   ///< Privacy protocol (DES|AES|AES-192|AES-256).
+   std::string privacy_passphrase = ""; ///< Privacy protocol pass phrase (PASSPHRASE).
+   std::string boots_time = "";         ///< Destination engine boots/time (BOOTS,TIME).
+   std::string retries = "3";           ///< Number of retries (RETRIES).
+   std::string timeout = "1";           ///< Request timeout in seconds (TIMEOUT).
+   std::string load_mibs = "";          ///< Load given list of MIBs (MIB[:...]).
+   std::string mib_directories = "";    ///< Directories to search for MIBs (DIR[:...]).
+   bool print_enums_numerically = false; ///< Print enums numerically (-O e).
+   bool print_full_oids = false;         ///< Print full OIDs on output (-O f).
+   bool print_oids_numerically = false;  ///< Print OIDs numerically (-O n).
+   bool print_timeticks_numerically =
+       false;                      ///< Print timeticks unparsed as numeric integers (-O t).
+   bool print_hex_strings = false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
+   std::string set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
+};
+
+/**
  * @brief Base class for managing SNMP sessions.
  *
  * This class provides a base for managing SNMP sessions, including
@@ -65,59 +100,12 @@ class SessionBase {
    /**
     * @brief Constructor for SessionBase.
     *
-    * Initializes a new SessionBase object with the provided parameters.
+    * Initializes a new SessionBase object with the provided SessionOptions.
     *
-    * @param hostname Hostname or IP address of the SNMP agent (default: "localhost").
-    * @param port_number Port number for the SNMP agent (default: "").
-    * @param version SNMP version ("1", "2c", or "3") (default: "3").
-    * @param community Community string for SNMP v1/v2c (default: "public").
-    * @param auth_protocol Authentication protocol for SNMP v3 (default: "").
-    * @param auth_passphrase Authentication passphrase for SNMP v3 (default: "").
-    * @param security_engine_id Security engine ID for SNMP v3 (default: "").
-    * @param context_engine_id Context engine ID for SNMP v3 (default: "").
-    * @param security_level Security level for SNMP v3 (default: "").
-    * @param context Context name for SNMP v3 (default: "").
-    * @param security_username Security username for SNMP v3 (default: "").
-    * @param privacy_protocol Privacy protocol for SNMP v3 (default: "").
-    * @param privacy_passphrase Privacy passphrase for SNMP v3 (default: "").
-    * @param boots_time System boots time for SNMP v3 (default: "").
-    * @param retries Number of retries for SNMP requests (default: "3").
-    * @param timeout Timeout for SNMP requests (default: "1").
-    * @param load_mibs Load given list of MIBs (default: "").
-    * @param mib_directories Directories to search for MIBs (default: "").
-    * @param print_enums_numerically Print enums numerically (default: false).
-    * @param print_full_oids Print full OIDs on output (default: false).
-    * @param print_oids_numerically Print OIDs numerically (default: false).
-    * @param print_timeticks_numerically Print timeticks as numeric integers (default: false).
-    * @param print_hex_strings Print OCTET STRING values in hex format when supported (default:
-    * false).
-    * @param set_max_repeaters_to_num Set max-repeaters to <NUM> (default: ""). Only applies to
-    * GETBULK PDUs.
+    * @param options Configuration options for the SNMP session (default: default-constructed
+    * SessionOptions).
     */
-   SessionBase(std::string const& hostname = "localhost",
-               std::string const& port_number = "",
-               std::string const& version = "3",
-               std::string const& community = "public",
-               std::string const& auth_protocol = "",
-               std::string const& auth_passphrase = "",
-               std::string const& security_engine_id = "",
-               std::string const& context_engine_id = "",
-               std::string const& security_level = "",
-               std::string const& context = "",
-               std::string const& security_username = "",
-               std::string const& privacy_protocol = "",
-               std::string const& privacy_passphrase = "",
-               std::string const& boots_time = "",
-               std::string const& retries = "3",
-               std::string const& timeout = "1",
-               std::string const& load_mibs = "",
-               std::string const& mib_directories = "",
-               bool print_enums_numerically = false,
-               bool print_full_oids = false,
-               bool print_oids_numerically = false,
-               bool print_timeticks_numerically = false,
-               bool print_hex_strings = false,
-               std::string const& set_max_repeaters_to_num = "");
+   explicit SessionBase(SessionOptions const& options = {});
 
    /**
     * @brief Destructor for SessionBase.
