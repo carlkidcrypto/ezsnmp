@@ -47,14 +47,13 @@ struct SessionOptions {
        false;                      ///< Print timeticks unparsed as numeric integers (-O t).
    bool print_hex_strings = false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
    std::string set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
-   bool print_oid_suffix_only =
-       false; ///< Print OIDs using only the last symbolic element (-O s).
-   bool print_oid_module_name = false;    ///< Print OIDs with module name (-O S).
-   bool print_oid_ucd_style = false;      ///< Print OIDs using UCD-style prefix suppression (-O u).
-   bool print_ascii_strings = false;      ///< Print OCTET STRINGs as ASCII strings (-O a).
-   bool print_leading_zero_hex = false;   ///< Print leading 0 on hex values <= 'f' (-O 0).
-   bool print_hex_text = false;           ///< Print ASCII text along with hex strings (-O T).
-   bool dont_breakdown_oids = false;      ///< Do not break down OID indexes (-O b).
+   bool print_oid_suffix_only = false;  ///< Print OIDs using only the last symbolic element (-O s).
+   bool print_oid_module_name = false;  ///< Print OIDs with module name (-O S).
+   bool print_oid_ucd_style = false;    ///< Print OIDs using UCD-style prefix suppression (-O u).
+   bool print_ascii_strings = false;    ///< Print OCTET STRINGs as ASCII strings (-O a).
+   bool print_leading_zero_hex = false; ///< Print leading 0 on hex values <= 'f' (-O 0).
+   bool print_hex_text = false;         ///< Print ASCII text along with hex strings (-O T).
+   bool dont_breakdown_oids = false;    ///< Do not break down OID indexes (-O b).
    bool escape_quotes_in_indexes = false; ///< Shell-escape quote marks in OIDs (-O E).
    bool extended_index_format = false;    ///< Print extended index format [x1][x2] (-O X).
    bool dont_print_units = false;         ///< Do not print UNITS suffix (-O U).
