@@ -22,7 +22,8 @@ Test Structure
 ==============
 The tests are organized to cover:
 
-* **Session operations**: GET, SET, WALK, BULKGET, BULKWALK
+* **Session operations**: GET, GETNEXT, SET, WALK, BULKGET, BULKWALK
+* **Low-level Net-SNMP wrappers**: ``snmpget``, ``snmpgetnext``, ``snmpset``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``, ``snmpdf``, ``snmpstatus``, ``snmptable``, ``snmptranslate``, ``snmptrap``, ``snmpusm``
 * **Protocol versions**: SNMPv1, SNMPv2c, SNMPv3
 * **Authentication**: MD5, SHA, SHA-224, SHA-256, SHA-384, SHA-512
 * **Privacy protocols**: DES, AES, AES-192, AES-256
@@ -35,7 +36,8 @@ Install test dependencies:
 
 .. code-block:: bash
 
-    pip install -r requirements.txt
+    # From the repository root
+    python3 -m pip install -r python_tests/requirements.txt
 
 Running Tests
 =============
@@ -79,7 +81,7 @@ To run tests using Docker across multiple distributions:
     ./run_python_tests_in_all_dockers.sh
 
     # Run tests in a specific distribution only
-    ./run_python_tests_in_all_dockers.sh almalinux10
+    ./run_python_tests_in_all_dockers.sh almalinux10_netsnmp_5.10
 
 For more details, see the `Docker README <../docker/README.rst>`_.
 

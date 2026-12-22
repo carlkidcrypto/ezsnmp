@@ -53,7 +53,7 @@ The Meson project in this directory supports two optional build flags:
 
 * ``-Dstrict_warnings=true``: requires Meson's native strict warning settings.
 * ``-Dcheck_unreachable_code=true``: enables compiler diagnostics for unreachable/unhittable code
-    paths when supported by the active compiler.
+  paths when supported by the active compiler.
 
 Example::
 
@@ -125,7 +125,7 @@ returns ``STAT_SUCCESS``. The production code calls ``snmp_check_null_response()
 ``PacketErrorBase`` with the message "received NULL response from snmp_sess_synch_response".
 
 Shim test files
-==============
+===============
 Packet error shims:
 
 * ``test_snmpwalk_shim.cpp``
