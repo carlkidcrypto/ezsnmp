@@ -91,38 +91,64 @@ Result::ConvertedValue Result::_make_converted_value(std::string const& type,
       std::size_t const n = value.size();
       byte_vector.reserve(n / 3 + 1);
 
-      std::size_t i = 0;
-      while (i < n) {
-         while (i < n && std::isspace(static_cast<unsigned char>(value[i]))) {
-            ++i;
+      // Parse line-by-line without stringstream allocations so Net-SNMP -O T
+      // ASCII annotations (e.g. "48 65 6C 6C 6F  [Hello]") are stripped before
+      // hex byte parsing while Result::value preserves the full display text.
+      std::size_t line_start = 0;
+      while (line_start < n) {
+         std::size_t const nl = value.find('\n', line_start);
+         std::size_t line_end = (nl == std::string::npos) ? n : nl;
+         std::size_t const next_line = (nl == std::string::npos) ? n : (nl + 1);
+
+         while (line_end > line_start &&
+                (value[line_end - 1] == '\r' || value[line_end - 1] == ' ' ||
+                 value[line_end - 1] == '\t')) {
+            --line_end;
          }
-         if (i >= n) {
-            break;
+         if (line_end > line_start && value[line_end - 1] == ']') {
+            std::size_t const open_bracket = value.find('[', line_start);
+            if (open_bracket != std::string::npos && open_bracket > line_start &&
+                open_bracket < line_end &&
+                (value[open_bracket - 1] == ' ' || value[open_bracket - 1] == '\t')) {
+               line_end = open_bracket;
+            }
          }
-         std::size_t const tok_start = i;
-         while (i < n && !std::isspace(static_cast<unsigned char>(value[i]))) {
-            ++i;
-         }
-         std::size_t const tok_len = i - tok_start;
-         if (tok_len > 2) {
-            return type + " Conversion Error: Malformed hex part '" +
-                   value.substr(tok_start, tok_len) + "'";
-         }
-         int const hi = hex_nibble(static_cast<unsigned char>(value[tok_start]));
-         if (hi < 0) {
-            return type + " Conversion Error: Malformed hex part '" +
-                   value.substr(tok_start, tok_len) + "'";
-         }
-         unsigned char byte_val = static_cast<unsigned char>(hi);
-         if (tok_len == 2) {
-            int const lo = hex_nibble(static_cast<unsigned char>(value[tok_start + 1]));
-            if (lo < 0) {
+
+         std::size_t i = line_start;
+         while (i < line_end) {
+            while (i < line_end && std::isspace(static_cast<unsigned char>(value[i]))) {
+               ++i;
+            }
+            if (i >= line_end) {
+               break;
+            }
+            std::size_t const tok_start = i;
+            while (i < line_end && !std::isspace(static_cast<unsigned char>(value[i]))) {
+               ++i;
+            }
+            std::size_t const tok_len = i - tok_start;
+            if (tok_len > 2) {
                return type + " Conversion Error: Malformed hex part '" +
                       value.substr(tok_start, tok_len) + "'";
             }
-            byte_val = static_cast<unsigned char>((hi << 4) | lo);
+            int const hi = hex_nibble(static_cast<unsigned char>(value[tok_start]));
+            if (hi < 0) {
+               return type + " Conversion Error: Malformed hex part '" +
+                      value.substr(tok_start, tok_len) + "'";
+            }
+            unsigned char byte_val = static_cast<unsigned char>(hi);
+            if (tok_len == 2) {
+               int const lo = hex_nibble(static_cast<unsigned char>(value[tok_start + 1]));
+               if (lo < 0) {
+                  return type + " Conversion Error: Malformed hex part '" +
+                         value.substr(tok_start, tok_len) + "'";
+               }
+               byte_val = static_cast<unsigned char>((hi << 4) | lo);
+            }
+            byte_vector.push_back(byte_val);
          }
-         byte_vector.push_back(byte_val);
+
+         line_start = next_line;
       }
       return byte_vector;
 

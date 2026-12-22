@@ -36,6 +36,62 @@ void netsnmp_thread_init(std::string const& app_name);
 // Decrement reference count and cleanup snmp if last thread
 void netsnmp_thread_cleanup(std::string const& app_name);
 
+// Normalize output precision strings for Net-SNMP's -O p option.
+// Net-SNMP inserts NETSNMP_DS_LIB_OUTPUT_PRECISION between '%' and 'f'/'lf',
+// so complete printf formats like "%.2f" or "%.3lf" are normalized to ".2" / ".3".
+std::string normalize_output_precision(std::string const& precision);
+
+// Per-operation input parsing options (-I flags) captured under g_netsnmp_setup_mutex
+// and applied under g_netsnmp_mib_mutex during OID/value parsing with exception-safe restoration.
+struct SessionInputOptions {
+   bool do_regex_matching_for_mib_node = false;
+   bool dont_apply_display_hints = false;
+   bool dont_check_values_for_range = false;
+   bool do_random_access_to_oid_labels = false;
+   bool top_level_oids_must_have_dot_prefix = false;
+   std::string append_oid_suffix = "";
+   std::string prepend_oid_prefix = "";
+};
+
+// Reset all Net-SNMP -I input parsing default-store options back to defaults.
+void reset_net_snmp_input_options() noexcept;
+
+// Capture the current Net-SNMP -I input parsing default-store options.
+SessionInputOptions capture_net_snmp_input_options();
+
+// Apply a captured SessionInputOptions snapshot to Net-SNMP default store.
+void apply_net_snmp_input_options(SessionInputOptions const& opts) noexcept;
+
+// RAII guard that locks g_netsnmp_mib_mutex (respecting the canonical
+// g_netsnmp_setup_mutex -> g_netsnmp_mib_mutex lock order) and resets Net-SNMP
+// -I input options on entry and exit. Holding g_netsnmp_mib_mutex across
+// snmp_parse_args prevents concurrent ScopedInputOptions / parse_result calls
+// from racing on netsnmp_ds_set_string() (which frees/reallocates shared DS strings).
+class InputOptionsResetGuard {
+  public:
+   InputOptionsResetGuard() { reset_net_snmp_input_options(); }
+   ~InputOptionsResetGuard() noexcept { reset_net_snmp_input_options(); }
+
+   InputOptionsResetGuard(InputOptionsResetGuard const&) = delete;
+   InputOptionsResetGuard& operator=(InputOptionsResetGuard const&) = delete;
+
+  private:
+   std::lock_guard<std::mutex> m_mib_lock{g_netsnmp_mib_mutex};
+};
+
+// RAII guard that applies per-operation SessionInputOptions while holding
+// g_netsnmp_mib_mutex during snmp_parse_oid()/snmp_add_var() and restores defaults on exit.
+class ScopedInputOptions {
+  public:
+   explicit ScopedInputOptions(SessionInputOptions const& opts) noexcept {
+      apply_net_snmp_input_options(opts);
+   }
+   ~ScopedInputOptions() noexcept { reset_net_snmp_input_options(); }
+
+   ScopedInputOptions(ScopedInputOptions const&) = delete;
+   ScopedInputOptions& operator=(ScopedInputOptions const&) = delete;
+};
+
 // Per-session formatting configuration applied at output rendering time
 struct SessionFormattingOptions {
    bool is_set = false;
@@ -44,6 +100,17 @@ struct SessionFormattingOptions {
    bool print_oids_numerically = false;
    bool print_timeticks_numerically = false;
    bool print_hex_strings = false;
+   bool print_only_last_symbolic_element_of_oid = false;
+   bool print_mib_module_id_plus_last_element = false;
+   bool print_oids_ucd_style = false;
+   bool print_ascii_strings = false;
+   bool print_leading_zero_for_hex = false;
+   bool print_text_along_with_hex_strings = false;
+   bool dont_break_oid_indexes_down = false;
+   bool escape_quotes_in_string_indices = false;
+   bool extended_index_format = false;
+   bool dont_print_units = false;
+   std::string display_float_precision = "";
 };
 
 // Set thread-local formatting options for the calling thread

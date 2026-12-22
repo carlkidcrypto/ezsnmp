@@ -164,3 +164,83 @@ TEST_F(ThreadSafetyTest, TestRepeatedSingleRequestCyclesAndSessionCleanupGuard) 
       EXPECT_FALSE(g_netsnmp_initialized.load());
    }
 }
+
+TEST_F(ThreadSafetyTest, NormalizeOutputPrecision) {
+   EXPECT_EQ(normalize_output_precision(""), "");
+   EXPECT_EQ(normalize_output_precision(".2"), ".2");
+   EXPECT_EQ(normalize_output_precision("8.2"), "8.2");
+   EXPECT_EQ(normalize_output_precision("%.2f"), ".2");
+   EXPECT_EQ(normalize_output_precision("%.3lf"), ".3");
+   EXPECT_EQ(normalize_output_precision("%8.2F"), "8.2");
+}
+
+TEST_F(ThreadSafetyTest, ScopedInputOptionsRestoresDefaultsOnExitAndException) {
+   SessionInputOptions opts{};
+   opts.do_regex_matching_for_mib_node = true;
+   opts.dont_apply_display_hints = true;
+   opts.dont_check_values_for_range = true;
+   opts.do_random_access_to_oid_labels = true;
+   opts.top_level_oids_must_have_dot_prefix = true;
+   opts.append_oid_suffix = ".0";
+   opts.prepend_oid_prefix = ".iso";
+
+   try {
+      ScopedInputOptions scope(opts);
+      auto captured = capture_net_snmp_input_options();
+      EXPECT_TRUE(captured.do_regex_matching_for_mib_node);
+      EXPECT_TRUE(captured.dont_apply_display_hints);
+      EXPECT_TRUE(captured.dont_check_values_for_range);
+      EXPECT_TRUE(captured.do_random_access_to_oid_labels);
+      EXPECT_TRUE(captured.top_level_oids_must_have_dot_prefix);
+      EXPECT_EQ(captured.append_oid_suffix, ".0");
+      EXPECT_EQ(captured.prepend_oid_prefix, ".iso");
+      throw std::runtime_error("simulated OID parse failure");
+   } catch (std::runtime_error const&) {
+   }
+
+   auto restored = capture_net_snmp_input_options();
+   EXPECT_FALSE(restored.do_regex_matching_for_mib_node);
+   EXPECT_FALSE(restored.dont_apply_display_hints);
+   EXPECT_FALSE(restored.dont_check_values_for_range);
+   EXPECT_FALSE(restored.do_random_access_to_oid_labels);
+   EXPECT_FALSE(restored.top_level_oids_must_have_dot_prefix);
+   EXPECT_EQ(restored.append_oid_suffix, "");
+   EXPECT_EQ(restored.prepend_oid_prefix, "");
+}
+
+TEST_F(ThreadSafetyTest, ApplyFormattingOptionsCoversAllOidAndStringModes) {
+   {
+      SessionFormattingOptions opts{};
+      opts.print_only_last_symbolic_element_of_oid = true;
+      opts.print_ascii_strings = true;
+      FormattingScope scope(opts);
+      apply_current_formatting_options();
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT),
+                NETSNMP_OID_OUTPUT_SUFFIX);
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT),
+                NETSNMP_STRING_OUTPUT_ASCII);
+   }
+   {
+      SessionFormattingOptions opts{};
+      opts.print_mib_module_id_plus_last_element = true;
+      FormattingScope scope(opts);
+      apply_current_formatting_options();
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT),
+                NETSNMP_OID_OUTPUT_MODULE);
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_STRING_OUTPUT_FORMAT), 0);
+   }
+   {
+      SessionFormattingOptions opts{};
+      opts.print_oids_ucd_style = true;
+      FormattingScope scope(opts);
+      apply_current_formatting_options();
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT),
+                NETSNMP_OID_OUTPUT_UCD);
+   }
+   {
+      SessionFormattingOptions opts{};
+      FormattingScope scope(opts);
+      apply_current_formatting_options();
+      EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT), 0);
+   }
+}

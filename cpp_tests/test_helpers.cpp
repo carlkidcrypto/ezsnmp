@@ -9,6 +9,7 @@
 
 #include "exceptionsbase.h"
 #include "helpers.h"
+#include "thread_safety.h"
 
 class ParseResultsTest : public ::testing::Test {
   protected:
@@ -753,6 +754,103 @@ TEST_F(SockCleanupGuardTest, CleansUpOnScopeExit) {
    EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_NUMERIC_TIMETICKS), 0);
 }
 
+TEST_F(ParseResultsTest, TestExtendedIndexFormatBracketedNumericAndStringIndexes) {
+   std::vector<std::string> inputs = {
+       "IF-MIB::ifDescr[1] = STRING: lo",
+       "SNMP-VIEW-BASED-ACM-MIB::vacmGroupName[1][\"public\"] = STRING: mygroup",
+       "IP-MIB::ipNetToPhysicalPhysAddress[16][ipv4][\"192.168.1.181\"] = STRING: "
+       "de:ad:be:ef:4f:c8",
+       "NS-MIB::entry[\"a]b\"] = INTEGER: 7"};
+
+   auto results = parse_results(inputs);
+   ASSERT_EQ(results.size(), 4u);
+
+   EXPECT_EQ(results[0].oid, "IF-MIB::ifDescr");
+   EXPECT_EQ(results[0].index, "1");
+   EXPECT_EQ(results[0].type, "STRING");
+   EXPECT_EQ(results[0].value, "lo");
+
+   EXPECT_EQ(results[1].oid, "SNMP-VIEW-BASED-ACM-MIB::vacmGroupName");
+   EXPECT_EQ(results[1].index, "1.\"public\"");
+   EXPECT_EQ(results[1].value, "mygroup");
+
+   EXPECT_EQ(results[2].oid, "IP-MIB::ipNetToPhysicalPhysAddress");
+   EXPECT_EQ(results[2].index, "16.ipv4.\"192.168.1.181\"");
+   EXPECT_EQ(results[2].value, "de:ad:be:ef:4f:c8");
+
+   EXPECT_EQ(results[3].oid, "NS-MIB::entry");
+   EXPECT_EQ(results[3].index, "\"a]b\"");
+   EXPECT_EQ(std::get<int>(results[3].converted_value), 7);
+
+   // Escaped quote inside bracketed string index + malformed bracket fallbacks
+   auto edge_results = parse_results({
+       "NS-MIB::escaped[\"a\\\"b\"] = INTEGER: 1",
+       "[1] = STRING: leading_bracket",
+       "NS-MIB::bad[1]junk[2] = STRING: non_contiguous",
+       "NS-MIB::unclosed[\"abc] = STRING: unterminated",
+   });
+   ASSERT_EQ(edge_results.size(), 4u);
+   EXPECT_EQ(edge_results[0].oid, "NS-MIB::escaped");
+   EXPECT_EQ(edge_results[0].index, "\"a\\\"b\"");
+   EXPECT_EQ(edge_results[1].oid, "[1]");
+   EXPECT_EQ(edge_results[2].oid, "NS-MIB::bad[1]junk[2]");
+   EXPECT_EQ(edge_results[3].oid, "NS-MIB::unclosed[\"abc]");
+}
+
+TEST(FormattingIntegrationTest, OutputPrecisionFormatsOpaqueFloatWithoutLiteralSpecifiers) {
+   netsnmp_thread_init("test_output_precision");
+
+   oid test_oid[] = {1, 3, 6, 1, 4, 1, 8072, 1, 1, 0};
+   float val = 3.14159f;
+   netsnmp_variable_list var{};
+   var.type = ASN_OPAQUE_FLOAT;
+   var.val.floatVal = &val;
+   var.val_len = sizeof(val);
+
+   for (std::string const& prec : {std::string(".2"), std::string("%.2f")}) {
+      SessionFormattingOptions opts{};
+      opts.print_oids_numerically = true;
+      opts.display_float_precision = prec;
+      FormattingScope scope(opts);
+
+      std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
+      EXPECT_NE(formatted.find("3.14"), std::string::npos) << "formatted=" << formatted;
+      EXPECT_EQ(formatted.find("%"), std::string::npos) << "formatted=" << formatted;
+   }
+
+   netsnmp_thread_cleanup("test_output_precision");
+}
+
+TEST(FormattingIntegrationTest, HexWithAsciiTextAnnotationConvertsToExpectedBytes) {
+   netsnmp_thread_init("test_hex_text");
+
+   // Use an enterprise OID with no MIB DISPLAY-HINT so Net-SNMP honors -O x -O T
+   oid test_oid[] = {1, 3, 6, 1, 4, 1, 8072, 1, 1, 0};
+   unsigned char payload[] = {'H', 'e', 'l', 'l', 'o'};
+   netsnmp_variable_list var{};
+   var.type = ASN_OCTET_STR;
+   var.val.string = payload;
+   var.val_len = sizeof(payload);
+
+   SessionFormattingOptions opts{};
+   opts.print_oids_numerically = true;
+   opts.print_hex_strings = true;
+   opts.print_text_along_with_hex_strings = true;
+   FormattingScope scope(opts);
+
+   std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
+   Result parsed = parse_result(formatted);
+
+   EXPECT_EQ(parsed.type, "Hex-STRING");
+   EXPECT_NE(parsed.value.find("[Hello]"), std::string::npos) << "value=" << parsed.value;
+   ASSERT_TRUE(std::holds_alternative<std::vector<unsigned char>>(parsed.converted_value))
+       << "converted=" << parsed._converted_value_to_string();
+   std::vector<unsigned char> expected = {'H', 'e', 'l', 'l', 'o'};
+   EXPECT_EQ(std::get<std::vector<unsigned char>>(parsed.converted_value), expected);
+
+   netsnmp_thread_cleanup("test_hex_text");
+}
+
 // Tests for ezsnmp_parse_args() stderr capture edge cases
 class EzsnmpParseArgsTest : public ::testing::Test {};
 
@@ -767,6 +865,7 @@ TEST_F(EzsnmpParseArgsTest, ClosedStderrFdFallsBackCleanly) {
          if (fd >= 0) {
             dup2(fd, STDERR_FILENO);
             close(fd);
+            std::clearerr(stderr);
          }
       }
    } restore_guard{saved_stderr};
@@ -850,7 +949,8 @@ TEST_F(EzsnmpParseArgsTest, AttachedVersionFlagValidAndInvalid) {
              } catch (ParseErrorBase const& e) {
                 std::string msg(e.what());
                 EXPECT_NE(msg.find("Invalid version specified after -v flag: 999"),
-                          std::string::npos);
+                          std::string::npos)
+                    << "actual msg=" << msg;
                 throw;
              }
           },
