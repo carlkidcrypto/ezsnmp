@@ -168,6 +168,42 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsDefaults) {
    EXPECT_FALSE(session._get_dont_fix_pdus());
 }
 
+namespace {
+
+void expect_all_new_cli_options(SessionBase const& session,
+                                std::string const& output_precision,
+                                std::string const& oid_suffix,
+                                std::string const& oid_prefix,
+                                std::string const& non_repeaters,
+                                std::string const& walk_end_oid) {
+   EXPECT_TRUE(session._get_print_oid_suffix_only());
+   EXPECT_TRUE(session._get_print_oid_module_name());
+   EXPECT_TRUE(session._get_print_oid_ucd_style());
+   EXPECT_TRUE(session._get_print_ascii_strings());
+   EXPECT_TRUE(session._get_print_leading_zero_hex());
+   EXPECT_TRUE(session._get_print_hex_text());
+   EXPECT_TRUE(session._get_dont_breakdown_oids());
+   EXPECT_TRUE(session._get_escape_quotes_in_indexes());
+   EXPECT_TRUE(session._get_extended_index_format());
+   EXPECT_TRUE(session._get_dont_print_units());
+   EXPECT_EQ(session._get_output_precision(), output_precision);
+   EXPECT_TRUE(session._get_regex_oid_matching());
+   EXPECT_TRUE(session._get_ignore_display_hints());
+   EXPECT_TRUE(session._get_dont_check_range());
+   EXPECT_TRUE(session._get_random_access_oid());
+   EXPECT_TRUE(session._get_read_ucd_style_oid());
+   EXPECT_EQ(session._get_oid_suffix(), oid_suffix);
+   EXPECT_EQ(session._get_oid_prefix(), oid_prefix);
+   EXPECT_EQ(session._get_non_repeaters(), non_repeaters);
+   EXPECT_TRUE(session._get_walk_dont_check_lexicographic());
+   EXPECT_TRUE(session._get_walk_include_requested());
+   EXPECT_TRUE(session._get_walk_dont_get_requested());
+   EXPECT_EQ(session._get_walk_end_oid(), walk_end_oid);
+   EXPECT_TRUE(session._get_dont_fix_pdus());
+}
+
+} // namespace
+
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    SessionOptions opts;
    opts.hostname = "localhost";
@@ -201,30 +237,7 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    opts.dont_fix_pdus = true;
    SessionBase session(opts);
 
-   EXPECT_TRUE(session._get_print_oid_suffix_only());
-   EXPECT_TRUE(session._get_print_oid_module_name());
-   EXPECT_TRUE(session._get_print_oid_ucd_style());
-   EXPECT_TRUE(session._get_print_ascii_strings());
-   EXPECT_TRUE(session._get_print_leading_zero_hex());
-   EXPECT_TRUE(session._get_print_hex_text());
-   EXPECT_TRUE(session._get_dont_breakdown_oids());
-   EXPECT_TRUE(session._get_escape_quotes_in_indexes());
-   EXPECT_TRUE(session._get_extended_index_format());
-   EXPECT_TRUE(session._get_dont_print_units());
-   EXPECT_EQ(session._get_output_precision(), "%.2f");
-   EXPECT_TRUE(session._get_regex_oid_matching());
-   EXPECT_TRUE(session._get_ignore_display_hints());
-   EXPECT_TRUE(session._get_dont_check_range());
-   EXPECT_TRUE(session._get_random_access_oid());
-   EXPECT_TRUE(session._get_read_ucd_style_oid());
-   EXPECT_EQ(session._get_oid_suffix(), ".1");
-   EXPECT_EQ(session._get_oid_prefix(), ".iso");
-   EXPECT_EQ(session._get_non_repeaters(), "2");
-   EXPECT_TRUE(session._get_walk_dont_check_lexicographic());
-   EXPECT_TRUE(session._get_walk_include_requested());
-   EXPECT_TRUE(session._get_walk_dont_get_requested());
-   EXPECT_EQ(session._get_walk_end_oid(), "1.3.6.1.2.1.2");
-   EXPECT_TRUE(session._get_dont_fix_pdus());
+   expect_all_new_cli_options(session, "%.2f", ".1", ".iso", "2", "1.3.6.1.2.1.2");
 
    auto const& args = session._get_args();
    auto has_pair = [&args](std::string const& a, std::string const& b) {
@@ -294,30 +307,7 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
    session._set_walk_end_oid(".1.3.6.1");
    session._set_dont_fix_pdus(true);
 
-   EXPECT_TRUE(session._get_print_oid_suffix_only());
-   EXPECT_TRUE(session._get_print_oid_module_name());
-   EXPECT_TRUE(session._get_print_oid_ucd_style());
-   EXPECT_TRUE(session._get_print_ascii_strings());
-   EXPECT_TRUE(session._get_print_leading_zero_hex());
-   EXPECT_TRUE(session._get_print_hex_text());
-   EXPECT_TRUE(session._get_dont_breakdown_oids());
-   EXPECT_TRUE(session._get_escape_quotes_in_indexes());
-   EXPECT_TRUE(session._get_extended_index_format());
-   EXPECT_TRUE(session._get_dont_print_units());
-   EXPECT_EQ(session._get_output_precision(), "%.3f");
-   EXPECT_TRUE(session._get_regex_oid_matching());
-   EXPECT_TRUE(session._get_ignore_display_hints());
-   EXPECT_TRUE(session._get_dont_check_range());
-   EXPECT_TRUE(session._get_random_access_oid());
-   EXPECT_TRUE(session._get_read_ucd_style_oid());
-   EXPECT_EQ(session._get_oid_suffix(), ".0");
-   EXPECT_EQ(session._get_oid_prefix(), ".1.3");
-   EXPECT_EQ(session._get_non_repeaters(), "4");
-   EXPECT_TRUE(session._get_walk_dont_check_lexicographic());
-   EXPECT_TRUE(session._get_walk_include_requested());
-   EXPECT_TRUE(session._get_walk_dont_get_requested());
-   EXPECT_EQ(session._get_walk_end_oid(), ".1.3.6.1");
-   EXPECT_TRUE(session._get_dont_fix_pdus());
+   expect_all_new_cli_options(session, "%.3f", ".0", ".1.3", "4", ".1.3.6.1");
 
    auto const& args = session._get_args();
    EXPECT_NE(std::find(args.begin(), args.end(), "-Cn4"), args.end());
