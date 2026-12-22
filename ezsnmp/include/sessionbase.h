@@ -19,27 +19,25 @@ struct SessionOptions {
    std::string community = "public";   ///< Community string (COMMUNITY).
    std::string auth_protocol =
        ""; ///< Authentication protocol (MD5|SHA|SHA-224|SHA-256|SHA-384|SHA-512).
-   std::string auth_passphrase = ""; ///< Authentication protocol pass phrase (PASSPHRASE).
-   std::string security_engine_id =
-       ""; ///< Security engine ID (ENGINE-ID e.g. 800000020109840301).
-   std::string context_engine_id = ""; ///< Context engine ID (ENGINE-ID e.g. 800000020109840301).
-   std::string security_level = "";    ///< Security level (noAuthNoPriv|authNoPriv|authPriv).
-   std::string context = "";           ///< Context name (CONTEXT e.g. bridge1).
-   std::string security_username = ""; ///< Security name (USER-NAME e.g. bert).
-   std::string privacy_protocol = "";  ///< Privacy protocol (DES|AES|AES-192|AES-256).
-   std::string privacy_passphrase = "";  ///< Privacy protocol pass phrase (PASSPHRASE).
-   std::string boots_time = "";          ///< Destination engine boots/time (BOOTS,TIME).
-   std::string retries = "3";            ///< Number of retries (RETRIES).
-   std::string timeout = "1";            ///< Request timeout in seconds (TIMEOUT).
-   std::string load_mibs = "";           ///< Load given list of MIBs (MIB[:...]).
-   std::string mib_directories = "";     ///< Directories to search for MIBs (DIR[:...]).
+   std::string auth_passphrase = "";    ///< Authentication protocol pass phrase (PASSPHRASE).
+   std::string security_engine_id = ""; ///< Security engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string context_engine_id = "";  ///< Context engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string security_level = "";     ///< Security level (noAuthNoPriv|authNoPriv|authPriv).
+   std::string context = "";            ///< Context name (CONTEXT e.g. bridge1).
+   std::string security_username = "";  ///< Security name (USER-NAME e.g. bert).
+   std::string privacy_protocol = "";   ///< Privacy protocol (DES|AES|AES-192|AES-256).
+   std::string privacy_passphrase = ""; ///< Privacy protocol pass phrase (PASSPHRASE).
+   std::string boots_time = "";         ///< Destination engine boots/time (BOOTS,TIME).
+   std::string retries = "3";           ///< Number of retries (RETRIES).
+   std::string timeout = "1";           ///< Request timeout in seconds (TIMEOUT).
+   std::string load_mibs = "";          ///< Load given list of MIBs (MIB[:...]).
+   std::string mib_directories = "";    ///< Directories to search for MIBs (DIR[:...]).
    bool print_enums_numerically = false; ///< Print enums numerically (-O e).
    bool print_full_oids = false;         ///< Print full OIDs on output (-O f).
    bool print_oids_numerically = false;  ///< Print OIDs numerically (-O n).
    bool print_timeticks_numerically =
-       false; ///< Print timeticks unparsed as numeric integers (-O t).
-   bool print_hex_strings =
-       false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
+       false;                      ///< Print timeticks unparsed as numeric integers (-O t).
+   bool print_hex_strings = false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
    std::string set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
 };
 
