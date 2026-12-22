@@ -867,56 +867,56 @@ def test_session_extended_cli_options_constructor_and_properties():
     session = Session(
         hostname="localhost:11161",
         version=2,
-        print_oid_suffix_only=True,
-        print_oid_module_name=True,
-        print_oid_ucd_style=True,
+        print_only_last_symbolic_element_of_oid=True,
+        print_mib_module_id_plus_last_element=True,
+        print_oids_ucd_style=True,
         print_ascii_strings=True,
-        print_leading_zero_hex=True,
-        print_hex_text=True,
-        dont_breakdown_oids=True,
-        escape_quotes_in_indexes=True,
+        print_leading_zero_for_hex=True,
+        print_text_along_with_hex_strings=True,
+        dont_break_oid_indexes_down=True,
+        escape_quotes_in_string_indices=True,
         extended_index_format=True,
         dont_print_units=True,
-        output_precision="%.2f",
-        regex_oid_matching=True,
-        ignore_display_hints=True,
-        dont_check_range=True,
-        random_access_oid=True,
-        read_ucd_style_oid=True,
-        oid_suffix=".1",
-        oid_prefix=".iso",
-        non_repeaters=2,
-        walk_dont_check_lexicographic=True,
-        walk_include_requested=True,
-        walk_dont_get_requested=True,
-        walk_end_oid="1.3.6.1.2.1.2",
-        dont_fix_pdus=True,
+        display_float_precision="%.2f",
+        do_regex_matching_for_mib_node=True,
+        dont_apply_display_hints=True,
+        dont_check_values_for_range=True,
+        do_random_access_to_oid_labels=True,
+        top_level_oids_must_have_dot_prefix=True,
+        append_oid_suffix=".1",
+        prepend_oid_prefix=".iso",
+        set_non_repeaters_to_num=2,
+        dont_check_returned_oids_are_increasing=True,
+        include_given_oid_in_search_range=True,
+        dont_include_given_oid=True,
+        end_walk_at_oid="1.3.6.1.2.1.2",
+        dont_fix_errors_and_retry=True,
     )
 
-    assert session.print_oid_suffix_only is True
-    assert session.print_oid_module_name is True
-    assert session.print_oid_ucd_style is True
+    assert session.print_only_last_symbolic_element_of_oid is True
+    assert session.print_mib_module_id_plus_last_element is True
+    assert session.print_oids_ucd_style is True
     assert session.print_ascii_strings is True
-    assert session.print_leading_zero_hex is True
-    assert session.print_hex_text is True
-    assert session.dont_breakdown_oids is True
-    assert session.escape_quotes_in_indexes is True
+    assert session.print_leading_zero_for_hex is True
+    assert session.print_text_along_with_hex_strings is True
+    assert session.dont_break_oid_indexes_down is True
+    assert session.escape_quotes_in_string_indices is True
     assert session.extended_index_format is True
     assert session.dont_print_units is True
-    assert session.output_precision == "%.2f"
-    assert session.regex_oid_matching is True
-    assert session.ignore_display_hints is True
-    assert session.dont_check_range is True
-    assert session.random_access_oid is True
-    assert session.read_ucd_style_oid is True
-    assert session.oid_suffix == ".1"
-    assert session.oid_prefix == ".iso"
-    assert session.non_repeaters == "2"
-    assert session.walk_dont_check_lexicographic is True
-    assert session.walk_include_requested is True
-    assert session.walk_dont_get_requested is True
-    assert session.walk_end_oid == "1.3.6.1.2.1.2"
-    assert session.dont_fix_pdus is True
+    assert session.display_float_precision == "%.2f"
+    assert session.do_regex_matching_for_mib_node is True
+    assert session.dont_apply_display_hints is True
+    assert session.dont_check_values_for_range is True
+    assert session.do_random_access_to_oid_labels is True
+    assert session.top_level_oids_must_have_dot_prefix is True
+    assert session.append_oid_suffix == ".1"
+    assert session.prepend_oid_prefix == ".iso"
+    assert session.set_non_repeaters_to_num == "2"
+    assert session.dont_check_returned_oids_are_increasing is True
+    assert session.include_given_oid_in_search_range is True
+    assert session.dont_include_given_oid is True
+    assert session.end_walk_at_oid == "1.3.6.1.2.1.2"
+    assert session.dont_fix_errors_and_retry is True
 
     args = session.args
     assert "-Op" in args and ".2" in args
@@ -930,12 +930,12 @@ def test_session_extended_cli_options_constructor_and_properties():
     assert "-Cf" in args
 
     # Verify setters update properties and regenerated args
-    session.non_repeaters = "4"
-    assert session.non_repeaters == "4"
+    session.set_non_repeaters_to_num = "4"
+    assert session.set_non_repeaters_to_num == "4"
     assert "-Cn4" in session.args
 
-    session.dont_fix_pdus = False
-    assert session.dont_fix_pdus is False
+    session.dont_fix_errors_and_retry = False
+    assert session.dont_fix_errors_and_retry is False
     assert "-Cf" not in session.args
 
     # Verify SessionBase(SessionOptions) works directly
@@ -944,9 +944,9 @@ def test_session_extended_cli_options_constructor_and_properties():
     opts = SessionOptions()
     opts.hostname = "localhost"
     opts.version = "2c"
-    opts.non_repeaters = "3"
+    opts.set_non_repeaters_to_num = "3"
     base = SessionBase(opts)
-    assert base.non_repeaters == "3"
+    assert base.set_non_repeaters_to_num == "3"
     assert "-Cn3" in base._get_args()
     del base
     del session
@@ -965,8 +965,8 @@ def test_session_kwargs_no_deprecation_warning():
             community="public",
             retries=2,
             timeout=3,
-            non_repeaters=1,
-            dont_fix_pdus=True,
+            set_non_repeaters_to_num=1,
+            dont_fix_errors_and_retry=True,
         )
         try:
             assert session.hostname == "localhost"
@@ -975,8 +975,8 @@ def test_session_kwargs_no_deprecation_warning():
             assert session.community == "public"
             assert session.retries == "2"
             assert session.timeout == "3"
-            assert session.non_repeaters == "1"
-            assert session.dont_fix_pdus is True
+            assert session.set_non_repeaters_to_num == "1"
+            assert session.dont_fix_errors_and_retry is True
         finally:
             session.close()
 

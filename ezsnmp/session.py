@@ -33,30 +33,30 @@ _LEGACY_POSITIONAL_PARAMS: tuple[str, ...] = (
 )
 
 _NEW_OPTION_PARAMS: tuple[str, ...] = (
-    "print_oid_suffix_only",
-    "print_oid_module_name",
-    "print_oid_ucd_style",
+    "print_only_last_symbolic_element_of_oid",
+    "print_mib_module_id_plus_last_element",
+    "print_oids_ucd_style",
     "print_ascii_strings",
-    "print_leading_zero_hex",
-    "print_hex_text",
-    "dont_breakdown_oids",
-    "escape_quotes_in_indexes",
+    "print_leading_zero_for_hex",
+    "print_text_along_with_hex_strings",
+    "dont_break_oid_indexes_down",
+    "escape_quotes_in_string_indices",
     "extended_index_format",
     "dont_print_units",
-    "output_precision",
-    "regex_oid_matching",
-    "ignore_display_hints",
-    "dont_check_range",
-    "random_access_oid",
-    "read_ucd_style_oid",
-    "oid_suffix",
-    "oid_prefix",
-    "non_repeaters",
-    "walk_dont_check_lexicographic",
-    "walk_include_requested",
-    "walk_dont_get_requested",
-    "walk_end_oid",
-    "dont_fix_pdus",
+    "display_float_precision",
+    "do_regex_matching_for_mib_node",
+    "dont_apply_display_hints",
+    "dont_check_values_for_range",
+    "do_random_access_to_oid_labels",
+    "top_level_oids_must_have_dot_prefix",
+    "append_oid_suffix",
+    "prepend_oid_prefix",
+    "set_non_repeaters_to_num",
+    "dont_check_returned_oids_are_increasing",
+    "include_given_oid_in_search_range",
+    "dont_include_given_oid",
+    "end_walk_at_oid",
+    "dont_fix_errors_and_retry",
 )
 
 _VALID_OPTION_NAMES: frozenset[str] = frozenset(
@@ -64,7 +64,7 @@ _VALID_OPTION_NAMES: frozenset[str] = frozenset(
 )
 
 _STR_COERCE_FIELDS: frozenset[str] = frozenset(
-    ("port_number", "retries", "timeout", "non_repeaters")
+    ("port_number", "retries", "timeout", "set_non_repeaters_to_num")
 )
 
 
@@ -163,54 +163,54 @@ class Session(SessionBase):
         :type print_hex_strings: bool
         :param set_max_repeaters_to_num: The maximum number of repeaters for GETBULK PDUs. Defaults to 10. Only applies to :meth:`bulk_get` and :meth:`bulk_walk`.
         :type set_max_repeaters_to_num: Union[str, int]
-        :param print_oid_suffix_only: Print only the last symbolic OID element (``-O s``).
-        :type print_oid_suffix_only: bool
-        :param print_oid_module_name: Print module name plus last symbolic element (``-O S``).
-        :type print_oid_module_name: bool
-        :param print_oid_ucd_style: Print OIDs in UCD-style (``-O u``).
-        :type print_oid_ucd_style: bool
+        :param print_only_last_symbolic_element_of_oid: Print only the last symbolic OID element (``-O s``).
+        :type print_only_last_symbolic_element_of_oid: bool
+        :param print_mib_module_id_plus_last_element: Print module name plus last symbolic element (``-O S``).
+        :type print_mib_module_id_plus_last_element: bool
+        :param print_oids_ucd_style: Print OIDs in UCD-style (``-O u``).
+        :type print_oids_ucd_style: bool
         :param print_ascii_strings: Print strings as ASCII (``-O a``).
         :type print_ascii_strings: bool
-        :param print_leading_zero_hex: Print leading zeroes in hex strings (``-O 0``).
-        :type print_leading_zero_hex: bool
-        :param print_hex_text: Print ASCII text alongside hex output (``-O T``).
-        :type print_hex_text: bool
-        :param dont_breakdown_oids: Disable OID index breakdown (``-O b``).
-        :type dont_breakdown_oids: bool
-        :param escape_quotes_in_indexes: Escape quotes in string indexes (``-O E``).
-        :type escape_quotes_in_indexes: bool
+        :param print_leading_zero_for_hex: Print leading zeroes in hex strings (``-O 0``).
+        :type print_leading_zero_for_hex: bool
+        :param print_text_along_with_hex_strings: Print ASCII text alongside hex output (``-O T``).
+        :type print_text_along_with_hex_strings: bool
+        :param dont_break_oid_indexes_down: Disable OID index breakdown (``-O b``).
+        :type dont_break_oid_indexes_down: bool
+        :param escape_quotes_in_string_indices: Escape quotes in string indexes (``-O E``).
+        :type escape_quotes_in_string_indices: bool
         :param extended_index_format: Print indexes in bracketed extended format (``-O X``).
         :type extended_index_format: bool
         :param dont_print_units: Suppress MIB units in output (``-O U``).
         :type dont_print_units: bool
-        :param output_precision: Net-SNMP precision fragment for float/double output (``-O p``), e.g. ``".2"`` (complete printf formats like ``"%.2f"`` are automatically normalized).
-        :type output_precision: str
-        :param regex_oid_matching: Enable regex OID matching (``-I b``).
-        :type regex_oid_matching: bool
-        :param ignore_display_hints: Ignore MIB DISPLAY-HINTs on input (``-I h``).
-        :type ignore_display_hints: bool
-        :param dont_check_range: Disable range checks on input values (``-I r``).
-        :type dont_check_range: bool
-        :param random_access_oid: Enable random-access OID lookup (``-I R``).
-        :type random_access_oid: bool
-        :param read_ucd_style_oid: Read OIDs relative to UCD default prefix (``-I u``).
-        :type read_ucd_style_oid: bool
-        :param oid_suffix: Suffix to append to input OIDs (``-I s``).
-        :type oid_suffix: str
-        :param oid_prefix: Prefix to prepend to input OIDs (``-I S``).
-        :type oid_prefix: str
-        :param non_repeaters: Non-repeaters for GETBULK PDUs (``-C n``).
-        :type non_repeaters: Union[str, int]
-        :param walk_dont_check_lexicographic: Disable lexicographical OID checks during walks (``-C c``).
-        :type walk_dont_check_lexicographic: bool
-        :param walk_include_requested: Include requested OID in walk results (``-C i``).
-        :type walk_include_requested: bool
-        :param walk_dont_get_requested: Skip GET fallback when walk returns nothing (``-C I``).
-        :type walk_dont_get_requested: bool
-        :param walk_end_oid: OID at which to stop walking (``-C E``).
-        :type walk_end_oid: str
-        :param dont_fix_pdus: Disable PDU error fixing on GET/GETNEXT (``-C f``).
-        :type dont_fix_pdus: bool
+        :param display_float_precision: Net-SNMP precision fragment for float/double output (``-O p``), e.g. ``".2"`` (complete printf formats like ``"%.2f"`` are automatically normalized).
+        :type display_float_precision: str
+        :param do_regex_matching_for_mib_node: Enable regex OID matching (``-I b``).
+        :type do_regex_matching_for_mib_node: bool
+        :param dont_apply_display_hints: Ignore MIB DISPLAY-HINTs on input (``-I h``).
+        :type dont_apply_display_hints: bool
+        :param dont_check_values_for_range: Disable range checks on input values (``-I r``).
+        :type dont_check_values_for_range: bool
+        :param do_random_access_to_oid_labels: Enable random-access OID lookup (``-I R``).
+        :type do_random_access_to_oid_labels: bool
+        :param top_level_oids_must_have_dot_prefix: Read OIDs relative to UCD default prefix (``-I u``).
+        :type top_level_oids_must_have_dot_prefix: bool
+        :param append_oid_suffix: Suffix to append to input OIDs (``-I s``).
+        :type append_oid_suffix: str
+        :param prepend_oid_prefix: Prefix to prepend to input OIDs (``-I S``).
+        :type prepend_oid_prefix: str
+        :param set_non_repeaters_to_num: Non-repeaters for GETBULK PDUs (``-C n``).
+        :type set_non_repeaters_to_num: Union[str, int]
+        :param dont_check_returned_oids_are_increasing: Disable lexicographical OID checks during walks (``-C c``).
+        :type dont_check_returned_oids_are_increasing: bool
+        :param include_given_oid_in_search_range: Include requested OID in walk results (``-C i``).
+        :type include_given_oid_in_search_range: bool
+        :param dont_include_given_oid: Skip GET fallback when walk returns nothing (``-C I``).
+        :type dont_include_given_oid: bool
+        :param end_walk_at_oid: OID at which to stop walking (``-C E``).
+        :type end_walk_at_oid: str
+        :param dont_fix_errors_and_retry: Disable PDU error fixing on GET/GETNEXT (``-C f``).
+        :type dont_fix_errors_and_retry: bool
 
         """
         if args:

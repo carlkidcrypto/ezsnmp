@@ -140,66 +140,66 @@ TEST_F(SessionBaseCliOptionsTest, MaxRepeatersToNumSetter) {
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsDefaults) {
    SessionBase session;
 
-   EXPECT_FALSE(session._get_print_oid_suffix_only());
-   EXPECT_FALSE(session._get_print_oid_module_name());
-   EXPECT_FALSE(session._get_print_oid_ucd_style());
+   EXPECT_FALSE(session._get_print_only_last_symbolic_element_of_oid());
+   EXPECT_FALSE(session._get_print_mib_module_id_plus_last_element());
+   EXPECT_FALSE(session._get_print_oids_ucd_style());
    EXPECT_FALSE(session._get_print_ascii_strings());
-   EXPECT_FALSE(session._get_print_leading_zero_hex());
-   EXPECT_FALSE(session._get_print_hex_text());
-   EXPECT_FALSE(session._get_dont_breakdown_oids());
-   EXPECT_FALSE(session._get_escape_quotes_in_indexes());
+   EXPECT_FALSE(session._get_print_leading_zero_for_hex());
+   EXPECT_FALSE(session._get_print_text_along_with_hex_strings());
+   EXPECT_FALSE(session._get_dont_break_oid_indexes_down());
+   EXPECT_FALSE(session._get_escape_quotes_in_string_indices());
    EXPECT_FALSE(session._get_extended_index_format());
    EXPECT_FALSE(session._get_dont_print_units());
-   EXPECT_EQ(session._get_output_precision(), "");
+   EXPECT_EQ(session._get_display_float_precision(), "");
 
-   EXPECT_FALSE(session._get_regex_oid_matching());
-   EXPECT_FALSE(session._get_ignore_display_hints());
-   EXPECT_FALSE(session._get_dont_check_range());
-   EXPECT_FALSE(session._get_random_access_oid());
-   EXPECT_FALSE(session._get_read_ucd_style_oid());
-   EXPECT_EQ(session._get_oid_suffix(), "");
-   EXPECT_EQ(session._get_oid_prefix(), "");
+   EXPECT_FALSE(session._get_do_regex_matching_for_mib_node());
+   EXPECT_FALSE(session._get_dont_apply_display_hints());
+   EXPECT_FALSE(session._get_dont_check_values_for_range());
+   EXPECT_FALSE(session._get_do_random_access_to_oid_labels());
+   EXPECT_FALSE(session._get_top_level_oids_must_have_dot_prefix());
+   EXPECT_EQ(session._get_append_oid_suffix(), "");
+   EXPECT_EQ(session._get_prepend_oid_prefix(), "");
 
-   EXPECT_EQ(session._get_non_repeaters(), "");
-   EXPECT_FALSE(session._get_walk_dont_check_lexicographic());
-   EXPECT_FALSE(session._get_walk_include_requested());
-   EXPECT_FALSE(session._get_walk_dont_get_requested());
-   EXPECT_EQ(session._get_walk_end_oid(), "");
-   EXPECT_FALSE(session._get_dont_fix_pdus());
+   EXPECT_EQ(session._get_set_non_repeaters_to_num(), "");
+   EXPECT_FALSE(session._get_dont_check_returned_oids_are_increasing());
+   EXPECT_FALSE(session._get_include_given_oid_in_search_range());
+   EXPECT_FALSE(session._get_dont_include_given_oid());
+   EXPECT_EQ(session._get_end_walk_at_oid(), "");
+   EXPECT_FALSE(session._get_dont_fix_errors_and_retry());
 }
 
 namespace {
 
 void expect_all_new_cli_options(SessionBase const& session,
-                                std::string const& output_precision,
-                                std::string const& oid_suffix,
-                                std::string const& oid_prefix,
-                                std::string const& non_repeaters,
-                                std::string const& walk_end_oid) {
-   EXPECT_TRUE(session._get_print_oid_suffix_only());
-   EXPECT_TRUE(session._get_print_oid_module_name());
-   EXPECT_TRUE(session._get_print_oid_ucd_style());
+                                std::string const& display_float_precision,
+                                std::string const& append_oid_suffix,
+                                std::string const& prepend_oid_prefix,
+                                std::string const& set_non_repeaters_to_num,
+                                std::string const& end_walk_at_oid) {
+   EXPECT_TRUE(session._get_print_only_last_symbolic_element_of_oid());
+   EXPECT_TRUE(session._get_print_mib_module_id_plus_last_element());
+   EXPECT_TRUE(session._get_print_oids_ucd_style());
    EXPECT_TRUE(session._get_print_ascii_strings());
-   EXPECT_TRUE(session._get_print_leading_zero_hex());
-   EXPECT_TRUE(session._get_print_hex_text());
-   EXPECT_TRUE(session._get_dont_breakdown_oids());
-   EXPECT_TRUE(session._get_escape_quotes_in_indexes());
+   EXPECT_TRUE(session._get_print_leading_zero_for_hex());
+   EXPECT_TRUE(session._get_print_text_along_with_hex_strings());
+   EXPECT_TRUE(session._get_dont_break_oid_indexes_down());
+   EXPECT_TRUE(session._get_escape_quotes_in_string_indices());
    EXPECT_TRUE(session._get_extended_index_format());
    EXPECT_TRUE(session._get_dont_print_units());
-   EXPECT_EQ(session._get_output_precision(), output_precision);
-   EXPECT_TRUE(session._get_regex_oid_matching());
-   EXPECT_TRUE(session._get_ignore_display_hints());
-   EXPECT_TRUE(session._get_dont_check_range());
-   EXPECT_TRUE(session._get_random_access_oid());
-   EXPECT_TRUE(session._get_read_ucd_style_oid());
-   EXPECT_EQ(session._get_oid_suffix(), oid_suffix);
-   EXPECT_EQ(session._get_oid_prefix(), oid_prefix);
-   EXPECT_EQ(session._get_non_repeaters(), non_repeaters);
-   EXPECT_TRUE(session._get_walk_dont_check_lexicographic());
-   EXPECT_TRUE(session._get_walk_include_requested());
-   EXPECT_TRUE(session._get_walk_dont_get_requested());
-   EXPECT_EQ(session._get_walk_end_oid(), walk_end_oid);
-   EXPECT_TRUE(session._get_dont_fix_pdus());
+   EXPECT_EQ(session._get_display_float_precision(), display_float_precision);
+   EXPECT_TRUE(session._get_do_regex_matching_for_mib_node());
+   EXPECT_TRUE(session._get_dont_apply_display_hints());
+   EXPECT_TRUE(session._get_dont_check_values_for_range());
+   EXPECT_TRUE(session._get_do_random_access_to_oid_labels());
+   EXPECT_TRUE(session._get_top_level_oids_must_have_dot_prefix());
+   EXPECT_EQ(session._get_append_oid_suffix(), append_oid_suffix);
+   EXPECT_EQ(session._get_prepend_oid_prefix(), prepend_oid_prefix);
+   EXPECT_EQ(session._get_set_non_repeaters_to_num(), set_non_repeaters_to_num);
+   EXPECT_TRUE(session._get_dont_check_returned_oids_are_increasing());
+   EXPECT_TRUE(session._get_include_given_oid_in_search_range());
+   EXPECT_TRUE(session._get_dont_include_given_oid());
+   EXPECT_EQ(session._get_end_walk_at_oid(), end_walk_at_oid);
+   EXPECT_TRUE(session._get_dont_fix_errors_and_retry());
 }
 
 } // namespace
@@ -211,30 +211,30 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    opts.version = "2c";
    opts.community = "public";
    opts.set_max_repeaters_to_num = "10";
-   opts.print_oid_suffix_only = true;
-   opts.print_oid_module_name = true;
-   opts.print_oid_ucd_style = true;
+   opts.print_only_last_symbolic_element_of_oid = true;
+   opts.print_mib_module_id_plus_last_element = true;
+   opts.print_oids_ucd_style = true;
    opts.print_ascii_strings = true;
-   opts.print_leading_zero_hex = true;
-   opts.print_hex_text = true;
-   opts.dont_breakdown_oids = true;
-   opts.escape_quotes_in_indexes = true;
+   opts.print_leading_zero_for_hex = true;
+   opts.print_text_along_with_hex_strings = true;
+   opts.dont_break_oid_indexes_down = true;
+   opts.escape_quotes_in_string_indices = true;
    opts.extended_index_format = true;
    opts.dont_print_units = true;
-   opts.output_precision = "%.2f";
-   opts.regex_oid_matching = true;
-   opts.ignore_display_hints = true;
-   opts.dont_check_range = true;
-   opts.random_access_oid = true;
-   opts.read_ucd_style_oid = true;
-   opts.oid_suffix = ".1";
-   opts.oid_prefix = ".iso";
-   opts.non_repeaters = "2";
-   opts.walk_dont_check_lexicographic = true;
-   opts.walk_include_requested = true;
-   opts.walk_dont_get_requested = true;
-   opts.walk_end_oid = "1.3.6.1.2.1.2";
-   opts.dont_fix_pdus = true;
+   opts.display_float_precision = "%.2f";
+   opts.do_regex_matching_for_mib_node = true;
+   opts.dont_apply_display_hints = true;
+   opts.dont_check_values_for_range = true;
+   opts.do_random_access_to_oid_labels = true;
+   opts.top_level_oids_must_have_dot_prefix = true;
+   opts.append_oid_suffix = ".1";
+   opts.prepend_oid_prefix = ".iso";
+   opts.set_non_repeaters_to_num = "2";
+   opts.dont_check_returned_oids_are_increasing = true;
+   opts.include_given_oid_in_search_range = true;
+   opts.dont_include_given_oid = true;
+   opts.end_walk_at_oid = "1.3.6.1.2.1.2";
+   opts.dont_fix_errors_and_retry = true;
    SessionBase session(opts);
 
    expect_all_new_cli_options(session, "%.2f", ".1", ".iso", "2", "1.3.6.1.2.1.2");
@@ -282,30 +282,30 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
    SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
-   session._set_print_oid_suffix_only(true);
-   session._set_print_oid_module_name(true);
-   session._set_print_oid_ucd_style(true);
+   session._set_print_only_last_symbolic_element_of_oid(true);
+   session._set_print_mib_module_id_plus_last_element(true);
+   session._set_print_oids_ucd_style(true);
    session._set_print_ascii_strings(true);
-   session._set_print_leading_zero_hex(true);
-   session._set_print_hex_text(true);
-   session._set_dont_breakdown_oids(true);
-   session._set_escape_quotes_in_indexes(true);
+   session._set_print_leading_zero_for_hex(true);
+   session._set_print_text_along_with_hex_strings(true);
+   session._set_dont_break_oid_indexes_down(true);
+   session._set_escape_quotes_in_string_indices(true);
    session._set_extended_index_format(true);
    session._set_dont_print_units(true);
-   session._set_output_precision("%.3f");
-   session._set_regex_oid_matching(true);
-   session._set_ignore_display_hints(true);
-   session._set_dont_check_range(true);
-   session._set_random_access_oid(true);
-   session._set_read_ucd_style_oid(true);
-   session._set_oid_suffix(".0");
-   session._set_oid_prefix(".1.3");
-   session._set_non_repeaters("4");
-   session._set_walk_dont_check_lexicographic(true);
-   session._set_walk_include_requested(true);
-   session._set_walk_dont_get_requested(true);
-   session._set_walk_end_oid(".1.3.6.1");
-   session._set_dont_fix_pdus(true);
+   session._set_display_float_precision("%.3f");
+   session._set_do_regex_matching_for_mib_node(true);
+   session._set_dont_apply_display_hints(true);
+   session._set_dont_check_values_for_range(true);
+   session._set_do_random_access_to_oid_labels(true);
+   session._set_top_level_oids_must_have_dot_prefix(true);
+   session._set_append_oid_suffix(".0");
+   session._set_prepend_oid_prefix(".1.3");
+   session._set_set_non_repeaters_to_num("4");
+   session._set_dont_check_returned_oids_are_increasing(true);
+   session._set_include_given_oid_in_search_range(true);
+   session._set_dont_include_given_oid(true);
+   session._set_end_walk_at_oid(".1.3.6.1");
+   session._set_dont_fix_errors_and_retry(true);
 
    expect_all_new_cli_options(session, "%.3f", ".0", ".1.3", "4", ".1.3.6.1");
 
@@ -336,12 +336,12 @@ TEST_P(SessionBaseOperationScopedCFlagsTest, ScopesCFlagsWithoutParseError) {
    opts.timeout = "1";
    SessionBase session(opts);
    session._set_max_repeaters_to_num("5");
-   session._set_non_repeaters("1");
-   session._set_walk_dont_check_lexicographic(true);
-   session._set_walk_include_requested(true);
-   session._set_walk_dont_get_requested(true);
-   session._set_walk_end_oid(".1.3.6.1.2.1.2");
-   session._set_dont_fix_pdus(true);
+   session._set_set_non_repeaters_to_num("1");
+   session._set_dont_check_returned_oids_are_increasing(true);
+   session._set_include_given_oid_in_search_range(true);
+   session._set_dont_include_given_oid(true);
+   session._set_end_walk_at_oid(".1.3.6.1.2.1.2");
+   session._set_dont_fix_errors_and_retry(true);
 
    try {
       tc.invoke(session, tc.target_oid);

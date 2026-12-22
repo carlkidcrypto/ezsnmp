@@ -66,54 +66,54 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_set_print_timeticks_numerically;
 %nothread SessionBase::_set_print_hex_strings;
 %nothread SessionBase::_set_max_repeaters_to_num;
-%nothread SessionBase::_get_print_oid_suffix_only;
-%nothread SessionBase::_get_print_oid_module_name;
-%nothread SessionBase::_get_print_oid_ucd_style;
+%nothread SessionBase::_get_print_only_last_symbolic_element_of_oid;
+%nothread SessionBase::_get_print_mib_module_id_plus_last_element;
+%nothread SessionBase::_get_print_oids_ucd_style;
 %nothread SessionBase::_get_print_ascii_strings;
-%nothread SessionBase::_get_print_leading_zero_hex;
-%nothread SessionBase::_get_print_hex_text;
-%nothread SessionBase::_get_dont_breakdown_oids;
-%nothread SessionBase::_get_escape_quotes_in_indexes;
+%nothread SessionBase::_get_print_leading_zero_for_hex;
+%nothread SessionBase::_get_print_text_along_with_hex_strings;
+%nothread SessionBase::_get_dont_break_oid_indexes_down;
+%nothread SessionBase::_get_escape_quotes_in_string_indices;
 %nothread SessionBase::_get_extended_index_format;
 %nothread SessionBase::_get_dont_print_units;
-%nothread SessionBase::_get_output_precision;
-%nothread SessionBase::_get_regex_oid_matching;
-%nothread SessionBase::_get_ignore_display_hints;
-%nothread SessionBase::_get_dont_check_range;
-%nothread SessionBase::_get_random_access_oid;
-%nothread SessionBase::_get_read_ucd_style_oid;
-%nothread SessionBase::_get_oid_suffix;
-%nothread SessionBase::_get_oid_prefix;
-%nothread SessionBase::_get_non_repeaters;
-%nothread SessionBase::_get_walk_dont_check_lexicographic;
-%nothread SessionBase::_get_walk_include_requested;
-%nothread SessionBase::_get_walk_dont_get_requested;
-%nothread SessionBase::_get_walk_end_oid;
-%nothread SessionBase::_get_dont_fix_pdus;
-%nothread SessionBase::_set_print_oid_suffix_only;
-%nothread SessionBase::_set_print_oid_module_name;
-%nothread SessionBase::_set_print_oid_ucd_style;
+%nothread SessionBase::_get_display_float_precision;
+%nothread SessionBase::_get_do_regex_matching_for_mib_node;
+%nothread SessionBase::_get_dont_apply_display_hints;
+%nothread SessionBase::_get_dont_check_values_for_range;
+%nothread SessionBase::_get_do_random_access_to_oid_labels;
+%nothread SessionBase::_get_top_level_oids_must_have_dot_prefix;
+%nothread SessionBase::_get_append_oid_suffix;
+%nothread SessionBase::_get_prepend_oid_prefix;
+%nothread SessionBase::_get_set_non_repeaters_to_num;
+%nothread SessionBase::_get_dont_check_returned_oids_are_increasing;
+%nothread SessionBase::_get_include_given_oid_in_search_range;
+%nothread SessionBase::_get_dont_include_given_oid;
+%nothread SessionBase::_get_end_walk_at_oid;
+%nothread SessionBase::_get_dont_fix_errors_and_retry;
+%nothread SessionBase::_set_print_only_last_symbolic_element_of_oid;
+%nothread SessionBase::_set_print_mib_module_id_plus_last_element;
+%nothread SessionBase::_set_print_oids_ucd_style;
 %nothread SessionBase::_set_print_ascii_strings;
-%nothread SessionBase::_set_print_leading_zero_hex;
-%nothread SessionBase::_set_print_hex_text;
-%nothread SessionBase::_set_dont_breakdown_oids;
-%nothread SessionBase::_set_escape_quotes_in_indexes;
+%nothread SessionBase::_set_print_leading_zero_for_hex;
+%nothread SessionBase::_set_print_text_along_with_hex_strings;
+%nothread SessionBase::_set_dont_break_oid_indexes_down;
+%nothread SessionBase::_set_escape_quotes_in_string_indices;
 %nothread SessionBase::_set_extended_index_format;
 %nothread SessionBase::_set_dont_print_units;
-%nothread SessionBase::_set_output_precision;
-%nothread SessionBase::_set_regex_oid_matching;
-%nothread SessionBase::_set_ignore_display_hints;
-%nothread SessionBase::_set_dont_check_range;
-%nothread SessionBase::_set_random_access_oid;
-%nothread SessionBase::_set_read_ucd_style_oid;
-%nothread SessionBase::_set_oid_suffix;
-%nothread SessionBase::_set_oid_prefix;
-%nothread SessionBase::_set_non_repeaters;
-%nothread SessionBase::_set_walk_dont_check_lexicographic;
-%nothread SessionBase::_set_walk_include_requested;
-%nothread SessionBase::_set_walk_dont_get_requested;
-%nothread SessionBase::_set_walk_end_oid;
-%nothread SessionBase::_set_dont_fix_pdus;
+%nothread SessionBase::_set_display_float_precision;
+%nothread SessionBase::_set_do_regex_matching_for_mib_node;
+%nothread SessionBase::_set_dont_apply_display_hints;
+%nothread SessionBase::_set_dont_check_values_for_range;
+%nothread SessionBase::_set_do_random_access_to_oid_labels;
+%nothread SessionBase::_set_top_level_oids_must_have_dot_prefix;
+%nothread SessionBase::_set_append_oid_suffix;
+%nothread SessionBase::_set_prepend_oid_prefix;
+%nothread SessionBase::_set_set_non_repeaters_to_num;
+%nothread SessionBase::_set_dont_check_returned_oids_are_increasing;
+%nothread SessionBase::_set_include_given_oid_in_search_range;
+%nothread SessionBase::_set_dont_include_given_oid;
+%nothread SessionBase::_set_end_walk_at_oid;
+%nothread SessionBase::_set_dont_fix_errors_and_retry;
 
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
@@ -156,30 +156,30 @@ EZSNMP_SESSION_ATTR(bool, print_oids_numerically, _get_print_oids_numerically, _
 EZSNMP_SESSION_ATTR(bool, print_timeticks_numerically, _get_print_timeticks_numerically, _set_print_timeticks_numerically)
 EZSNMP_SESSION_ATTR(bool, print_hex_strings, _get_print_hex_strings, _set_print_hex_strings)
 EZSNMP_SESSION_ATTR(std::string, set_max_repeaters_to_num, _get_set_max_repeaters_to_num, _set_max_repeaters_to_num)
-EZSNMP_SESSION_ATTR(bool, print_oid_suffix_only, _get_print_oid_suffix_only, _set_print_oid_suffix_only)
-EZSNMP_SESSION_ATTR(bool, print_oid_module_name, _get_print_oid_module_name, _set_print_oid_module_name)
-EZSNMP_SESSION_ATTR(bool, print_oid_ucd_style, _get_print_oid_ucd_style, _set_print_oid_ucd_style)
+EZSNMP_SESSION_ATTR(bool, print_only_last_symbolic_element_of_oid, _get_print_only_last_symbolic_element_of_oid, _set_print_only_last_symbolic_element_of_oid)
+EZSNMP_SESSION_ATTR(bool, print_mib_module_id_plus_last_element, _get_print_mib_module_id_plus_last_element, _set_print_mib_module_id_plus_last_element)
+EZSNMP_SESSION_ATTR(bool, print_oids_ucd_style, _get_print_oids_ucd_style, _set_print_oids_ucd_style)
 EZSNMP_SESSION_ATTR(bool, print_ascii_strings, _get_print_ascii_strings, _set_print_ascii_strings)
-EZSNMP_SESSION_ATTR(bool, print_leading_zero_hex, _get_print_leading_zero_hex, _set_print_leading_zero_hex)
-EZSNMP_SESSION_ATTR(bool, print_hex_text, _get_print_hex_text, _set_print_hex_text)
-EZSNMP_SESSION_ATTR(bool, dont_breakdown_oids, _get_dont_breakdown_oids, _set_dont_breakdown_oids)
-EZSNMP_SESSION_ATTR(bool, escape_quotes_in_indexes, _get_escape_quotes_in_indexes, _set_escape_quotes_in_indexes)
+EZSNMP_SESSION_ATTR(bool, print_leading_zero_for_hex, _get_print_leading_zero_for_hex, _set_print_leading_zero_for_hex)
+EZSNMP_SESSION_ATTR(bool, print_text_along_with_hex_strings, _get_print_text_along_with_hex_strings, _set_print_text_along_with_hex_strings)
+EZSNMP_SESSION_ATTR(bool, dont_break_oid_indexes_down, _get_dont_break_oid_indexes_down, _set_dont_break_oid_indexes_down)
+EZSNMP_SESSION_ATTR(bool, escape_quotes_in_string_indices, _get_escape_quotes_in_string_indices, _set_escape_quotes_in_string_indices)
 EZSNMP_SESSION_ATTR(bool, extended_index_format, _get_extended_index_format, _set_extended_index_format)
 EZSNMP_SESSION_ATTR(bool, dont_print_units, _get_dont_print_units, _set_dont_print_units)
-EZSNMP_SESSION_ATTR(std::string, output_precision, _get_output_precision, _set_output_precision)
-EZSNMP_SESSION_ATTR(bool, regex_oid_matching, _get_regex_oid_matching, _set_regex_oid_matching)
-EZSNMP_SESSION_ATTR(bool, ignore_display_hints, _get_ignore_display_hints, _set_ignore_display_hints)
-EZSNMP_SESSION_ATTR(bool, dont_check_range, _get_dont_check_range, _set_dont_check_range)
-EZSNMP_SESSION_ATTR(bool, random_access_oid, _get_random_access_oid, _set_random_access_oid)
-EZSNMP_SESSION_ATTR(bool, read_ucd_style_oid, _get_read_ucd_style_oid, _set_read_ucd_style_oid)
-EZSNMP_SESSION_ATTR(std::string, oid_suffix, _get_oid_suffix, _set_oid_suffix)
-EZSNMP_SESSION_ATTR(std::string, oid_prefix, _get_oid_prefix, _set_oid_prefix)
-EZSNMP_SESSION_ATTR(std::string, non_repeaters, _get_non_repeaters, _set_non_repeaters)
-EZSNMP_SESSION_ATTR(bool, walk_dont_check_lexicographic, _get_walk_dont_check_lexicographic, _set_walk_dont_check_lexicographic)
-EZSNMP_SESSION_ATTR(bool, walk_include_requested, _get_walk_include_requested, _set_walk_include_requested)
-EZSNMP_SESSION_ATTR(bool, walk_dont_get_requested, _get_walk_dont_get_requested, _set_walk_dont_get_requested)
-EZSNMP_SESSION_ATTR(std::string, walk_end_oid, _get_walk_end_oid, _set_walk_end_oid)
-EZSNMP_SESSION_ATTR(bool, dont_fix_pdus, _get_dont_fix_pdus, _set_dont_fix_pdus)
+EZSNMP_SESSION_ATTR(std::string, display_float_precision, _get_display_float_precision, _set_display_float_precision)
+EZSNMP_SESSION_ATTR(bool, do_regex_matching_for_mib_node, _get_do_regex_matching_for_mib_node, _set_do_regex_matching_for_mib_node)
+EZSNMP_SESSION_ATTR(bool, dont_apply_display_hints, _get_dont_apply_display_hints, _set_dont_apply_display_hints)
+EZSNMP_SESSION_ATTR(bool, dont_check_values_for_range, _get_dont_check_values_for_range, _set_dont_check_values_for_range)
+EZSNMP_SESSION_ATTR(bool, do_random_access_to_oid_labels, _get_do_random_access_to_oid_labels, _set_do_random_access_to_oid_labels)
+EZSNMP_SESSION_ATTR(bool, top_level_oids_must_have_dot_prefix, _get_top_level_oids_must_have_dot_prefix, _set_top_level_oids_must_have_dot_prefix)
+EZSNMP_SESSION_ATTR(std::string, append_oid_suffix, _get_append_oid_suffix, _set_append_oid_suffix)
+EZSNMP_SESSION_ATTR(std::string, prepend_oid_prefix, _get_prepend_oid_prefix, _set_prepend_oid_prefix)
+EZSNMP_SESSION_ATTR(std::string, set_non_repeaters_to_num, _get_set_non_repeaters_to_num, _set_set_non_repeaters_to_num)
+EZSNMP_SESSION_ATTR(bool, dont_check_returned_oids_are_increasing, _get_dont_check_returned_oids_are_increasing, _set_dont_check_returned_oids_are_increasing)
+EZSNMP_SESSION_ATTR(bool, include_given_oid_in_search_range, _get_include_given_oid_in_search_range, _set_include_given_oid_in_search_range)
+EZSNMP_SESSION_ATTR(bool, dont_include_given_oid, _get_dont_include_given_oid, _set_dont_include_given_oid)
+EZSNMP_SESSION_ATTR(std::string, end_walk_at_oid, _get_end_walk_at_oid, _set_end_walk_at_oid)
+EZSNMP_SESSION_ATTR(bool, dont_fix_errors_and_retry, _get_dont_fix_errors_and_retry, _set_dont_fix_errors_and_retry)
 
 // Now list ANSI C/C++ declarations
 %include "../include/sessionbase.h"
@@ -274,30 +274,30 @@ EZSNMP_SESSION_ATTR(bool, dont_fix_pdus, _get_dont_fix_pdus, _set_dont_fix_pdus)
             !set_bool("print_timeticks_numerically", $self->_get_print_timeticks_numerically()) ||
             !set_bool("print_hex_strings", $self->_get_print_hex_strings()) ||
             !set_str("set_max_repeaters_to_num", $self->_get_set_max_repeaters_to_num()) ||
-            !set_bool("print_oid_suffix_only", $self->_get_print_oid_suffix_only()) ||
-            !set_bool("print_oid_module_name", $self->_get_print_oid_module_name()) ||
-            !set_bool("print_oid_ucd_style", $self->_get_print_oid_ucd_style()) ||
+            !set_bool("print_only_last_symbolic_element_of_oid", $self->_get_print_only_last_symbolic_element_of_oid()) ||
+            !set_bool("print_mib_module_id_plus_last_element", $self->_get_print_mib_module_id_plus_last_element()) ||
+            !set_bool("print_oids_ucd_style", $self->_get_print_oids_ucd_style()) ||
             !set_bool("print_ascii_strings", $self->_get_print_ascii_strings()) ||
-            !set_bool("print_leading_zero_hex", $self->_get_print_leading_zero_hex()) ||
-            !set_bool("print_hex_text", $self->_get_print_hex_text()) ||
-            !set_bool("dont_breakdown_oids", $self->_get_dont_breakdown_oids()) ||
-            !set_bool("escape_quotes_in_indexes", $self->_get_escape_quotes_in_indexes()) ||
+            !set_bool("print_leading_zero_for_hex", $self->_get_print_leading_zero_for_hex()) ||
+            !set_bool("print_text_along_with_hex_strings", $self->_get_print_text_along_with_hex_strings()) ||
+            !set_bool("dont_break_oid_indexes_down", $self->_get_dont_break_oid_indexes_down()) ||
+            !set_bool("escape_quotes_in_string_indices", $self->_get_escape_quotes_in_string_indices()) ||
             !set_bool("extended_index_format", $self->_get_extended_index_format()) ||
             !set_bool("dont_print_units", $self->_get_dont_print_units()) ||
-            !set_str("output_precision", $self->_get_output_precision()) ||
-            !set_bool("regex_oid_matching", $self->_get_regex_oid_matching()) ||
-            !set_bool("ignore_display_hints", $self->_get_ignore_display_hints()) ||
-            !set_bool("dont_check_range", $self->_get_dont_check_range()) ||
-            !set_bool("random_access_oid", $self->_get_random_access_oid()) ||
-            !set_bool("read_ucd_style_oid", $self->_get_read_ucd_style_oid()) ||
-            !set_str("oid_suffix", $self->_get_oid_suffix()) ||
-            !set_str("oid_prefix", $self->_get_oid_prefix()) ||
-            !set_str("non_repeaters", $self->_get_non_repeaters()) ||
-            !set_bool("walk_dont_check_lexicographic", $self->_get_walk_dont_check_lexicographic()) ||
-            !set_bool("walk_include_requested", $self->_get_walk_include_requested()) ||
-            !set_bool("walk_dont_get_requested", $self->_get_walk_dont_get_requested()) ||
-            !set_str("walk_end_oid", $self->_get_walk_end_oid()) ||
-            !set_bool("dont_fix_pdus", $self->_get_dont_fix_pdus())) {
+            !set_str("display_float_precision", $self->_get_display_float_precision()) ||
+            !set_bool("do_regex_matching_for_mib_node", $self->_get_do_regex_matching_for_mib_node()) ||
+            !set_bool("dont_apply_display_hints", $self->_get_dont_apply_display_hints()) ||
+            !set_bool("dont_check_values_for_range", $self->_get_dont_check_values_for_range()) ||
+            !set_bool("do_random_access_to_oid_labels", $self->_get_do_random_access_to_oid_labels()) ||
+            !set_bool("top_level_oids_must_have_dot_prefix", $self->_get_top_level_oids_must_have_dot_prefix()) ||
+            !set_str("append_oid_suffix", $self->_get_append_oid_suffix()) ||
+            !set_str("prepend_oid_prefix", $self->_get_prepend_oid_prefix()) ||
+            !set_str("set_non_repeaters_to_num", $self->_get_set_non_repeaters_to_num()) ||
+            !set_bool("dont_check_returned_oids_are_increasing", $self->_get_dont_check_returned_oids_are_increasing()) ||
+            !set_bool("include_given_oid_in_search_range", $self->_get_include_given_oid_in_search_range()) ||
+            !set_bool("dont_include_given_oid", $self->_get_dont_include_given_oid()) ||
+            !set_str("end_walk_at_oid", $self->_get_end_walk_at_oid()) ||
+            !set_bool("dont_fix_errors_and_retry", $self->_get_dont_fix_errors_and_retry())) {
             Py_DECREF(dict);
             return nullptr;
         }
