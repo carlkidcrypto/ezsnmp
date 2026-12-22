@@ -216,3 +216,41 @@ TEST_F(SnmpTrapTest, TestV1InvalidEnterpriseOid) {
        "127.0.0.1", "6", "0",  ""};
    EXPECT_THROW({ snmptrap(args, "testing_v1_invalid_enterprise"); }, GenericErrorBase);
 }
+
+TEST_F(SnmpTrapTest, TestV2cInvalidTrapOid) {
+   std::vector<std::string> args = {
+       "-v", "2c", "-c", "public", "localhost:11162", "", "INVALID-MIB::invalidTrapOid"};
+   EXPECT_THROW({ snmptrap(args, "testing_v2c_invalid_trap_oid"); }, GenericErrorBase);
+}
+
+TEST_F(SnmpTrapTest, TestV2cInvalidVarbindValue) {
+   std::vector<std::string> args = {
+       "-v",
+       "2c",
+       "-c",
+       "public",
+       "localhost:11162",
+       "",
+       ".1.3.6.1.6.3.1.1.5.4",
+       "SNMPv2-MIB::sysDescr.0",
+       "i",
+       "not_an_integer",
+   };
+   EXPECT_THROW({ snmptrap(args, "testing_v2c_invalid_varbind_value"); }, GenericErrorBase);
+}
+
+TEST_F(SnmpTrapTest, TestV2cInvalidVarbindOid) {
+   std::vector<std::string> args = {
+       "-v",
+       "2c",
+       "-c",
+       "public",
+       "localhost:11162",
+       "",
+       ".1.3.6.1.6.3.1.1.5.4",
+       "INVALID-MIB::invalidVarbindOid",
+       "s",
+       "value",
+   };
+   EXPECT_THROW({ snmptrap(args, "testing_v2c_invalid_varbind_oid"); }, GenericErrorBase);
+}
