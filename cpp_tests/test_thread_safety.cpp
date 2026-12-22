@@ -176,42 +176,42 @@ TEST_F(ThreadSafetyTest, NormalizeOutputPrecision) {
 
 TEST_F(ThreadSafetyTest, ScopedInputOptionsRestoresDefaultsOnExitAndException) {
    SessionInputOptions opts{};
-   opts.regex_oid_matching = true;
-   opts.ignore_display_hints = true;
-   opts.dont_check_range = true;
-   opts.random_access_oid = true;
-   opts.read_ucd_style_oid = true;
-   opts.oid_suffix = ".0";
-   opts.oid_prefix = ".iso";
+   opts.do_regex_matching_for_mib_node = true;
+   opts.dont_apply_display_hints = true;
+   opts.dont_check_values_for_range = true;
+   opts.do_random_access_to_oid_labels = true;
+   opts.top_level_oids_must_have_dot_prefix = true;
+   opts.append_oid_suffix = ".0";
+   opts.prepend_oid_prefix = ".iso";
 
    try {
       ScopedInputOptions scope(opts);
       auto captured = capture_net_snmp_input_options();
-      EXPECT_TRUE(captured.regex_oid_matching);
-      EXPECT_TRUE(captured.ignore_display_hints);
-      EXPECT_TRUE(captured.dont_check_range);
-      EXPECT_TRUE(captured.random_access_oid);
-      EXPECT_TRUE(captured.read_ucd_style_oid);
-      EXPECT_EQ(captured.oid_suffix, ".0");
-      EXPECT_EQ(captured.oid_prefix, ".iso");
+      EXPECT_TRUE(captured.do_regex_matching_for_mib_node);
+      EXPECT_TRUE(captured.dont_apply_display_hints);
+      EXPECT_TRUE(captured.dont_check_values_for_range);
+      EXPECT_TRUE(captured.do_random_access_to_oid_labels);
+      EXPECT_TRUE(captured.top_level_oids_must_have_dot_prefix);
+      EXPECT_EQ(captured.append_oid_suffix, ".0");
+      EXPECT_EQ(captured.prepend_oid_prefix, ".iso");
       throw std::runtime_error("simulated OID parse failure");
    } catch (std::runtime_error const&) {
    }
 
    auto restored = capture_net_snmp_input_options();
-   EXPECT_FALSE(restored.regex_oid_matching);
-   EXPECT_FALSE(restored.ignore_display_hints);
-   EXPECT_FALSE(restored.dont_check_range);
-   EXPECT_FALSE(restored.random_access_oid);
-   EXPECT_FALSE(restored.read_ucd_style_oid);
-   EXPECT_EQ(restored.oid_suffix, "");
-   EXPECT_EQ(restored.oid_prefix, "");
+   EXPECT_FALSE(restored.do_regex_matching_for_mib_node);
+   EXPECT_FALSE(restored.dont_apply_display_hints);
+   EXPECT_FALSE(restored.dont_check_values_for_range);
+   EXPECT_FALSE(restored.do_random_access_to_oid_labels);
+   EXPECT_FALSE(restored.top_level_oids_must_have_dot_prefix);
+   EXPECT_EQ(restored.append_oid_suffix, "");
+   EXPECT_EQ(restored.prepend_oid_prefix, "");
 }
 
 TEST_F(ThreadSafetyTest, ApplyFormattingOptionsCoversAllOidAndStringModes) {
    {
       SessionFormattingOptions opts{};
-      opts.print_oid_suffix_only = true;
+      opts.print_only_last_symbolic_element_of_oid = true;
       opts.print_ascii_strings = true;
       FormattingScope scope(opts);
       apply_current_formatting_options();
@@ -222,7 +222,7 @@ TEST_F(ThreadSafetyTest, ApplyFormattingOptionsCoversAllOidAndStringModes) {
    }
    {
       SessionFormattingOptions opts{};
-      opts.print_oid_module_name = true;
+      opts.print_mib_module_id_plus_last_element = true;
       FormattingScope scope(opts);
       apply_current_formatting_options();
       EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT),
@@ -231,7 +231,7 @@ TEST_F(ThreadSafetyTest, ApplyFormattingOptionsCoversAllOidAndStringModes) {
    }
    {
       SessionFormattingOptions opts{};
-      opts.print_oid_ucd_style = true;
+      opts.print_oids_ucd_style = true;
       FormattingScope scope(opts);
       apply_current_formatting_options();
       EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT),

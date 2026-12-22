@@ -44,13 +44,13 @@ std::string normalize_output_precision(std::string const& precision);
 // Per-operation input parsing options (-I flags) captured under g_netsnmp_setup_mutex
 // and applied under g_netsnmp_mib_mutex during OID/value parsing with exception-safe restoration.
 struct SessionInputOptions {
-   bool regex_oid_matching = false;
-   bool ignore_display_hints = false;
-   bool dont_check_range = false;
-   bool random_access_oid = false;
-   bool read_ucd_style_oid = false;
-   std::string oid_suffix = "";
-   std::string oid_prefix = "";
+   bool do_regex_matching_for_mib_node = false;
+   bool dont_apply_display_hints = false;
+   bool dont_check_values_for_range = false;
+   bool do_random_access_to_oid_labels = false;
+   bool top_level_oids_must_have_dot_prefix = false;
+   std::string append_oid_suffix = "";
+   std::string prepend_oid_prefix = "";
 };
 
 // Reset all Net-SNMP -I input parsing default-store options back to defaults.
@@ -100,17 +100,17 @@ struct SessionFormattingOptions {
    bool print_oids_numerically = false;
    bool print_timeticks_numerically = false;
    bool print_hex_strings = false;
-   bool print_oid_suffix_only = false;
-   bool print_oid_module_name = false;
-   bool print_oid_ucd_style = false;
+   bool print_only_last_symbolic_element_of_oid = false;
+   bool print_mib_module_id_plus_last_element = false;
+   bool print_oids_ucd_style = false;
    bool print_ascii_strings = false;
-   bool print_leading_zero_hex = false;
-   bool print_hex_text = false;
-   bool dont_breakdown_oids = false;
-   bool escape_quotes_in_indexes = false;
+   bool print_leading_zero_for_hex = false;
+   bool print_text_along_with_hex_strings = false;
+   bool dont_break_oid_indexes_down = false;
+   bool escape_quotes_in_string_indices = false;
    bool extended_index_format = false;
    bool dont_print_units = false;
-   std::string output_precision = "";
+   std::string display_float_precision = "";
 };
 
 // Set thread-local formatting options for the calling thread

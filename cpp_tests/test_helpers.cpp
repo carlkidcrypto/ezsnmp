@@ -810,7 +810,7 @@ TEST(FormattingIntegrationTest, OutputPrecisionFormatsOpaqueFloatWithoutLiteralS
    for (std::string const& prec : {std::string(".2"), std::string("%.2f")}) {
       SessionFormattingOptions opts{};
       opts.print_oids_numerically = true;
-      opts.output_precision = prec;
+      opts.display_float_precision = prec;
       FormattingScope scope(opts);
 
       std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
@@ -835,7 +835,7 @@ TEST(FormattingIntegrationTest, HexWithAsciiTextAnnotationConvertsToExpectedByte
    SessionFormattingOptions opts{};
    opts.print_oids_numerically = true;
    opts.print_hex_strings = true;
-   opts.print_hex_text = true;
+   opts.print_text_along_with_hex_strings = true;
    FormattingScope scope(opts);
 
    std::string formatted = print_variable_to_string(test_oid, OID_LENGTH(test_oid), &var);
