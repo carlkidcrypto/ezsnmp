@@ -42,10 +42,19 @@ static std::vector<std::string> build_expected_args(std::string const& version,
 TEST_P(SessionsParamTest, PrintOptionsAreAppliedToArgs) {
    auto const& [version, options] = GetParam();
 
-   SessionBase session("localhost", "161", version, "public", "", "", "", "", "", "", "", "", "",
-                       "", "", "", "", "", options.print_enums_numerically, options.print_full_oids,
-                       options.print_oids_numerically, options.print_timeticks_numerically,
-                       options.print_hex_strings);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = version;
+   opts.community = "public";
+   opts.retries = "";
+   opts.timeout = "";
+   opts.print_enums_numerically = options.print_enums_numerically;
+   opts.print_full_oids = options.print_full_oids;
+   opts.print_oids_numerically = options.print_oids_numerically;
+   opts.print_timeticks_numerically = options.print_timeticks_numerically;
+   opts.print_hex_strings = options.print_hex_strings;
+   SessionBase session(opts);
 
    auto args = session._get_args();
    auto expected = build_expected_args(version, options);
@@ -60,29 +69,18 @@ static std::optional<Result> GetSingleOidOrSkip(bool print_enums,
                                                 bool print_oids_num,
                                                 bool print_timeticks_num,
                                                 std::string const& mib_oid) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "11161",
-       /* version */ "2c",
-       /* community */ "public",
-       /* auth_protocol */ "",
-       /* auth_passphrase */ "",
-       /* security_engine_id */ "",
-       /* context_engine_id */ "",
-       /* security_level */ "",
-       /* context */ "",
-       /* security_username */ "",
-       /* privacy_protocol */ "",
-       /* privacy_passphrase */ "",
-       /* boots_time */ "",
-       /* retries */ "3",
-       /* timeout */ "5",
-       /* load_mibs */ "",
-       /* mib_directories */ "",
-       /* print_enums_numerically */ print_enums,
-       /* print_full_oids */ print_full,
-       /* print_oids_numerically */ print_oids_num,
-       /* print_timeticks_numerically */ print_timeticks_num);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = "3";
+   opts.timeout = "5";
+   opts.print_enums_numerically = print_enums;
+   opts.print_full_oids = print_full;
+   opts.print_oids_numerically = print_oids_num;
+   opts.print_timeticks_numerically = print_timeticks_num;
+   SessionBase session(opts);
 
    auto result = session.get(mib_oid);
    if (result.empty()) {

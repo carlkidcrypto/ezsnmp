@@ -861,3 +861,79 @@ def test_session_print_hex_strings_set(version):
         )
 
     del session
+
+
+def test_sessionbase_with_session_options():
+    """SessionBase accepts a SessionOptions struct directly."""
+    from ezsnmp.sessionbase import SessionBase, SessionOptions
+
+    opts = SessionOptions()
+    opts.hostname = "localhost"
+    opts.version = "2c"
+    opts.community = "public"
+    opts.retries = "2"
+    base = SessionBase(opts)
+    try:
+        assert base.hostname == "localhost"
+        assert base.version == "2c"
+        assert base.retries == "2"
+        assert "-r" in base._get_args() and "2" in base._get_args()
+    finally:
+        base._close()
+
+
+def test_session_kwargs_no_deprecation_warning():
+    """Keyword-only Session(...) calls must not emit DeprecationWarning."""
+    import warnings
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        session = Session(
+            hostname="localhost",
+            port_number=11161,
+            version=2,
+            community="public",
+            retries=2,
+            timeout=3,
+        )
+        try:
+            assert session.hostname == "localhost"
+            assert session.port_number == "11161"
+            assert session.version == "2c"
+            assert session.community == "public"
+            assert session.retries == "2"
+            assert session.timeout == "3"
+        finally:
+            session.close()
+
+    dep_warnings = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+    assert dep_warnings == []
+
+
+def test_session_legacy_positional_args_work_with_deprecation_warning():
+    """Legacy positional Session(...) calls must still work and emit DeprecationWarning."""
+    with pytest.warns(DeprecationWarning, match="positional arguments"):
+        session = Session("localhost", 11161, 2, "public")
+    try:
+        assert session.hostname == "localhost"
+        assert session.port_number == "11161"
+        assert session.version == "2c"
+        assert session.community == "public"
+    finally:
+        session.close()
+
+
+def test_session_invalid_constructor_arguments_raise_type_error():
+    """Unknown kwargs, duplicate positional+kwarg, and >24 positional args raise TypeError."""
+    with pytest.raises(
+        TypeError, match="unexpected keyword argument 'not_a_real_option'"
+    ):
+        Session(hostname="localhost", not_a_real_option=True)
+
+    with pytest.warns(DeprecationWarning, match="positional arguments"):
+        with pytest.raises(TypeError, match="multiple values for argument 'hostname'"):
+            Session("localhost", hostname="otherhost")
+
+    with pytest.warns(DeprecationWarning, match="positional arguments"):
+        with pytest.raises(TypeError, match="at most 24 positional arguments"):
+            Session(*(["x"] * 25))

@@ -5,7 +5,6 @@
 %include "datatypes.i"
 %include "exceptionsbase.i"
 
-%feature("kwargs") SessionBase::SessionBase;
 %feature("python:annotations", "c");
 
 // Tell SWIG how to handle our special return type(s) from C++
@@ -20,11 +19,14 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 #include "sessionbase.h"
 %}
 
-// Disable GIL release/reacquire churn on non-blocking SessionBase accessors.
+// Disable GIL release/reacquire churn on pure in-memory SessionOptions and
+// non-blocking SessionBase accessors.
 // Blocking SNMP I/O (SessionBase ctor, _close, get, get_next, walk, bulk_get,
 // bulk_walk, set) and SNMPv3 credential setters (_set_auth_protocol through
 // _set_boots_time, which acquire g_snmp_v3_operation_mutex via SnmpV3SetterGuard)
 // continue to release the GIL under SWIG -threads.
+%nothread SessionOptions::SessionOptions;
+%nothread SessionOptions::~SessionOptions;
 %nothread SessionBase::_get_args;
 %nothread SessionBase::_get_hostname;
 %nothread SessionBase::_get_port_number;

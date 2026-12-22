@@ -1,5 +1,40 @@
-from .sessionbase import SessionBase
-from typing import Union
+import warnings
+from typing import Any
+
+from .sessionbase import SessionBase, SessionOptions
+
+# Legacy positional parameter order preserved for backwards compatibility.
+# Passing positional arguments to Session(...) is deprecated; pass keyword arguments instead.
+_LEGACY_POSITIONAL_PARAMS: tuple[str, ...] = (
+    "hostname",
+    "port_number",
+    "version",
+    "community",
+    "auth_protocol",
+    "auth_passphrase",
+    "security_engine_id",
+    "context_engine_id",
+    "security_level",
+    "context",
+    "security_username",
+    "privacy_protocol",
+    "privacy_passphrase",
+    "boots_time",
+    "retries",
+    "timeout",
+    "load_mibs",
+    "mib_directories",
+    "print_enums_numerically",
+    "print_full_oids",
+    "print_oids_numerically",
+    "print_timeticks_numerically",
+    "print_hex_strings",
+    "set_max_repeaters_to_num",
+)
+
+_VALID_OPTION_NAMES: frozenset[str] = frozenset(_LEGACY_POSITIONAL_PARAMS)
+
+_STR_COERCE_FIELDS: frozenset[str] = frozenset(("port_number", "retries", "timeout"))
 
 
 class Session(SessionBase):
@@ -30,34 +65,14 @@ class Session(SessionBase):
                 print(item.oid, item.value)
     """
 
-    def __init__(
-        self,
-        hostname: str = "localhost",
-        port_number: Union[str, int] = "",
-        version: Union[str, int] = "3",
-        community: str = "public",
-        auth_protocol: str = "",
-        auth_passphrase: str = "",
-        security_engine_id: str = "",
-        context_engine_id: str = "",
-        security_level: str = "",
-        context: str = "",
-        security_username: str = "",
-        privacy_protocol: str = "",
-        privacy_passphrase: str = "",
-        boots_time: str = "",
-        retries: Union[str, int] = "3",
-        timeout: Union[str, int] = "1",
-        load_mibs: str = "",
-        mib_directories: str = "",
-        print_enums_numerically: bool = False,
-        print_full_oids: bool = False,
-        print_oids_numerically: bool = False,
-        print_timeticks_numerically: bool = False,
-        print_hex_strings: bool = False,
-        set_max_repeaters_to_num: Union[str, int] = "10",
-    ):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize the Session object with NetSNMP session parameters.
+
+        All options should be passed as keyword arguments (e.g.
+        ``Session(hostname="localhost", community="public", version=2)``).
+        Passing positional arguments for the legacy 24 parameters is still
+        supported for backwards compatibility, but emits a
+        :class:`DeprecationWarning` and will be removed in a future release.
 
         :param hostname: The hostname or IP address of the SNMP agent.
         :type hostname: str
@@ -119,45 +134,54 @@ class Session(SessionBase):
         :type set_max_repeaters_to_num: Union[str, int]
 
         """
+        if args:
+            warnings.warn(
+                "Passing positional arguments to Session(...) is deprecated and will be "
+                "removed in a future release; pass keyword arguments instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            if len(args) > len(_LEGACY_POSITIONAL_PARAMS):
+                raise TypeError(
+                    f"Session() takes at most {len(_LEGACY_POSITIONAL_PARAMS)} positional "
+                    f"arguments ({len(args)} given)"
+                )
+            for name, value in zip(_LEGACY_POSITIONAL_PARAMS, args):
+                if name in kwargs:
+                    raise TypeError(
+                        f"Session() got multiple values for argument '{name}'"
+                    )
+                kwargs[name] = value
 
-        # Note that underlying SessionBase object depends on all parameters to be strings.
-        # This is the case, since at the end of the day we are building a command line string
-        # to pass to the NetSNMP command line tool.
-        temp_version = "2c" if version == 2 else str(version)
+        unknown = [key for key in kwargs if key not in _VALID_OPTION_NAMES]
+        if unknown:
+            raise TypeError(
+                f"Session() got an unexpected keyword argument '{unknown[0]}'"
+            )
+
+        # set_max_repeaters_to_num defaults to "10" in Python and is applied
+        # dynamically in bulk_get()/bulk_walk(); keep the C++ SessionOptions
+        # field empty at construction time.
+        max_repeaters = kwargs.pop("set_max_repeaters_to_num", "10")
+
+        # Note that underlying SessionBase object depends on string parameters
+        # because Net-SNMP CLI arguments are constructed from them.
+        opts = SessionOptions()
+        for name, value in kwargs.items():
+            if name == "version":
+                value = "2c" if value == 2 else str(value)
+            elif name in _STR_COERCE_FIELDS:
+                value = str(value)
+            setattr(opts, name, value)
 
         # Initialize the SWIG-wrapped C++ SessionBase via super().__init__().
         # This ensures that calling inherited methods like _get_context() directly
         # on the Session object works correctly (fixes GitHub issue #656).
-        super().__init__(
-            hostname,
-            str(port_number),
-            temp_version,
-            community,
-            auth_protocol,
-            auth_passphrase,
-            security_engine_id,
-            context_engine_id,
-            security_level,
-            context,
-            security_username,
-            privacy_protocol,
-            privacy_passphrase,
-            boots_time,
-            str(retries),
-            str(timeout),
-            load_mibs,
-            mib_directories,
-            print_enums_numerically,
-            print_full_oids,
-            print_oids_numerically,
-            print_timeticks_numerically,
-            print_hex_strings,
-            "",  # Set to empty string here. We will set it in the bulk methods.
-        )
+        super().__init__(opts)
 
         # Track the closed state for __del__ and multiple closes
         self._closed = False
-        self.__set_max_repeaters_to_num = str(set_max_repeaters_to_num)
+        self.__set_max_repeaters_to_num = str(max_repeaters)
 
     def __enter__(self):
         """Enter the context manager, returning the session object."""
