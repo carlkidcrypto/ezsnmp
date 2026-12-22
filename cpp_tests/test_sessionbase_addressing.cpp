@@ -32,9 +32,18 @@ class SessionBaseAddressingTest : public ::testing::TestWithParam<AddressingCase
 
 TEST_P(SessionBaseAddressingTest, ParsesAddressAndBuildsArgs) {
    AddressingCase const& tc = GetParam();
-   SessionBase session(tc.hostname, tc.port_number, tc.version, tc.community, tc.auth_protocol,
-                       tc.auth_passphrase, "", "", tc.security_level, "", tc.security_username,
-                       tc.privacy_protocol, tc.privacy_passphrase);
+   SessionOptions opts;
+   opts.hostname = tc.hostname;
+   opts.port_number = tc.port_number;
+   opts.version = tc.version;
+   opts.community = tc.community;
+   opts.auth_protocol = tc.auth_protocol;
+   opts.auth_passphrase = tc.auth_passphrase;
+   opts.security_level = tc.security_level;
+   opts.security_username = tc.security_username;
+   opts.privacy_protocol = tc.privacy_protocol;
+   opts.privacy_passphrase = tc.privacy_passphrase;
+   SessionBase session(opts);
 
    EXPECT_EQ(session._get_hostname(), tc.expected_hostname);
    EXPECT_EQ(session._get_port_number(), tc.expected_port);
@@ -112,7 +121,8 @@ class SessionBaseInvalidAddressingTest : public ::testing::TestWithParam<Invalid
 
 TEST_P(SessionBaseInvalidAddressingTest, ThrowsParseErrorWhenPortProvidedTwice) {
    InvalidAddressingCase const& tc = GetParam();
-   EXPECT_THROW(SessionBase(tc.hostname, tc.port_number, "1", "public"), ParseErrorBase);
+   EXPECT_THROW(SessionBase(SessionOptions{tc.hostname, tc.port_number, "1", "public"}),
+                ParseErrorBase);
 }
 
 INSTANTIATE_TEST_SUITE_P(

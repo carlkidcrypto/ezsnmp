@@ -16,30 +16,19 @@
 class SessionBaseCliOptionsTest : public ::testing::Test {};
 
 TEST_F(SessionBaseCliOptionsTest, PrintOptionsConstructor) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "1",
-       /* community */ "public",
-       /* auth_protocol */ "",
-       /* auth_passphrase */ "",
-       /* security_engine_id */ "",
-       /* context_engine_id */ "",
-       /* security_level */ "",
-       /* context */ "",
-       /* security_username */ "",
-       /* privacy_protocol */ "",
-       /* privacy_passphrase */ "",
-       /* boots_time */ "",
-       /* retries */ "",
-       /* timeout */ "",
-       /* load_mibs */ "",
-       /* mib_directories */ "",
-       /* print_enums_numerically */ true,
-       /* print_full_oids */ true,
-       /* print_oids_numerically */ true,
-       /* print_timeticks_numerically */ true,
-       /* print_hex_strings */ true);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "1";
+   opts.community = "public";
+   opts.retries = "";
+   opts.timeout = "";
+   opts.print_enums_numerically = true;
+   opts.print_full_oids = true;
+   opts.print_oids_numerically = true;
+   opts.print_timeticks_numerically = true;
+   opts.print_hex_strings = true;
+   SessionBase session(opts);
    auto args = session._get_args();
    std::vector<std::string> expected = {"-c", "public", "-v", "1", "-O", "e", "-O",           "f",
                                         "-O", "n",      "-O", "t", "-O", "x", "localhost:161"};
@@ -47,31 +36,15 @@ TEST_F(SessionBaseCliOptionsTest, PrintOptionsConstructor) {
 }
 
 TEST_F(SessionBaseCliOptionsTest, MaxRepeatersConstructorParam) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "2c",
-       /* community */ "public",
-       /* auth_protocol */ "",
-       /* auth_passphrase */ "",
-       /* security_engine_id */ "",
-       /* context_engine_id */ "",
-       /* security_level */ "",
-       /* context */ "",
-       /* security_username */ "",
-       /* privacy_protocol */ "",
-       /* privacy_passphrase */ "",
-       /* boots_time */ "",
-       /* retries */ "",
-       /* timeout */ "",
-       /* load_mibs */ "",
-       /* mib_directories */ "",
-       /* print_enums_numerically */ false,
-       /* print_full_oids */ false,
-       /* print_oids_numerically */ false,
-       /* print_timeticks_numerically */ false,
-       /* print_hex_strings */ false,
-       /* set_max_repeaters_to_num */ "25");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = "";
+   opts.timeout = "";
+   opts.set_max_repeaters_to_num = "25";
+   SessionBase session(opts);
 
    auto args = session._get_args();
    EXPECT_NE(std::find(args.begin(), args.end(), "-Cr25"), args.end());
@@ -87,7 +60,7 @@ class SessionBasePrintOptionSetterTest : public ::testing::TestWithParam<PrintOp
 
 TEST_P(SessionBasePrintOptionSetterTest, TogglesOutputFlag) {
    PrintOptionSetterCase const& tc = GetParam();
-   SessionBase session("localhost", "161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
    tc.setter(session, true);
    EXPECT_TRUE(tc.getter(session));
@@ -135,7 +108,7 @@ class SessionBaseMibSetterTest : public ::testing::TestWithParam<MibSetterCase> 
 
 TEST_P(SessionBaseMibSetterTest, SetsAndClearsFlag) {
    MibSetterCase const& tc = GetParam();
-   SessionBase session("localhost", "161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
    tc.setter(session, tc.value);
    auto args = session._get_args();
@@ -157,7 +130,7 @@ INSTANTIATE_TEST_SUITE_P(
     [](testing::TestParamInfo<MibSetterCase> const& info) { return info.param.name; });
 
 TEST_F(SessionBaseCliOptionsTest, MaxRepeatersToNumSetter) {
-   SessionBase session("localhost", "161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
    session._set_max_repeaters_to_num("50");
    auto args = session._get_args();
@@ -196,10 +169,37 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsDefaults) {
 }
 
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
-   SessionBase session("localhost", "161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "1", "", "", false, false, false, false, false, "10", true, true, true,
-                       true, true, true, true, true, true, true, "%.2f", true, true, true, true,
-                       true, ".1", ".iso", "2", true, true, true, "1.3.6.1.2.1.2", true);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.set_max_repeaters_to_num = "10";
+   opts.print_oid_suffix_only = true;
+   opts.print_oid_module_name = true;
+   opts.print_oid_ucd_style = true;
+   opts.print_ascii_strings = true;
+   opts.print_leading_zero_hex = true;
+   opts.print_hex_text = true;
+   opts.dont_breakdown_oids = true;
+   opts.escape_quotes_in_indexes = true;
+   opts.extended_index_format = true;
+   opts.dont_print_units = true;
+   opts.output_precision = "%.2f";
+   opts.regex_oid_matching = true;
+   opts.ignore_display_hints = true;
+   opts.dont_check_range = true;
+   opts.random_access_oid = true;
+   opts.read_ucd_style_oid = true;
+   opts.oid_suffix = ".1";
+   opts.oid_prefix = ".iso";
+   opts.non_repeaters = "2";
+   opts.walk_dont_check_lexicographic = true;
+   opts.walk_include_requested = true;
+   opts.walk_dont_get_requested = true;
+   opts.walk_end_oid = "1.3.6.1.2.1.2";
+   opts.dont_fix_pdus = true;
+   SessionBase session(opts);
 
    EXPECT_TRUE(session._get_print_oid_suffix_only());
    EXPECT_TRUE(session._get_print_oid_module_name());
@@ -267,7 +267,7 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
 }
 
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
-   SessionBase session("localhost", "161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
    session._set_print_oid_suffix_only(true);
    session._set_print_oid_module_name(true);
@@ -337,8 +337,14 @@ class SessionBaseOperationScopedCFlagsTest : public ::testing::TestWithParam<Sco
 
 TEST_P(SessionBaseOperationScopedCFlagsTest, ScopesCFlagsWithoutParseError) {
    ScopedCFlagsCase const& tc = GetParam();
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "0", "1");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = "0";
+   opts.timeout = "1";
+   SessionBase session(opts);
    session._set_max_repeaters_to_num("5");
    session._set_non_repeaters("1");
    session._set_walk_dont_check_lexicographic(true);

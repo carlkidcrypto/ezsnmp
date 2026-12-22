@@ -85,7 +85,7 @@ bool is_live_snmpd_available() {
 
 TEST(FileDescriptorLeakTest, SessionBaseParseErrorNoFdLeak) {
    assert_no_fd_leak("SessionBase ParseError", []() {
-      SessionBase sb("127.0.0.1", "11161", "999", "public");
+      SessionBase sb(SessionOptions{"127.0.0.1", "11161", "999", "public"});
       try {
          sb.get(std::string("1.3.6.1.2.1.1.1.0"));
       } catch (ParseErrorBase const &) {
@@ -122,7 +122,7 @@ TEST(FileDescriptorLeakTest, LiveSessionBaseAndSnmpAppsNoFdLeak) {
    assert_no_fd_leak(
        "SessionBase::get (with _close)",
        []() {
-          SessionBase sb("localhost", "11161", "2c", "public");
+          SessionBase sb(SessionOptions{"localhost", "11161", "2c", "public"});
           auto res = sb.get(std::string("sysDescr.0"));
           EXPECT_FALSE(res.empty());
           sb._close();
@@ -132,7 +132,7 @@ TEST(FileDescriptorLeakTest, LiveSessionBaseAndSnmpAppsNoFdLeak) {
    assert_no_fd_leak(
        "SessionBase::get (no _close)",
        []() {
-          SessionBase sb("localhost", "11161", "2c", "public");
+          SessionBase sb(SessionOptions{"localhost", "11161", "2c", "public"});
           auto res = sb.get(std::string("sysDescr.0"));
           EXPECT_FALSE(res.empty());
        },
@@ -141,7 +141,7 @@ TEST(FileDescriptorLeakTest, LiveSessionBaseAndSnmpAppsNoFdLeak) {
    assert_no_fd_leak(
        "SessionBase::walk",
        []() {
-          SessionBase sb("localhost", "11161", "2c", "public");
+          SessionBase sb(SessionOptions{"localhost", "11161", "2c", "public"});
           auto res = sb.walk("system");
           EXPECT_FALSE(res.empty());
           sb._close();
@@ -151,7 +151,7 @@ TEST(FileDescriptorLeakTest, LiveSessionBaseAndSnmpAppsNoFdLeak) {
    assert_no_fd_leak(
        "SessionBase::bulk_walk",
        []() {
-          SessionBase sb("localhost", "11161", "2c", "public");
+          SessionBase sb(SessionOptions{"localhost", "11161", "2c", "public"});
           auto res = sb.bulk_walk(std::string("system"));
           EXPECT_FALSE(res.empty());
           sb._close();

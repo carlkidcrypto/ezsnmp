@@ -7,6 +7,78 @@
 
 #include "datatypes.h"
 
+// Net-SNMP's <net-snmp/types.h> defines `#define non_repeaters errstat`, which
+// would otherwise corrupt SessionOptions::non_repeaters when included first.
+#ifdef non_repeaters
+#undef non_repeaters
+#endif
+
+/**
+ * @brief Configuration options for constructing a SessionBase instance.
+ *
+ * Aggregate struct holding all Net-SNMP session connection, authentication,
+ * MIB, output formatting (-O), input parsing (-I), and application (-C)
+ * options with their default values.
+ */
+struct SessionOptions {
+   std::string hostname = "localhost"; ///< Hostname or IP address of the SNMP agent [AGENT].
+   std::string port_number = "";       ///< Port number for the SNMP agent.
+   std::string version = "3";          ///< SNMP version (1|2c|3).
+   std::string community = "public";   ///< Community string (COMMUNITY).
+   std::string auth_protocol =
+       ""; ///< Authentication protocol (MD5|SHA|SHA-224|SHA-256|SHA-384|SHA-512).
+   std::string auth_passphrase = ""; ///< Authentication protocol pass phrase (PASSPHRASE).
+   std::string security_engine_id =
+       ""; ///< Security engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string context_engine_id = ""; ///< Context engine ID (ENGINE-ID e.g. 800000020109840301).
+   std::string security_level = "";    ///< Security level (noAuthNoPriv|authNoPriv|authPriv).
+   std::string context = "";           ///< Context name (CONTEXT e.g. bridge1).
+   std::string security_username = ""; ///< Security name (USER-NAME e.g. bert).
+   std::string privacy_protocol = "";  ///< Privacy protocol (DES|AES|AES-192|AES-256).
+   std::string privacy_passphrase = "";  ///< Privacy protocol pass phrase (PASSPHRASE).
+   std::string boots_time = "";          ///< Destination engine boots/time (BOOTS,TIME).
+   std::string retries = "3";            ///< Number of retries (RETRIES).
+   std::string timeout = "1";            ///< Request timeout in seconds (TIMEOUT).
+   std::string load_mibs = "";           ///< Load given list of MIBs (MIB[:...]).
+   std::string mib_directories = "";     ///< Directories to search for MIBs (DIR[:...]).
+   bool print_enums_numerically = false; ///< Print enums numerically (-O e).
+   bool print_full_oids = false;         ///< Print full OIDs on output (-O f).
+   bool print_oids_numerically = false;  ///< Print OIDs numerically (-O n).
+   bool print_timeticks_numerically =
+       false; ///< Print timeticks unparsed as numeric integers (-O t).
+   bool print_hex_strings =
+       false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
+   std::string set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
+   bool print_oid_suffix_only =
+       false; ///< Print OIDs using only the last symbolic element (-O s).
+   bool print_oid_module_name = false;    ///< Print OIDs with module name (-O S).
+   bool print_oid_ucd_style = false;      ///< Print OIDs using UCD-style prefix suppression (-O u).
+   bool print_ascii_strings = false;      ///< Print OCTET STRINGs as ASCII strings (-O a).
+   bool print_leading_zero_hex = false;   ///< Print leading 0 on hex values <= 'f' (-O 0).
+   bool print_hex_text = false;           ///< Print ASCII text along with hex strings (-O T).
+   bool dont_breakdown_oids = false;      ///< Do not break down OID indexes (-O b).
+   bool escape_quotes_in_indexes = false; ///< Shell-escape quote marks in OIDs (-O E).
+   bool extended_index_format = false;    ///< Print extended index format [x1][x2] (-O X).
+   bool dont_print_units = false;         ///< Do not print UNITS suffix (-O U).
+   std::string output_precision =
+       ""; ///< Printf format string for output precision (-O p <PRECISION>).
+   bool regex_oid_matching = false;   ///< Use regex matching for OID labels (-I b).
+   bool ignore_display_hints = false; ///< Do not apply DISPLAY-HINT (-I h).
+   bool dont_check_range = false;     ///< Do not check values for ranges on send (-I r).
+   bool random_access_oid = false;    ///< Random access to OID labels (-I R).
+   bool read_ucd_style_oid = false;   ///< Require top-level OIDs to be prefixed with '.' (-I u).
+   std::string oid_suffix = "";       ///< Append suffix to OIDs (-I s <SUFFIX>).
+   std::string oid_prefix = "";       ///< Prepend prefix to OIDs (-I S <PREFIX>).
+   std::string non_repeaters =
+       ""; ///< Set non-repeaters to <NUM> (-C n<NUM>). Only applies to GETBULK PDUs.
+   bool walk_dont_check_lexicographic =
+       false;                            ///< Do not check if returned OIDs are increasing (-C c).
+   bool walk_include_requested = false;  ///< Include requested OID in walk output (-C i).
+   bool walk_dont_get_requested = false; ///< Do not fall back to GET in walk (-C I).
+   std::string walk_end_oid = "";        ///< Stop walk at specified OID (-C E <OID>).
+   bool dont_fix_pdus = false;           ///< Do not fix PDUs on errors (-C f).
+};
+
 /**
  * @brief Base class for managing SNMP sessions.
  *
@@ -103,113 +175,12 @@ class SessionBase {
    /**
     * @brief Constructor for SessionBase.
     *
-    * Initializes a new SessionBase object with the provided parameters.
+    * Initializes a new SessionBase object with the provided SessionOptions.
     *
-    * @param hostname Hostname or IP address of the SNMP agent (default: "localhost").
-    * @param port_number Port number for the SNMP agent (default: "").
-    * @param version SNMP version ("1", "2c", or "3") (default: "3").
-    * @param community Community string for SNMP v1/v2c (default: "public").
-    * @param auth_protocol Authentication protocol for SNMP v3 (default: "").
-    * @param auth_passphrase Authentication passphrase for SNMP v3 (default: "").
-    * @param security_engine_id Security engine ID for SNMP v3 (default: "").
-    * @param context_engine_id Context engine ID for SNMP v3 (default: "").
-    * @param security_level Security level for SNMP v3 (default: "").
-    * @param context Context name for SNMP v3 (default: "").
-    * @param security_username Security username for SNMP v3 (default: "").
-    * @param privacy_protocol Privacy protocol for SNMP v3 (default: "").
-    * @param privacy_passphrase Privacy passphrase for SNMP v3 (default: "").
-    * @param boots_time System boots time for SNMP v3 (default: "").
-    * @param retries Number of retries for SNMP requests (default: "3").
-    * @param timeout Timeout for SNMP requests (default: "1").
-    * @param load_mibs Load given list of MIBs (default: "").
-    * @param mib_directories Directories to search for MIBs (default: "").
-    * @param print_enums_numerically Print enums numerically (default: false).
-    * @param print_full_oids Print full OIDs on output (default: false).
-    * @param print_oids_numerically Print OIDs numerically (default: false).
-    * @param print_timeticks_numerically Print timeticks as numeric integers (default: false).
-    * @param print_hex_strings Print OCTET STRING values in hex format when supported (default:
-    * false).
-    * @param set_max_repeaters_to_num Set max-repeaters to <NUM> (default: ""). Only applies to
-    * GETBULK PDUs.
-    * @param print_oid_suffix_only Print OIDs using only the last symbolic element (-O s) (default:
-    * false).
-    * @param print_oid_module_name Print OIDs with module name (-O S) (default: false).
-    * @param print_oid_ucd_style Print OIDs using UCD-style prefix suppression (-O u) (default:
-    * false).
-    * @param print_ascii_strings Print OCTET STRINGs as ASCII strings (-O a) (default: false).
-    * @param print_leading_zero_hex Print leading 0 on hex values <= 'f' (-O 0) (default: false).
-    * @param print_hex_text Print ASCII text along with hex strings (-O T) (default: false).
-    * @param dont_breakdown_oids Do not break down OID indexes (-O b) (default: false).
-    * @param escape_quotes_in_indexes Shell-escape quote marks in OIDs (-O E) (default: false).
-    * @param extended_index_format Print extended index format [x1][x2] (-O X) (default: false).
-    * @param dont_print_units Do not print UNITS suffix (-O U) (default: false).
-    * @param output_precision Net-SNMP precision fragment for float/double output (-O p), e.g.
-    * ".2" (complete printf formats like "%.2f" are automatically normalized) (default: "").
-    * @param regex_oid_matching Use regex matching for OID labels (-I b) (default: false).
-    * @param ignore_display_hints Do not apply DISPLAY-HINT (-I h) (default: false).
-    * @param dont_check_range Do not check values for ranges on send (-I r) (default: false).
-    * @param random_access_oid Random access to OID labels (-I R) (default: false).
-    * @param read_ucd_style_oid Require top-level OIDs to be prefixed with '.' (-I u) (default:
-    * false).
-    * @param oid_suffix Append suffix to OIDs (-I s) (default: "").
-    * @param oid_prefix Prepend prefix to OIDs (-I S) (default: "").
-    * @param non_repeaters Set non-repeaters to <NUM> (-C n<NUM>) (default: ""). Only applies to
-    * GETBULK PDUs.
-    * @param walk_dont_check_lexicographic Do not check if returned OIDs are increasing (-C c)
-    * (default: false).
-    * @param walk_include_requested Include requested OID in walk output (-C i) (default: false).
-    * @param walk_dont_get_requested Do not fall back to GET in walk (-C I) (default: false).
-    * @param walk_end_oid Stop walk at specified OID (-C E) (default: "").
-    * @param dont_fix_pdus Do not fix PDUs on errors (-C f) (default: false).
+    * @param options Configuration options for the SNMP session (default: default-constructed
+    * SessionOptions).
     */
-   SessionBase(std::string const& hostname = "localhost",
-               std::string const& port_number = "",
-               std::string const& version = "3",
-               std::string const& community = "public",
-               std::string const& auth_protocol = "",
-               std::string const& auth_passphrase = "",
-               std::string const& security_engine_id = "",
-               std::string const& context_engine_id = "",
-               std::string const& security_level = "",
-               std::string const& context = "",
-               std::string const& security_username = "",
-               std::string const& privacy_protocol = "",
-               std::string const& privacy_passphrase = "",
-               std::string const& boots_time = "",
-               std::string const& retries = "3",
-               std::string const& timeout = "1",
-               std::string const& load_mibs = "",
-               std::string const& mib_directories = "",
-               bool print_enums_numerically = false,
-               bool print_full_oids = false,
-               bool print_oids_numerically = false,
-               bool print_timeticks_numerically = false,
-               bool print_hex_strings = false,
-               std::string const& set_max_repeaters_to_num = "",
-               bool print_oid_suffix_only = false,
-               bool print_oid_module_name = false,
-               bool print_oid_ucd_style = false,
-               bool print_ascii_strings = false,
-               bool print_leading_zero_hex = false,
-               bool print_hex_text = false,
-               bool dont_breakdown_oids = false,
-               bool escape_quotes_in_indexes = false,
-               bool extended_index_format = false,
-               bool dont_print_units = false,
-               std::string const& output_precision = "",
-               bool regex_oid_matching = false,
-               bool ignore_display_hints = false,
-               bool dont_check_range = false,
-               bool random_access_oid = false,
-               bool read_ucd_style_oid = false,
-               std::string const& oid_suffix = "",
-               std::string const& oid_prefix = "",
-               std::string const& non_repeaters = "",
-               bool walk_dont_check_lexicographic = false,
-               bool walk_include_requested = false,
-               bool walk_dont_get_requested = false,
-               std::string const& walk_end_oid = "",
-               bool dont_fix_pdus = false);
+   explicit SessionBase(SessionOptions const& options = {});
 
    /**
     * @brief Destructor for SessionBase.

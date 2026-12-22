@@ -5,7 +5,6 @@
 %include "datatypes.i"
 %include "exceptionsbase.i"
 
-%feature("kwargs") SessionBase::SessionBase;
 %feature("python:annotations", "c");
 
 // Tell SWIG how to handle our special return type(s) from C++
@@ -20,11 +19,14 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 #include "sessionbase.h"
 %}
 
-// Disable GIL release/reacquire churn on non-blocking SessionBase accessors.
+// Disable GIL release/reacquire churn on pure in-memory SessionOptions and
+// non-blocking SessionBase accessors.
 // Blocking SNMP I/O (SessionBase ctor, _close, get, get_next, walk, bulk_get,
 // bulk_walk, set) and SNMPv3 credential setters (_set_auth_protocol through
 // _set_boots_time, which acquire g_snmp_v3_operation_mutex via SnmpV3SetterGuard)
 // continue to release the GIL under SWIG -threads.
+%nothread SessionOptions::SessionOptions;
+%nothread SessionOptions::~SessionOptions;
 %nothread SessionBase::_get_args;
 %nothread SessionBase::_get_hostname;
 %nothread SessionBase::_get_port_number;
@@ -64,6 +66,54 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_set_print_timeticks_numerically;
 %nothread SessionBase::_set_print_hex_strings;
 %nothread SessionBase::_set_max_repeaters_to_num;
+%nothread SessionBase::_get_print_oid_suffix_only;
+%nothread SessionBase::_get_print_oid_module_name;
+%nothread SessionBase::_get_print_oid_ucd_style;
+%nothread SessionBase::_get_print_ascii_strings;
+%nothread SessionBase::_get_print_leading_zero_hex;
+%nothread SessionBase::_get_print_hex_text;
+%nothread SessionBase::_get_dont_breakdown_oids;
+%nothread SessionBase::_get_escape_quotes_in_indexes;
+%nothread SessionBase::_get_extended_index_format;
+%nothread SessionBase::_get_dont_print_units;
+%nothread SessionBase::_get_output_precision;
+%nothread SessionBase::_get_regex_oid_matching;
+%nothread SessionBase::_get_ignore_display_hints;
+%nothread SessionBase::_get_dont_check_range;
+%nothread SessionBase::_get_random_access_oid;
+%nothread SessionBase::_get_read_ucd_style_oid;
+%nothread SessionBase::_get_oid_suffix;
+%nothread SessionBase::_get_oid_prefix;
+%nothread SessionBase::_get_non_repeaters;
+%nothread SessionBase::_get_walk_dont_check_lexicographic;
+%nothread SessionBase::_get_walk_include_requested;
+%nothread SessionBase::_get_walk_dont_get_requested;
+%nothread SessionBase::_get_walk_end_oid;
+%nothread SessionBase::_get_dont_fix_pdus;
+%nothread SessionBase::_set_print_oid_suffix_only;
+%nothread SessionBase::_set_print_oid_module_name;
+%nothread SessionBase::_set_print_oid_ucd_style;
+%nothread SessionBase::_set_print_ascii_strings;
+%nothread SessionBase::_set_print_leading_zero_hex;
+%nothread SessionBase::_set_print_hex_text;
+%nothread SessionBase::_set_dont_breakdown_oids;
+%nothread SessionBase::_set_escape_quotes_in_indexes;
+%nothread SessionBase::_set_extended_index_format;
+%nothread SessionBase::_set_dont_print_units;
+%nothread SessionBase::_set_output_precision;
+%nothread SessionBase::_set_regex_oid_matching;
+%nothread SessionBase::_set_ignore_display_hints;
+%nothread SessionBase::_set_dont_check_range;
+%nothread SessionBase::_set_random_access_oid;
+%nothread SessionBase::_set_read_ucd_style_oid;
+%nothread SessionBase::_set_oid_suffix;
+%nothread SessionBase::_set_oid_prefix;
+%nothread SessionBase::_set_non_repeaters;
+%nothread SessionBase::_set_walk_dont_check_lexicographic;
+%nothread SessionBase::_set_walk_include_requested;
+%nothread SessionBase::_set_walk_dont_get_requested;
+%nothread SessionBase::_set_walk_end_oid;
+%nothread SessionBase::_set_dont_fix_pdus;
 
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
