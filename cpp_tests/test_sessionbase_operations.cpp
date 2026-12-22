@@ -67,11 +67,39 @@ std::vector<std::string> ExpectedSysORDescrDescriptions() {
 #endif
 }
 
+SessionOptions make_v2c_options(std::string const& retries = "3",
+                                std::string const& timeout = "5") {
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = retries;
+   opts.timeout = timeout;
+   return opts;
+}
+
+SessionOptions make_v3_md5_aes_options() {
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "3";
+   opts.community = "";
+   opts.auth_protocol = "MD5";
+   opts.auth_passphrase = "auth_pass";
+   opts.security_level = "authPriv";
+   opts.security_username = "initial_md5_aes";
+   opts.privacy_protocol = "AES";
+   opts.privacy_passphrase = "priv_pass";
+   opts.retries = "3";
+   opts.timeout = "5";
+   return opts;
+}
+
 } // namespace
 
 TEST_F(SessionBaseOperationsTest, GetNextSingleMibStringOverload) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<Result> results;
    try {
@@ -91,8 +119,7 @@ TEST_F(SessionBaseOperationsTest, GetNextSingleMibStringOverload) {
 }
 
 TEST_F(SessionBaseOperationsTest, BulkGetSingleMibStringOverload) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<Result> results;
    try {
@@ -120,15 +147,14 @@ class SessionBaseWalkOperationTest : public ::testing::TestWithParam<WalkOperati
 
 TEST_P(SessionBaseWalkOperationTest, WalkSingleMib) {
    WalkOperationCase const& tc = GetParam();
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
    auto result = tc.invoke(session, "SNMPv2-MIB::sysORDescr");
    VerifyMibDescriptions(result, ExpectedSysORDescrDescriptions());
 }
 
 TEST_P(SessionBaseWalkOperationTest, WalkEmptyMib) {
    WalkOperationCase const& tc = GetParam();
-   SessionBase session("localhost", "11161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "11161", "2c", "public"});
    try {
       auto results = tc.invoke(session, "");
       EXPECT_FALSE(results.empty());
@@ -152,8 +178,7 @@ INSTANTIATE_TEST_SUITE_P(
     [](testing::TestParamInfo<WalkOperationCase> const& info) { return info.param.name; });
 
 TEST_F(SessionBaseOperationsTest, GetSingleMibAndSetRoundTrip) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    auto initial_result = session.get("SNMPv2-MIB::sysLocation.0");
    ASSERT_FALSE(initial_result.empty());
@@ -242,8 +267,20 @@ TEST_F(SessionBaseOperationsTest, GetSingleMibAndSetRoundTrip) {
 }
 
 TEST_F(SessionBaseOperationsTest, GetV3MD5DES) {
-   SessionBase session("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv", "",
-                       "initial_md5_des", "DES", "priv_pass", "", "3", "5");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "3";
+   opts.community = "";
+   opts.auth_protocol = "MD5";
+   opts.auth_passphrase = "auth_pass";
+   opts.security_level = "authPriv";
+   opts.security_username = "initial_md5_des";
+   opts.privacy_protocol = "DES";
+   opts.privacy_passphrase = "priv_pass";
+   opts.retries = "3";
+   opts.timeout = "5";
+   SessionBase session(opts);
    try {
       auto result = session.get("SNMPv2-MIB::sysLocation.0");
       ASSERT_FALSE(result.empty());
@@ -286,9 +323,20 @@ class SessionBaseV3GetTest : public ::testing::TestWithParam<V3GetCase> {};
 
 TEST_P(SessionBaseV3GetTest, GetsSysLocation) {
    V3GetCase const& tc = GetParam();
-   SessionBase session("localhost", "11161", "3", "", "SHA", "auth_second", "", "",
-                       tc.security_level, "", tc.username, tc.privacy_protocol,
-                       tc.privacy_passphrase, "", "3", "5");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "3";
+   opts.community = "";
+   opts.auth_protocol = "SHA";
+   opts.auth_passphrase = "auth_second";
+   opts.security_level = tc.security_level;
+   opts.security_username = tc.username;
+   opts.privacy_protocol = tc.privacy_protocol;
+   opts.privacy_passphrase = tc.privacy_passphrase;
+   opts.retries = "3";
+   opts.timeout = "5";
+   SessionBase session(opts);
    auto result = session.get("SNMPv2-MIB::sysLocation.0");
    ASSERT_FALSE(result.empty());
    EXPECT_EQ(result[0]._to_string(),
@@ -304,8 +352,7 @@ INSTANTIATE_TEST_SUITE_P(
     [](testing::TestParamInfo<V3GetCase> const& info) { return info.param.name; });
 
 TEST_F(SessionBaseOperationsTest, SetNotWritableThrowsPacketError) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysContact.0", "s", "contact@example.com"};
 
    EXPECT_THROW(
@@ -323,8 +370,7 @@ TEST_F(SessionBaseOperationsTest, SetNotWritableThrowsPacketError) {
 }
 
 TEST_F(SessionBaseOperationsTest, GetMultipleMibs) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysORDescr.1", "SNMPv2-MIB::sysORDescr.2",
                                     "SNMPv2-MIB::sysORDescr.3"};
@@ -356,8 +402,7 @@ TEST_F(SessionBaseOperationsTest, GetMultipleMibs) {
 }
 
 TEST_F(SessionBaseOperationsTest, GetNextMultipleMibs) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysORDescr.1", "SNMPv2-MIB::sysORDescr.2",
                                     "SNMPv2-MIB::sysORDescr.3"};
@@ -389,8 +434,7 @@ TEST_F(SessionBaseOperationsTest, GetNextMultipleMibs) {
 }
 
 TEST_F(SessionBaseOperationsTest, GetNextEmptyMibsThrowsGenericError) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<std::string> mibs;
    EXPECT_THROW(
@@ -406,8 +450,7 @@ TEST_F(SessionBaseOperationsTest, GetNextEmptyMibsThrowsGenericError) {
 }
 
 TEST_F(SessionBaseOperationsTest, BulkGetMultipleMibs) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysORDescr", "sysORDescr", ".1.3.6.1.2.1.1.9.1.3"};
 
@@ -438,8 +481,7 @@ TEST_F(SessionBaseOperationsTest, BulkGetMultipleMibs) {
 }
 
 TEST_F(SessionBaseOperationsTest, BulkGetEmptyMibs) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
 
    std::vector<std::string> mibs;
    auto results = session.bulk_get(mibs);
@@ -452,41 +494,37 @@ TEST_F(SessionBaseOperationsTest, BulkGetEmptyMibs) {
 }
 
 TEST_F(SessionBaseOperationsTest, BulkWalkVectorOverloadEmptyMibs) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
    std::vector<std::string> mibs;
    auto results = session.bulk_walk(mibs);
    EXPECT_FALSE(results.empty());
 }
 
 TEST_F(SessionBaseOperationsTest, BulkWalkVectorOverloadSingleMib) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "3", "5");
+   SessionBase session(make_v2c_options());
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysORDescr"};
    auto results = session.bulk_walk(mibs);
    EXPECT_FALSE(results.empty());
 }
 
 TEST_F(SessionBaseOperationsTest, GetEmptyMibThrowsGenericError) {
-   SessionBase session("localhost", "11161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "11161", "2c", "public"});
    EXPECT_THROW(session.get(""), GenericErrorBase);
 }
 
 TEST_F(SessionBaseOperationsTest, BulkGetSingleMibVector) {
-   SessionBase session("localhost", "11161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "11161", "2c", "public"});
    std::vector<std::string> mibs = {"SNMPv2-MIB::sysORDescr"};
    auto results = session.bulk_get(mibs);
    EXPECT_FALSE(results.empty());
 }
 
 TEST_F(SessionBaseOperationsTest, V3MultipleSessionsSameUserSequential) {
-   SessionBase session1("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv", "",
-                        "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+   SessionBase session1(make_v3_md5_aes_options());
    auto result1 = session1.get("SNMPv2-MIB::sysDescr.0");
    EXPECT_FALSE(result1.empty());
 
-   SessionBase session2("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv", "",
-                        "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+   SessionBase session2(make_v3_md5_aes_options());
    auto result2 = session2.get("SNMPv2-MIB::sysDescr.0");
    EXPECT_FALSE(result2.empty());
 
@@ -501,30 +539,26 @@ TEST_F(SessionBaseOperationsTest, V3MultipleSessionsSameUserSequential) {
 
 TEST_F(SessionBaseOperationsTest, V3SessionRecreationSameUser) {
    {
-      SessionBase session1("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv",
-                           "", "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+      SessionBase session1(make_v3_md5_aes_options());
       auto result1 = session1.get("SNMPv2-MIB::sysDescr.0");
       EXPECT_FALSE(result1.empty());
    }
 
    {
-      SessionBase session2("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv",
-                           "", "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+      SessionBase session2(make_v3_md5_aes_options());
       auto result2 = session2.get("SNMPv2-MIB::sysDescr.0");
       EXPECT_FALSE(result2.empty());
    }
 
    {
-      SessionBase session3("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv",
-                           "", "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+      SessionBase session3(make_v3_md5_aes_options());
       auto result3 = session3.get("SNMPv2-MIB::sysDescr.0");
       EXPECT_FALSE(result3.empty());
    }
 }
 
 TEST_F(SessionBaseOperationsTest, V3CacheClearingBeforeAllOperations) {
-   SessionBase session("localhost", "11161", "3", "", "MD5", "auth_pass", "", "", "authPriv", "",
-                       "initial_md5_aes", "AES", "priv_pass", "", "3", "5");
+   SessionBase session(make_v3_md5_aes_options());
 
    auto result = session.get("SNMPv2-MIB::sysDescr.0");
    EXPECT_FALSE(result.empty());
@@ -553,8 +587,7 @@ class SessionBaseEmptyMibFallbackTest : public ::testing::TestWithParam<EmptyMib
 
 TEST_P(SessionBaseEmptyMibFallbackTest, ExercisesEmptyMibBranch) {
    EmptyMibFallbackCase const& tc = GetParam();
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "1", "1");
+   SessionBase session(make_v2c_options("1", "1"));
    try {
       tc.invoke(session);
    } catch (TimeoutErrorBase const&) {

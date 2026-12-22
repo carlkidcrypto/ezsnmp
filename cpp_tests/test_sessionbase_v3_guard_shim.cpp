@@ -61,13 +61,25 @@ bool wait_for_first_get_or_release() {
 }
 
 SessionBase make_v3_session(std::string const &username, std::string const &context_engine_id) {
-   return SessionBase("localhost", "161", "3", "", "", "", "", context_engine_id, "noAuthNoPriv",
-                      "", username);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "3";
+   opts.community = "";
+   opts.context_engine_id = context_engine_id;
+   opts.security_level = "noAuthNoPriv";
+   opts.security_username = username;
+   return SessionBase(opts);
 }
 
 SessionBase make_v2_session(bool print_oids_numerically) {
-   return SessionBase("localhost", "161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                      "3", "1", "", "", false, false, print_oids_numerically);
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.print_oids_numerically = print_oids_numerically;
+   return SessionBase(opts);
 }
 
 std::vector<Result> empty_result(std::vector<std::string> const &, std::string const &) {

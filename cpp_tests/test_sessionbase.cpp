@@ -16,31 +16,32 @@
 class SessionBaseTest : public ::testing::Test {};
 
 TEST_F(SessionBaseTest, TestGetters) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "3",
-       /* community */ "public",
-       /* auth_protocol */ "SHA",
-       /* auth_passphrase */ "auth_pass",
-       /* security_engine_id */ "8000000001020304",
-       /* context_engine_id */ "8000000001020305",
-       /* security_level */ "authPriv",
-       /* context */ "context1",
-       /* security_username */ "username",
-       /* privacy_protocol */ "AES",
-       /* privacy_passphrase */ "priv_pass",
-       /* boots_time */ "1,2",
-       /* retries */ "5",
-       /* timeout */ "10",
-       /* load_mibs */ "ALL",
-       /* mib_directories */ "/usr/share/snmp/mibs",
-       /* print_enums_numerically */ true,
-       /* print_full_oids */ true,
-       /* print_oids_numerically */ true,
-       /* print_timeticks_numerically */ true,
-       /* print_hex_strings */ false,
-       /* set_max_repeaters_to_num */ "25");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "3";
+   opts.community = "public";
+   opts.auth_protocol = "SHA";
+   opts.auth_passphrase = "auth_pass";
+   opts.security_engine_id = "8000000001020304";
+   opts.context_engine_id = "8000000001020305";
+   opts.security_level = "authPriv";
+   opts.context = "context1";
+   opts.security_username = "username";
+   opts.privacy_protocol = "AES";
+   opts.privacy_passphrase = "priv_pass";
+   opts.boots_time = "1,2";
+   opts.retries = "5";
+   opts.timeout = "10";
+   opts.load_mibs = "ALL";
+   opts.mib_directories = "/usr/share/snmp/mibs";
+   opts.print_enums_numerically = true;
+   opts.print_full_oids = true;
+   opts.print_oids_numerically = true;
+   opts.print_timeticks_numerically = true;
+   opts.print_hex_strings = false;
+   opts.set_max_repeaters_to_num = "25";
+   SessionBase session(opts);
 
    EXPECT_EQ(session._get_hostname(), "localhost");
    EXPECT_EQ(session._get_port_number(), "161");
@@ -68,11 +69,7 @@ TEST_F(SessionBaseTest, TestGetters) {
 }
 
 TEST_F(SessionBaseTest, TestSetters) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "1",
-       /* community */ "public");
+   SessionBase session(SessionOptions{"localhost", "161", "1", "public"});
 
    session._set_hostname("newhost");
    EXPECT_EQ(session._get_hostname(), "newhost");
@@ -143,25 +140,26 @@ TEST_F(SessionBaseTest, TestSetters) {
 }
 
 TEST_F(SessionBaseTest, TestAllV3Parameters) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "3",
-       /* community */ "",
-       /* auth_protocol */ "SHA",
-       /* auth_passphrase */ "authpass",
-       /* security_engine_id */ "80000001",
-       /* context_engine_id */ "80000002",
-       /* security_level */ "authPriv",
-       /* context */ "mycontext",
-       /* security_username */ "myuser",
-       /* privacy_protocol */ "AES",
-       /* privacy_passphrase */ "privpass",
-       /* boots_time */ "1,2",
-       /* retries */ "5",
-       /* timeout */ "10",
-       /* load_mibs */ "ALL",
-       /* mib_directories */ "/usr/share/snmp/mibs");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "3";
+   opts.community = "";
+   opts.auth_protocol = "SHA";
+   opts.auth_passphrase = "authpass";
+   opts.security_engine_id = "80000001";
+   opts.context_engine_id = "80000002";
+   opts.security_level = "authPriv";
+   opts.context = "mycontext";
+   opts.security_username = "myuser";
+   opts.privacy_protocol = "AES";
+   opts.privacy_passphrase = "privpass";
+   opts.boots_time = "1,2";
+   opts.retries = "5";
+   opts.timeout = "10";
+   opts.load_mibs = "ALL";
+   opts.mib_directories = "/usr/share/snmp/mibs";
+   SessionBase session(opts);
 
    auto args = session._get_args();
 
@@ -197,28 +195,37 @@ TEST_F(SessionBaseTest, TestAllV3Parameters) {
 }
 
 TEST_F(SessionBaseTest, TestV3WithCommunityIgnored) {
-   SessionBase session(
-       /* hostname */ "localhost",
-       /* port_number */ "161",
-       /* version */ "3",
-       /* community */ "public",
-       /* auth_protocol */ "SHA",
-       /* auth_passphrase */ "authpass",
-       /* security_engine_id */ "",
-       /* context_engine_id */ "",
-       /* security_level */ "authPriv",
-       /* context */ "",
-       /* security_username */ "myuser",
-       /* privacy_protocol */ "AES",
-       /* privacy_passphrase */ "privpass");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "3";
+   opts.community = "public";
+   opts.auth_protocol = "SHA";
+   opts.auth_passphrase = "authpass";
+   opts.security_level = "authPriv";
+   opts.security_username = "myuser";
+   opts.privacy_protocol = "AES";
+   opts.privacy_passphrase = "privpass";
+   SessionBase session(opts);
 
    auto args = session._get_args();
    EXPECT_EQ(std::find(args.begin(), args.end(), "-c"), args.end());
 }
 
 TEST_F(SessionBaseTest, TestV3SettersWorkWithoutThrow) {
-   SessionBase session("localhost", "161", "3", "", "SHA", "authpass", "", "engine123", "authPriv",
-                       "", "testuser", "AES", "privpass");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "161";
+   opts.version = "3";
+   opts.community = "";
+   opts.auth_protocol = "SHA";
+   opts.auth_passphrase = "authpass";
+   opts.context_engine_id = "engine123";
+   opts.security_level = "authPriv";
+   opts.security_username = "testuser";
+   opts.privacy_protocol = "AES";
+   opts.privacy_passphrase = "privpass";
+   SessionBase session(opts);
    session._set_auth_protocol("MD5");
    EXPECT_EQ(session._get_auth_protocol(), "MD5");
 
@@ -269,13 +276,19 @@ TEST_F(SessionBaseTest, TestDefaultConstructedGettersDoNotCrash) {
 }
 
 TEST_F(SessionBaseTest, TestCloseSession) {
-   SessionBase session("localhost", "161", "2c", "public");
+   SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
    EXPECT_NO_THROW(session._close());
 }
 
 TEST_F(SessionBaseTest, TestCloseMethod) {
-   SessionBase session("localhost", "11161", "2c", "public", "", "", "", "", "", "", "", "", "", "",
-                       "1", "1");
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = "1";
+   opts.timeout = "1";
+   SessionBase session(opts);
    EXPECT_NO_THROW(session._close());
 }
 
