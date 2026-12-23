@@ -90,6 +90,9 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_get_dont_include_given_oid;
 %nothread SessionBase::_get_end_walk_at_oid;
 %nothread SessionBase::_get_dont_fix_errors_and_retry;
+%nothread SessionBase::_get_allow_underlines_in_mib_symbols;
+%nothread SessionBase::_get_disallow_double_dash_to_terminate_comments;
+%nothread SessionBase::_get_replace_mib_symbols_from_latest_module;
 %nothread SessionBase::_set_print_only_last_symbolic_element_of_oid;
 %nothread SessionBase::_set_print_mib_module_id_plus_last_element;
 %nothread SessionBase::_set_print_oids_ucd_style;
@@ -114,6 +117,9 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_set_dont_include_given_oid;
 %nothread SessionBase::_set_end_walk_at_oid;
 %nothread SessionBase::_set_dont_fix_errors_and_retry;
+%nothread SessionBase::_set_allow_underlines_in_mib_symbols;
+%nothread SessionBase::_set_disallow_double_dash_to_terminate_comments;
+%nothread SessionBase::_set_replace_mib_symbols_from_latest_module;
 
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
@@ -180,6 +186,9 @@ EZSNMP_SESSION_ATTR(bool, include_given_oid_in_search_range, _get_include_given_
 EZSNMP_SESSION_ATTR(bool, dont_include_given_oid, _get_dont_include_given_oid, _set_dont_include_given_oid)
 EZSNMP_SESSION_ATTR(std::string, end_walk_at_oid, _get_end_walk_at_oid, _set_end_walk_at_oid)
 EZSNMP_SESSION_ATTR(bool, dont_fix_errors_and_retry, _get_dont_fix_errors_and_retry, _set_dont_fix_errors_and_retry)
+EZSNMP_SESSION_ATTR(bool, allow_underlines_in_mib_symbols, _get_allow_underlines_in_mib_symbols, _set_allow_underlines_in_mib_symbols)
+EZSNMP_SESSION_ATTR(bool, disallow_double_dash_to_terminate_comments, _get_disallow_double_dash_to_terminate_comments, _set_disallow_double_dash_to_terminate_comments)
+EZSNMP_SESSION_ATTR(bool, replace_mib_symbols_from_latest_module, _get_replace_mib_symbols_from_latest_module, _set_replace_mib_symbols_from_latest_module)
 
 // Now list ANSI C/C++ declarations
 %include "../include/sessionbase.h"
@@ -297,7 +306,10 @@ EZSNMP_SESSION_ATTR(bool, dont_fix_errors_and_retry, _get_dont_fix_errors_and_re
             !set_bool("include_given_oid_in_search_range", $self->_get_include_given_oid_in_search_range()) ||
             !set_bool("dont_include_given_oid", $self->_get_dont_include_given_oid()) ||
             !set_str("end_walk_at_oid", $self->_get_end_walk_at_oid()) ||
-            !set_bool("dont_fix_errors_and_retry", $self->_get_dont_fix_errors_and_retry())) {
+            !set_bool("dont_fix_errors_and_retry", $self->_get_dont_fix_errors_and_retry()) ||
+            !set_bool("allow_underlines_in_mib_symbols", $self->_get_allow_underlines_in_mib_symbols()) ||
+            !set_bool("disallow_double_dash_to_terminate_comments", $self->_get_disallow_double_dash_to_terminate_comments()) ||
+            !set_bool("replace_mib_symbols_from_latest_module", $self->_get_replace_mib_symbols_from_latest_module())) {
             Py_DECREF(dict);
             return nullptr;
         }

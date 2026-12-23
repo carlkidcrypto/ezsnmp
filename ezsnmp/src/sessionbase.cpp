@@ -105,6 +105,9 @@ static std::map<std::string, std::string> CML_PARAM_LOOKUP = {
     {"dont_include_given_oid", "-CI"},
     {"end_walk_at_oid", "-CE"},
     {"dont_fix_errors_and_retry", "-Cf"},
+    {"allow_underlines_in_mib_symbols", "-P u"},
+    {"disallow_double_dash_to_terminate_comments", "-P c"},
+    {"replace_mib_symbols_from_latest_module", "-P R"},
 };
 
 namespace {
@@ -246,8 +249,20 @@ SessionBase::SessionBase(SessionOptions const& options)
       m_include_given_oid_in_search_range(options.include_given_oid_in_search_range),
       m_dont_include_given_oid(options.dont_include_given_oid),
       m_end_walk_at_oid(options.end_walk_at_oid),
-      m_dont_fix_errors_and_retry(options.dont_fix_errors_and_retry) {
+      m_dont_fix_errors_and_retry(options.dont_fix_errors_and_retry),
+      m_allow_underlines_in_mib_symbols(options.allow_underlines_in_mib_symbols),
+      m_disallow_double_dash_to_terminate_comments(
+          options.disallow_double_dash_to_terminate_comments),
+      m_replace_mib_symbols_from_latest_module(options.replace_mib_symbols_from_latest_module) {
    init_session();
+}
+
+void SessionBase::ensure_mib_parser_options() const {
+   SessionMibParserOptions opts{};
+   opts.allow_underlines_in_mib_symbols = m_allow_underlines_in_mib_symbols;
+   opts.disallow_double_dash_to_terminate_comments = m_disallow_double_dash_to_terminate_comments;
+   opts.replace_mib_symbols_from_latest_module = m_replace_mib_symbols_from_latest_module;
+   ensure_net_snmp_mib_parser_options(opts);
 }
 
 void SessionBase::init_session() {
@@ -369,6 +384,14 @@ void SessionBase::populate_args(SnmpOperation op) {
       m_args.push_back(CML_PARAM_LOOKUP["prepend_oid_prefix"]);
       m_args.push_back(m_prepend_oid_prefix);
    }
+
+   // Handle -P MIB parser options
+   std::pair<bool, char const*> const mib_parser_bool_flags[] = {
+       {m_allow_underlines_in_mib_symbols, "allow_underlines_in_mib_symbols"},
+       {m_disallow_double_dash_to_terminate_comments, "disallow_double_dash_to_terminate_comments"},
+       {m_replace_mib_symbols_from_latest_module, "replace_mib_symbols_from_latest_module"},
+   };
+   append_bool_flags(mib_parser_bool_flags);
 
    // Handle operation-scoped -C application options before host_address.
    // *_optProc throws ParseErrorBase on unsupported -C flags, so each operation
@@ -503,6 +526,7 @@ void SessionBase::check_and_clear_v3_user() {
 }
 
 std::vector<Result> SessionBase::walk(std::string const& mib) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -522,6 +546,7 @@ std::vector<Result> SessionBase::walk(std::string const& mib) {
 }
 
 std::vector<Result> SessionBase::bulk_walk(std::string const& mib) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -541,6 +566,7 @@ std::vector<Result> SessionBase::bulk_walk(std::string const& mib) {
 }
 
 std::vector<Result> SessionBase::bulk_walk(std::vector<std::string> const& mibs) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -560,6 +586,7 @@ std::vector<Result> SessionBase::bulk_walk(std::vector<std::string> const& mibs)
 }
 
 std::vector<Result> SessionBase::get(std::string const& mib) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -579,6 +606,7 @@ std::vector<Result> SessionBase::get(std::string const& mib) {
 }
 
 std::vector<Result> SessionBase::get(std::vector<std::string> const& mibs) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -598,6 +626,7 @@ std::vector<Result> SessionBase::get(std::vector<std::string> const& mibs) {
 }
 
 std::vector<Result> SessionBase::get_next(std::vector<std::string> const& mibs) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -633,6 +662,7 @@ std::vector<Result> SessionBase::bulk_get(std::string const& mib) {
 }
 
 std::vector<Result> SessionBase::bulk_get(std::vector<std::string> const& mibs) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -652,6 +682,7 @@ std::vector<Result> SessionBase::bulk_get(std::vector<std::string> const& mibs) 
 }
 
 std::vector<Result> SessionBase::set(std::vector<std::string> const& mibs) {
+   ensure_mib_parser_options();
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
        m_print_timeticks_numerically, m_print_hex_strings,
@@ -743,6 +774,15 @@ bool SessionBase::_get_include_given_oid_in_search_range() const {
 bool SessionBase::_get_dont_include_given_oid() const { return m_dont_include_given_oid; }
 std::string const& SessionBase::_get_end_walk_at_oid() const { return m_end_walk_at_oid; }
 bool SessionBase::_get_dont_fix_errors_and_retry() const { return m_dont_fix_errors_and_retry; }
+bool SessionBase::_get_allow_underlines_in_mib_symbols() const {
+   return m_allow_underlines_in_mib_symbols;
+}
+bool SessionBase::_get_disallow_double_dash_to_terminate_comments() const {
+   return m_disallow_double_dash_to_terminate_comments;
+}
+bool SessionBase::_get_replace_mib_symbols_from_latest_module() const {
+   return m_replace_mib_symbols_from_latest_module;
+}
 void SessionBase::_set_hostname(std::string const& hostname) {
    m_hostname = hostname;
    populate_args();
@@ -988,5 +1028,22 @@ void SessionBase::_set_end_walk_at_oid(std::string const& end_walk_at_oid) {
 
 void SessionBase::_set_dont_fix_errors_and_retry(bool dont_fix_errors_and_retry) {
    m_dont_fix_errors_and_retry = dont_fix_errors_and_retry;
+   populate_args();
+}
+
+void SessionBase::_set_allow_underlines_in_mib_symbols(bool allow_underlines_in_mib_symbols) {
+   m_allow_underlines_in_mib_symbols = allow_underlines_in_mib_symbols;
+   populate_args();
+}
+
+void SessionBase::_set_disallow_double_dash_to_terminate_comments(
+    bool disallow_double_dash_to_terminate_comments) {
+   m_disallow_double_dash_to_terminate_comments = disallow_double_dash_to_terminate_comments;
+   populate_args();
+}
+
+void SessionBase::_set_replace_mib_symbols_from_latest_module(
+    bool replace_mib_symbols_from_latest_module) {
+   m_replace_mib_symbols_from_latest_module = replace_mib_symbols_from_latest_module;
    populate_args();
 }

@@ -62,6 +62,34 @@ SessionInputOptions capture_net_snmp_input_options();
 // Apply a captured SessionInputOptions snapshot to Net-SNMP default store.
 void apply_net_snmp_input_options(SessionInputOptions const& opts) noexcept;
 
+// Per-session MIB parser options (-P flags) that require reloading Net-SNMP's
+// MIB tree via shutdown_mib() + netsnmp_init_mib() when changed after init_snmp().
+struct SessionMibParserOptions {
+   bool allow_underlines_in_mib_symbols = false;
+   bool disallow_double_dash_to_terminate_comments = false;
+   bool replace_mib_symbols_from_latest_module = false;
+
+   bool operator==(SessionMibParserOptions const& other) const noexcept {
+      return allow_underlines_in_mib_symbols == other.allow_underlines_in_mib_symbols &&
+             disallow_double_dash_to_terminate_comments ==
+                 other.disallow_double_dash_to_terminate_comments &&
+             replace_mib_symbols_from_latest_module == other.replace_mib_symbols_from_latest_module;
+   }
+
+   bool operator!=(SessionMibParserOptions const& other) const noexcept {
+      return !(*this == other);
+   }
+};
+
+// Reset all Net-SNMP -P MIB parser default-store options back to defaults.
+// Caller must hold g_netsnmp_mib_mutex.
+void reset_net_snmp_mib_parser_options() noexcept;
+
+// Ensure Net-SNMP's loaded MIB tree reflects *opts*. Reloads MIBs via
+// shutdown_mib() + netsnmp_init_mib() under g_netsnmp_lifecycle_mutex and
+// g_netsnmp_mib_mutex only when *opts* differs from the currently active config.
+void ensure_net_snmp_mib_parser_options(SessionMibParserOptions const& opts);
+
 // RAII guard that locks g_netsnmp_mib_mutex (respecting the canonical
 // g_netsnmp_setup_mutex -> g_netsnmp_mib_mutex lock order) and resets Net-SNMP
 // -I input options on entry and exit. Holding g_netsnmp_mib_mutex across

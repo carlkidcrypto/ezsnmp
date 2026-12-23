@@ -453,6 +453,9 @@ void clear_net_snmp_library_data() {
 
    // -I Input Parsing Options
    reset_net_snmp_input_options();
+
+   // -P MIB Parser Options
+   reset_net_snmp_mib_parser_options();
 }
 
 SockCleanupGuard::~SockCleanupGuard() {

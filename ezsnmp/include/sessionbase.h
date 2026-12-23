@@ -71,6 +71,12 @@ struct SessionOptions {
    bool dont_include_given_oid = false;            ///< Do not fall back to GET in walk (-C I).
    std::string end_walk_at_oid = "";               ///< Stop walk at specified OID (-C E <OID>).
    bool dont_fix_errors_and_retry = false;         ///< Do not fix PDUs on errors (-C f).
+   bool allow_underlines_in_mib_symbols =
+       false; ///< Allow the use of underlines in MIB symbols (-P u).
+   bool disallow_double_dash_to_terminate_comments =
+       false; ///< Disallow the use of "--" to terminate comments (-P c).
+   bool replace_mib_symbols_from_latest_module =
+       false; ///< Replace MIB symbols from latest module (-P R).
 };
 
 /**
@@ -142,6 +148,12 @@ class SessionBase {
    bool m_dont_include_given_oid = false;    ///< Do not fall back to GET in walk (-C I).
    std::string m_end_walk_at_oid = "";       ///< Stop walk at specified OID (-C E <OID>).
    bool m_dont_fix_errors_and_retry = false; ///< Do not fix PDUs on errors (-C f).
+   bool m_allow_underlines_in_mib_symbols =
+       false; ///< Allow the use of underlines in MIB symbols (-P u).
+   bool m_disallow_double_dash_to_terminate_comments =
+       false; ///< Disallow the use of "--" to terminate comments (-P c).
+   bool m_replace_mib_symbols_from_latest_module =
+       false; ///< Replace MIB symbols from latest module (-P R).
 
    std::string
        m_init_name; ///< Application name for net-snmp initialization (shared by all operations).
@@ -167,6 +179,11 @@ class SessionBase {
     * @brief Initializes session arguments and unique Net-SNMP application identifier.
     */
    void init_session();
+
+   /**
+    * @brief Ensures Net-SNMP's loaded MIB tree matches this session's -P parser options.
+    */
+   void ensure_mib_parser_options() const;
 
   public:
    /**
@@ -637,6 +654,27 @@ class SessionBase {
     */
    bool _get_dont_fix_errors_and_retry() const;
 
+   /**
+    * @brief Returns whether underlines are allowed in MIB symbols (-P u).
+    *
+    * @return True if underlines are allowed, false otherwise.
+    */
+   bool _get_allow_underlines_in_mib_symbols() const;
+
+   /**
+    * @brief Returns whether "--" is disallowed to terminate MIB comments (-P c).
+    *
+    * @return True if "--" comment termination is disallowed, false otherwise.
+    */
+   bool _get_disallow_double_dash_to_terminate_comments() const;
+
+   /**
+    * @brief Returns whether MIB symbols are replaced from latest module (-P R).
+    *
+    * @return True if MIB symbol replacement is enabled, false otherwise.
+    */
+   bool _get_replace_mib_symbols_from_latest_module() const;
+
    // Setters
 
    /**
@@ -975,6 +1013,28 @@ class SessionBase {
     * @param dont_fix_errors_and_retry The new value for disabling PDU fixing.
     */
    void _set_dont_fix_errors_and_retry(bool dont_fix_errors_and_retry);
+
+   /**
+    * @brief Sets whether to allow underlines in MIB symbols (-P u).
+    *
+    * @param allow_underlines_in_mib_symbols The new value for allowing underlines.
+    */
+   void _set_allow_underlines_in_mib_symbols(bool allow_underlines_in_mib_symbols);
+
+   /**
+    * @brief Sets whether to disallow "--" to terminate MIB comments (-P c).
+    *
+    * @param disallow_double_dash_to_terminate_comments The new value for comment termination.
+    */
+   void _set_disallow_double_dash_to_terminate_comments(
+       bool disallow_double_dash_to_terminate_comments);
+
+   /**
+    * @brief Sets whether to replace MIB symbols from latest module (-P R).
+    *
+    * @param replace_mib_symbols_from_latest_module The new value for replacing MIB symbols.
+    */
+   void _set_replace_mib_symbols_from_latest_module(bool replace_mib_symbols_from_latest_module);
 };
 
 #endif // SESSIONBASE_H
