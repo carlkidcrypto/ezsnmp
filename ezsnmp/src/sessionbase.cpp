@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cassert>
+#include <cctype>
 #include <cstddef>
 #include <cstring>
 #include <map>
@@ -80,6 +81,30 @@ static std::map<std::string, std::string> CML_PARAM_LOOKUP = {
     {"print_timeticks_numerically", "-O t"},
     {"print_hex_strings", "-O x"},
     {"set_max_repeaters_to_num", "-Cr"},
+    {"print_only_last_symbolic_element_of_oid", "-O s"},
+    {"print_mib_module_id_plus_last_element", "-O S"},
+    {"print_oids_ucd_style", "-O u"},
+    {"print_ascii_strings", "-O a"},
+    {"print_leading_zero_for_hex", "-O 0"},
+    {"print_text_along_with_hex_strings", "-O T"},
+    {"dont_break_oid_indexes_down", "-O b"},
+    {"escape_quotes_in_string_indices", "-O E"},
+    {"extended_index_format", "-O X"},
+    {"dont_print_units", "-O U"},
+    {"display_float_precision", "-Op"},
+    {"do_regex_matching_for_mib_node", "-I b"},
+    {"dont_apply_display_hints", "-I h"},
+    {"dont_check_values_for_range", "-I r"},
+    {"do_random_access_to_oid_labels", "-I R"},
+    {"top_level_oids_must_have_dot_prefix", "-I u"},
+    {"append_oid_suffix", "-Is"},
+    {"prepend_oid_prefix", "-IS"},
+    {"set_non_repeaters_to_num", "-Cn"},
+    {"dont_check_returned_oids_are_increasing", "-Cc"},
+    {"include_given_oid_in_search_range", "-Ci"},
+    {"dont_include_given_oid", "-CI"},
+    {"end_walk_at_oid", "-CE"},
+    {"dont_fix_errors_and_retry", "-Cf"},
 };
 
 namespace {
@@ -138,7 +163,18 @@ SessionFormattingOptions make_formatting_options(bool print_enums_numerically,
                                                  bool print_full_oids,
                                                  bool print_oids_numerically,
                                                  bool print_timeticks_numerically,
-                                                 bool print_hex_strings) {
+                                                 bool print_hex_strings,
+                                                 bool print_only_last_symbolic_element_of_oid,
+                                                 bool print_mib_module_id_plus_last_element,
+                                                 bool print_oids_ucd_style,
+                                                 bool print_ascii_strings,
+                                                 bool print_leading_zero_for_hex,
+                                                 bool print_text_along_with_hex_strings,
+                                                 bool dont_break_oid_indexes_down,
+                                                 bool escape_quotes_in_string_indices,
+                                                 bool extended_index_format,
+                                                 bool dont_print_units,
+                                                 std::string const& display_float_precision) {
    SessionFormattingOptions opts;
    opts.is_set = true;
    opts.print_enums_numerically = print_enums_numerically;
@@ -146,6 +182,17 @@ SessionFormattingOptions make_formatting_options(bool print_enums_numerically,
    opts.print_oids_numerically = print_oids_numerically;
    opts.print_timeticks_numerically = print_timeticks_numerically;
    opts.print_hex_strings = print_hex_strings;
+   opts.print_only_last_symbolic_element_of_oid = print_only_last_symbolic_element_of_oid;
+   opts.print_mib_module_id_plus_last_element = print_mib_module_id_plus_last_element;
+   opts.print_oids_ucd_style = print_oids_ucd_style;
+   opts.print_ascii_strings = print_ascii_strings;
+   opts.print_leading_zero_for_hex = print_leading_zero_for_hex;
+   opts.print_text_along_with_hex_strings = print_text_along_with_hex_strings;
+   opts.dont_break_oid_indexes_down = dont_break_oid_indexes_down;
+   opts.escape_quotes_in_string_indices = escape_quotes_in_string_indices;
+   opts.extended_index_format = extended_index_format;
+   opts.dont_print_units = dont_print_units;
+   opts.display_float_precision = display_float_precision;
    return opts;
 }
 
@@ -175,7 +222,35 @@ SessionBase::SessionBase(SessionOptions const& options)
       m_print_oids_numerically(options.print_oids_numerically),
       m_print_timeticks_numerically(options.print_timeticks_numerically),
       m_print_hex_strings(options.print_hex_strings),
-      m_set_max_repeaters_to_num(options.set_max_repeaters_to_num) {
+      m_set_max_repeaters_to_num(options.set_max_repeaters_to_num),
+      m_print_only_last_symbolic_element_of_oid(options.print_only_last_symbolic_element_of_oid),
+      m_print_mib_module_id_plus_last_element(options.print_mib_module_id_plus_last_element),
+      m_print_oids_ucd_style(options.print_oids_ucd_style),
+      m_print_ascii_strings(options.print_ascii_strings),
+      m_print_leading_zero_for_hex(options.print_leading_zero_for_hex),
+      m_print_text_along_with_hex_strings(options.print_text_along_with_hex_strings),
+      m_dont_break_oid_indexes_down(options.dont_break_oid_indexes_down),
+      m_escape_quotes_in_string_indices(options.escape_quotes_in_string_indices),
+      m_extended_index_format(options.extended_index_format),
+      m_dont_print_units(options.dont_print_units),
+      m_display_float_precision(options.display_float_precision),
+      m_do_regex_matching_for_mib_node(options.do_regex_matching_for_mib_node),
+      m_dont_apply_display_hints(options.dont_apply_display_hints),
+      m_dont_check_values_for_range(options.dont_check_values_for_range),
+      m_do_random_access_to_oid_labels(options.do_random_access_to_oid_labels),
+      m_top_level_oids_must_have_dot_prefix(options.top_level_oids_must_have_dot_prefix),
+      m_append_oid_suffix(options.append_oid_suffix),
+      m_prepend_oid_prefix(options.prepend_oid_prefix),
+      m_set_non_repeaters_to_num(options.set_non_repeaters_to_num),
+      m_dont_check_returned_oids_are_increasing(options.dont_check_returned_oids_are_increasing),
+      m_include_given_oid_in_search_range(options.include_given_oid_in_search_range),
+      m_dont_include_given_oid(options.dont_include_given_oid),
+      m_end_walk_at_oid(options.end_walk_at_oid),
+      m_dont_fix_errors_and_retry(options.dont_fix_errors_and_retry) {
+   init_session();
+}
+
+void SessionBase::init_session() {
    populate_args();
 
    static std::atomic<uint64_t> s_session_counter{1};
@@ -191,7 +266,7 @@ void SessionBase::_close() {
    netsnmp_thread_cleanup(m_init_name);
 }
 
-void SessionBase::populate_args() {
+void SessionBase::populate_args(SnmpOperation op) {
    m_args.clear();
 
    // Convert arguments to m_argc and m_argv
@@ -214,7 +289,7 @@ void SessionBase::populate_args() {
        {"timeout", m_timeout},
        {"load_mibs", m_load_mibs},
        {"mib_directories", m_mib_directories},
-       {"set_max_repeaters_to_num", m_set_max_repeaters_to_num}};
+   };
 
    // Handle string parameters
    for (auto const& [key, val] : input_arg_name_map) {
@@ -223,13 +298,8 @@ void SessionBase::populate_args() {
          if (key == "community" && m_version == "3") {
             continue;
          }
-         // This one is different, it does not have a space between flag and value
-         if (key == "set_max_repeaters_to_num") {
-            m_args.push_back(CML_PARAM_LOOKUP[key] + val);
-         } else {
-            m_args.push_back(CML_PARAM_LOOKUP[key]);
-            m_args.push_back(val);
-         }
+         m_args.push_back(CML_PARAM_LOOKUP[key]);
+         m_args.push_back(val);
       }
    }
 
@@ -244,41 +314,93 @@ void SessionBase::populate_args() {
       return tokens;
    };
 
-   // Handle boolean parameters
-   if (m_print_enums_numerically) {
-      auto const& enum_parts = split_string(CML_PARAM_LOOKUP["print_enums_numerically"], ' ');
-      auto const& option = enum_parts[0];
-      auto const& value = enum_parts[1];
-      m_args.push_back(option);
-      m_args.push_back(value);
+   auto append_bool_flags = [&](auto const& flags) {
+      for (auto const& [enabled, key] : flags) {
+         if (enabled) {
+            auto const parts = split_string(CML_PARAM_LOOKUP[key], ' ');
+            m_args.push_back(parts[0]);
+            m_args.push_back(parts[1]);
+         }
+      }
+   };
+
+   // Handle -O output options
+   std::pair<bool, char const*> const output_bool_flags[] = {
+       {m_print_enums_numerically, "print_enums_numerically"},
+       {m_print_full_oids, "print_full_oids"},
+       {m_print_oids_numerically, "print_oids_numerically"},
+       {m_print_timeticks_numerically, "print_timeticks_numerically"},
+       {m_print_hex_strings, "print_hex_strings"},
+       {m_print_only_last_symbolic_element_of_oid, "print_only_last_symbolic_element_of_oid"},
+       {m_print_mib_module_id_plus_last_element, "print_mib_module_id_plus_last_element"},
+       {m_print_oids_ucd_style, "print_oids_ucd_style"},
+       {m_print_ascii_strings, "print_ascii_strings"},
+       {m_print_leading_zero_for_hex, "print_leading_zero_for_hex"},
+       {m_print_text_along_with_hex_strings, "print_text_along_with_hex_strings"},
+       {m_dont_break_oid_indexes_down, "dont_break_oid_indexes_down"},
+       {m_escape_quotes_in_string_indices, "escape_quotes_in_string_indices"},
+       {m_extended_index_format, "extended_index_format"},
+       {m_dont_print_units, "dont_print_units"},
+   };
+   append_bool_flags(output_bool_flags);
+   if (!m_display_float_precision.empty()) {
+      std::string const normalized_precision =
+          normalize_output_precision(m_display_float_precision);
+      if (!normalized_precision.empty()) {
+         m_args.push_back(CML_PARAM_LOOKUP["display_float_precision"]);
+         m_args.push_back(normalized_precision);
+      }
    }
-   if (m_print_full_oids) {
-      auto const& full_parts = split_string(CML_PARAM_LOOKUP["print_full_oids"], ' ');
-      auto const& option = full_parts[0];
-      auto const& value = full_parts[1];
-      m_args.push_back(option);
-      m_args.push_back(value);
+
+   // Handle -I input options
+   std::pair<bool, char const*> const input_bool_flags[] = {
+       {m_do_regex_matching_for_mib_node, "do_regex_matching_for_mib_node"},
+       {m_dont_apply_display_hints, "dont_apply_display_hints"},
+       {m_dont_check_values_for_range, "dont_check_values_for_range"},
+       {m_do_random_access_to_oid_labels, "do_random_access_to_oid_labels"},
+       {m_top_level_oids_must_have_dot_prefix, "top_level_oids_must_have_dot_prefix"},
+   };
+   append_bool_flags(input_bool_flags);
+   if (!m_append_oid_suffix.empty()) {
+      m_args.push_back(CML_PARAM_LOOKUP["append_oid_suffix"]);
+      m_args.push_back(m_append_oid_suffix);
    }
-   if (m_print_oids_numerically) {
-      auto const& num_parts = split_string(CML_PARAM_LOOKUP["print_oids_numerically"], ' ');
-      auto const& option = num_parts[0];
-      auto const& value = num_parts[1];
-      m_args.push_back(option);
-      m_args.push_back(value);
+   if (!m_prepend_oid_prefix.empty()) {
+      m_args.push_back(CML_PARAM_LOOKUP["prepend_oid_prefix"]);
+      m_args.push_back(m_prepend_oid_prefix);
    }
-   if (m_print_timeticks_numerically) {
-      auto const& t_parts = split_string(CML_PARAM_LOOKUP["print_timeticks_numerically"], ' ');
-      auto const& option = t_parts[0];
-      auto const& value = t_parts[1];
-      m_args.push_back(option);
-      m_args.push_back(value);
+
+   // Handle operation-scoped -C application options before host_address.
+   // *_optProc throws ParseErrorBase on unsupported -C flags, so each operation
+   // only receives the -C flags it supports.
+   bool const is_all = (op == SnmpOperation::All);
+   bool const is_bulk = (is_all || op == SnmpOperation::BulkGet || op == SnmpOperation::BulkWalk);
+   bool const is_walk_or_bulk =
+       (is_all || op == SnmpOperation::Walk || op == SnmpOperation::BulkWalk);
+   bool const is_walk_only = (is_all || op == SnmpOperation::Walk);
+   bool const is_get_or_next = (is_all || op == SnmpOperation::Get || op == SnmpOperation::GetNext);
+
+   if (is_bulk && !m_set_max_repeaters_to_num.empty()) {
+      m_args.push_back(CML_PARAM_LOOKUP["set_max_repeaters_to_num"] + m_set_max_repeaters_to_num);
    }
-   if (m_print_hex_strings) {
-      auto const& x_parts = split_string(CML_PARAM_LOOKUP["print_hex_strings"], ' ');
-      auto const& option = x_parts[0];
-      auto const& value = x_parts[1];
-      m_args.push_back(option);
-      m_args.push_back(value);
+   if (is_bulk && !m_set_non_repeaters_to_num.empty()) {
+      m_args.push_back(CML_PARAM_LOOKUP["set_non_repeaters_to_num"] + m_set_non_repeaters_to_num);
+   }
+   if (is_walk_or_bulk && m_dont_check_returned_oids_are_increasing) {
+      m_args.push_back(CML_PARAM_LOOKUP["dont_check_returned_oids_are_increasing"]);
+   }
+   if (is_walk_or_bulk && m_include_given_oid_in_search_range) {
+      m_args.push_back(CML_PARAM_LOOKUP["include_given_oid_in_search_range"]);
+   }
+   if (is_walk_only && m_dont_include_given_oid) {
+      m_args.push_back(CML_PARAM_LOOKUP["dont_include_given_oid"]);
+   }
+   if (is_walk_only && !m_end_walk_at_oid.empty()) {
+      m_args.push_back(CML_PARAM_LOOKUP["end_walk_at_oid"]);
+      m_args.push_back(m_end_walk_at_oid);
+   }
+   if (is_get_or_next && m_dont_fix_errors_and_retry) {
+      m_args.push_back(CML_PARAM_LOOKUP["dont_fix_errors_and_retry"]);
    }
 
    // Add and make the host address
@@ -383,9 +505,14 @@ void SessionBase::check_and_clear_v3_user() {
 std::vector<Result> SessionBase::walk(std::string const& mib) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::Walk);
 
    if (!mib.empty()) {
       m_args.push_back(mib);
@@ -397,9 +524,14 @@ std::vector<Result> SessionBase::walk(std::string const& mib) {
 std::vector<Result> SessionBase::bulk_walk(std::string const& mib) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::BulkWalk);
 
    if (!mib.empty()) {
       m_args.push_back(mib);
@@ -411,9 +543,14 @@ std::vector<Result> SessionBase::bulk_walk(std::string const& mib) {
 std::vector<Result> SessionBase::bulk_walk(std::vector<std::string> const& mibs) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::BulkWalk);
 
    for (auto const& entry : mibs) {
       m_args.push_back(entry);
@@ -425,9 +562,14 @@ std::vector<Result> SessionBase::bulk_walk(std::vector<std::string> const& mibs)
 std::vector<Result> SessionBase::get(std::string const& mib) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::Get);
 
    if (!mib.empty()) {
       m_args.push_back(mib);
@@ -439,9 +581,14 @@ std::vector<Result> SessionBase::get(std::string const& mib) {
 std::vector<Result> SessionBase::get(std::vector<std::string> const& mibs) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::Get);
 
    for (auto const& entry : mibs) {
       m_args.push_back(entry);
@@ -453,9 +600,14 @@ std::vector<Result> SessionBase::get(std::vector<std::string> const& mibs) {
 std::vector<Result> SessionBase::get_next(std::vector<std::string> const& mibs) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::GetNext);
 
    for (auto const& entry : mibs) {
       m_args.push_back(entry);
@@ -483,9 +635,14 @@ std::vector<Result> SessionBase::bulk_get(std::string const& mib) {
 std::vector<Result> SessionBase::bulk_get(std::vector<std::string> const& mibs) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::BulkGet);
 
    for (auto const& entry : mibs) {
       m_args.push_back(entry);
@@ -497,9 +654,14 @@ std::vector<Result> SessionBase::bulk_get(std::vector<std::string> const& mibs) 
 std::vector<Result> SessionBase::set(std::vector<std::string> const& mibs) {
    FormattingScope fmt_guard(make_formatting_options(
        m_print_enums_numerically, m_print_full_oids, m_print_oids_numerically,
-       m_print_timeticks_numerically, m_print_hex_strings));
+       m_print_timeticks_numerically, m_print_hex_strings,
+       m_print_only_last_symbolic_element_of_oid, m_print_mib_module_id_plus_last_element,
+       m_print_oids_ucd_style, m_print_ascii_strings, m_print_leading_zero_for_hex,
+       m_print_text_along_with_hex_strings, m_dont_break_oid_indexes_down,
+       m_escape_quotes_in_string_indices, m_extended_index_format, m_dont_print_units,
+       m_display_float_precision));
    SnmpV3OperationGuard v3_guard(m_version == "3", m_security_username, m_context_engine_id);
-   populate_args();
+   populate_args(SnmpOperation::Set);
 
    for (auto const& entry : mibs) {
       m_args.push_back(entry);
@@ -535,6 +697,52 @@ bool SessionBase::_get_print_hex_strings() const { return m_print_hex_strings; }
 std::string const& SessionBase::_get_set_max_repeaters_to_num() const {
    return m_set_max_repeaters_to_num;
 }
+bool SessionBase::_get_print_only_last_symbolic_element_of_oid() const {
+   return m_print_only_last_symbolic_element_of_oid;
+}
+bool SessionBase::_get_print_mib_module_id_plus_last_element() const {
+   return m_print_mib_module_id_plus_last_element;
+}
+bool SessionBase::_get_print_oids_ucd_style() const { return m_print_oids_ucd_style; }
+bool SessionBase::_get_print_ascii_strings() const { return m_print_ascii_strings; }
+bool SessionBase::_get_print_leading_zero_for_hex() const { return m_print_leading_zero_for_hex; }
+bool SessionBase::_get_print_text_along_with_hex_strings() const {
+   return m_print_text_along_with_hex_strings;
+}
+bool SessionBase::_get_dont_break_oid_indexes_down() const { return m_dont_break_oid_indexes_down; }
+bool SessionBase::_get_escape_quotes_in_string_indices() const {
+   return m_escape_quotes_in_string_indices;
+}
+bool SessionBase::_get_extended_index_format() const { return m_extended_index_format; }
+bool SessionBase::_get_dont_print_units() const { return m_dont_print_units; }
+std::string const& SessionBase::_get_display_float_precision() const {
+   return m_display_float_precision;
+}
+bool SessionBase::_get_do_regex_matching_for_mib_node() const {
+   return m_do_regex_matching_for_mib_node;
+}
+bool SessionBase::_get_dont_apply_display_hints() const { return m_dont_apply_display_hints; }
+bool SessionBase::_get_dont_check_values_for_range() const { return m_dont_check_values_for_range; }
+bool SessionBase::_get_do_random_access_to_oid_labels() const {
+   return m_do_random_access_to_oid_labels;
+}
+bool SessionBase::_get_top_level_oids_must_have_dot_prefix() const {
+   return m_top_level_oids_must_have_dot_prefix;
+}
+std::string const& SessionBase::_get_append_oid_suffix() const { return m_append_oid_suffix; }
+std::string const& SessionBase::_get_prepend_oid_prefix() const { return m_prepend_oid_prefix; }
+std::string const& SessionBase::_get_set_non_repeaters_to_num() const {
+   return m_set_non_repeaters_to_num;
+}
+bool SessionBase::_get_dont_check_returned_oids_are_increasing() const {
+   return m_dont_check_returned_oids_are_increasing;
+}
+bool SessionBase::_get_include_given_oid_in_search_range() const {
+   return m_include_given_oid_in_search_range;
+}
+bool SessionBase::_get_dont_include_given_oid() const { return m_dont_include_given_oid; }
+std::string const& SessionBase::_get_end_walk_at_oid() const { return m_end_walk_at_oid; }
+bool SessionBase::_get_dont_fix_errors_and_retry() const { return m_dont_fix_errors_and_retry; }
 void SessionBase::_set_hostname(std::string const& hostname) {
    m_hostname = hostname;
    populate_args();
@@ -656,5 +864,129 @@ void SessionBase::_set_print_hex_strings(bool print_hex_strings) {
 
 void SessionBase::_set_max_repeaters_to_num(std::string const& set_max_repeaters_to_num) {
    m_set_max_repeaters_to_num = set_max_repeaters_to_num;
+   populate_args();
+}
+
+void SessionBase::_set_print_only_last_symbolic_element_of_oid(
+    bool print_only_last_symbolic_element_of_oid) {
+   m_print_only_last_symbolic_element_of_oid = print_only_last_symbolic_element_of_oid;
+   populate_args();
+}
+
+void SessionBase::_set_print_mib_module_id_plus_last_element(
+    bool print_mib_module_id_plus_last_element) {
+   m_print_mib_module_id_plus_last_element = print_mib_module_id_plus_last_element;
+   populate_args();
+}
+
+void SessionBase::_set_print_oids_ucd_style(bool print_oids_ucd_style) {
+   m_print_oids_ucd_style = print_oids_ucd_style;
+   populate_args();
+}
+
+void SessionBase::_set_print_ascii_strings(bool print_ascii_strings) {
+   m_print_ascii_strings = print_ascii_strings;
+   populate_args();
+}
+
+void SessionBase::_set_print_leading_zero_for_hex(bool print_leading_zero_for_hex) {
+   m_print_leading_zero_for_hex = print_leading_zero_for_hex;
+   populate_args();
+}
+
+void SessionBase::_set_print_text_along_with_hex_strings(bool print_text_along_with_hex_strings) {
+   m_print_text_along_with_hex_strings = print_text_along_with_hex_strings;
+   populate_args();
+}
+
+void SessionBase::_set_dont_break_oid_indexes_down(bool dont_break_oid_indexes_down) {
+   m_dont_break_oid_indexes_down = dont_break_oid_indexes_down;
+   populate_args();
+}
+
+void SessionBase::_set_escape_quotes_in_string_indices(bool escape_quotes_in_string_indices) {
+   m_escape_quotes_in_string_indices = escape_quotes_in_string_indices;
+   populate_args();
+}
+
+void SessionBase::_set_extended_index_format(bool extended_index_format) {
+   m_extended_index_format = extended_index_format;
+   populate_args();
+}
+
+void SessionBase::_set_dont_print_units(bool dont_print_units) {
+   m_dont_print_units = dont_print_units;
+   populate_args();
+}
+
+void SessionBase::_set_display_float_precision(std::string const& display_float_precision) {
+   m_display_float_precision = display_float_precision;
+   populate_args();
+}
+
+void SessionBase::_set_do_regex_matching_for_mib_node(bool do_regex_matching_for_mib_node) {
+   m_do_regex_matching_for_mib_node = do_regex_matching_for_mib_node;
+   populate_args();
+}
+
+void SessionBase::_set_dont_apply_display_hints(bool dont_apply_display_hints) {
+   m_dont_apply_display_hints = dont_apply_display_hints;
+   populate_args();
+}
+
+void SessionBase::_set_dont_check_values_for_range(bool dont_check_values_for_range) {
+   m_dont_check_values_for_range = dont_check_values_for_range;
+   populate_args();
+}
+
+void SessionBase::_set_do_random_access_to_oid_labels(bool do_random_access_to_oid_labels) {
+   m_do_random_access_to_oid_labels = do_random_access_to_oid_labels;
+   populate_args();
+}
+
+void SessionBase::_set_top_level_oids_must_have_dot_prefix(
+    bool top_level_oids_must_have_dot_prefix) {
+   m_top_level_oids_must_have_dot_prefix = top_level_oids_must_have_dot_prefix;
+   populate_args();
+}
+
+void SessionBase::_set_append_oid_suffix(std::string const& append_oid_suffix) {
+   m_append_oid_suffix = append_oid_suffix;
+   populate_args();
+}
+
+void SessionBase::_set_prepend_oid_prefix(std::string const& prepend_oid_prefix) {
+   m_prepend_oid_prefix = prepend_oid_prefix;
+   populate_args();
+}
+
+void SessionBase::_set_set_non_repeaters_to_num(std::string const& set_non_repeaters_to_num) {
+   m_set_non_repeaters_to_num = set_non_repeaters_to_num;
+   populate_args();
+}
+
+void SessionBase::_set_dont_check_returned_oids_are_increasing(
+    bool dont_check_returned_oids_are_increasing) {
+   m_dont_check_returned_oids_are_increasing = dont_check_returned_oids_are_increasing;
+   populate_args();
+}
+
+void SessionBase::_set_include_given_oid_in_search_range(bool include_given_oid_in_search_range) {
+   m_include_given_oid_in_search_range = include_given_oid_in_search_range;
+   populate_args();
+}
+
+void SessionBase::_set_dont_include_given_oid(bool dont_include_given_oid) {
+   m_dont_include_given_oid = dont_include_given_oid;
+   populate_args();
+}
+
+void SessionBase::_set_end_walk_at_oid(std::string const& end_walk_at_oid) {
+   m_end_walk_at_oid = end_walk_at_oid;
+   populate_args();
+}
+
+void SessionBase::_set_dont_fix_errors_and_retry(bool dont_fix_errors_and_retry) {
+   m_dont_fix_errors_and_retry = dont_fix_errors_and_retry;
    populate_args();
 }

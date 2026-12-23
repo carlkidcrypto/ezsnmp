@@ -1,6 +1,7 @@
 #ifndef SESSIONBASE_H
 #define SESSIONBASE_H
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -10,7 +11,8 @@
  * @brief Configuration options for constructing a SessionBase instance.
  *
  * Aggregate struct holding all Net-SNMP session connection, authentication,
- * MIB, output formatting, and application options with their default values.
+ * MIB, output formatting (-O), input parsing (-I), and application (-C)
+ * options with their default values.
  */
 struct SessionOptions {
    std::string hostname = "localhost"; ///< Hostname or IP address of the SNMP agent [AGENT].
@@ -39,6 +41,36 @@ struct SessionOptions {
        false;                      ///< Print timeticks unparsed as numeric integers (-O t).
    bool print_hex_strings = false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
    std::string set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
+   bool print_only_last_symbolic_element_of_oid =
+       false; ///< Print OIDs using only the last symbolic element (-O s).
+   bool print_mib_module_id_plus_last_element = false; ///< Print OIDs with module name (-O S).
+   bool print_oids_ucd_style = false; ///< Print OIDs using UCD-style prefix suppression (-O u).
+   bool print_ascii_strings = false;  ///< Print OCTET STRINGs as ASCII strings (-O a).
+   bool print_leading_zero_for_hex = false; ///< Print leading 0 on hex values <= 'f' (-O 0).
+   bool print_text_along_with_hex_strings =
+       false;                                ///< Print ASCII text along with hex strings (-O T).
+   bool dont_break_oid_indexes_down = false; ///< Do not break down OID indexes (-O b).
+   bool escape_quotes_in_string_indices = false; ///< Shell-escape quote marks in OIDs (-O E).
+   bool extended_index_format = false;           ///< Print extended index format [x1][x2] (-O X).
+   bool dont_print_units = false;                ///< Do not print UNITS suffix (-O U).
+   std::string display_float_precision =
+       ""; ///< Printf format string for output precision (-O p <PRECISION>).
+   bool do_regex_matching_for_mib_node = false; ///< Use regex matching for OID labels (-I b).
+   bool dont_apply_display_hints = false;       ///< Do not apply DISPLAY-HINT (-I h).
+   bool dont_check_values_for_range = false;    ///< Do not check values for ranges on send (-I r).
+   bool do_random_access_to_oid_labels = false; ///< Random access to OID labels (-I R).
+   bool top_level_oids_must_have_dot_prefix =
+       false;                           ///< Require top-level OIDs to be prefixed with '.' (-I u).
+   std::string append_oid_suffix = "";  ///< Append suffix to OIDs (-I s <SUFFIX>).
+   std::string prepend_oid_prefix = ""; ///< Prepend prefix to OIDs (-I S <PREFIX>).
+   std::string set_non_repeaters_to_num =
+       ""; ///< Set non-repeaters to <NUM> (-C n<NUM>). Only applies to GETBULK PDUs.
+   bool dont_check_returned_oids_are_increasing =
+       false; ///< Do not check if returned OIDs are increasing (-C c).
+   bool include_given_oid_in_search_range = false; ///< Include requested OID in walk output (-C i).
+   bool dont_include_given_oid = false;            ///< Do not fall back to GET in walk (-C I).
+   std::string end_walk_at_oid = "";               ///< Stop walk at specified OID (-C E <OID>).
+   bool dont_fix_errors_and_retry = false;         ///< Do not fix PDUs on errors (-C f).
 };
 
 /**
@@ -50,11 +82,11 @@ struct SessionOptions {
  */
 class SessionBase {
   private:
-   std::vector<std::string> m_args; ///< Vector to store SNMP command arguments.
-   std::string m_hostname = "";     ///< Hostname or IP address of the SNMP agent [AGENT].
-   std::string m_port_number = "";  ///< Port number for the SNMP agent.
-   std::string m_version = "";      ///< SNMP version (1|2c|3).
-   std::string m_community = "";    ///< Community string (COMMUNITY).
+   std::vector<std::string> m_args;      ///< Vector to store SNMP command arguments.
+   std::string m_hostname = "localhost"; ///< Hostname or IP address of the SNMP agent [AGENT].
+   std::string m_port_number = "";       ///< Port number for the SNMP agent.
+   std::string m_version = "3";          ///< SNMP version (1|2c|3).
+   std::string m_community = "public";   ///< Community string (COMMUNITY).
    std::string m_auth_protocol =
        ""; ///< Authentication protocol (MD5|SHA|SHA-224|SHA-256|SHA-384|SHA-512).
    std::string m_auth_passphrase = ""; ///< Authentication protocol pass phrase (PASSPHRASE).
@@ -67,8 +99,8 @@ class SessionBase {
    std::string m_privacy_protocol = "";  ///< Privacy protocol (DES|AES|AES-192|AES-256).
    std::string m_privacy_passphrase = "";  ///< Privacy protocol pass phrase (PASSPHRASE).
    std::string m_boots_time = "";          ///< Destination engine boots/time (BOOTS,TIME).
-   std::string m_retries = "";             ///< Number of retries (RETRIES).
-   std::string m_timeout = "";             ///< Request timeout in seconds (TIMEOUT).
+   std::string m_retries = "3";            ///< Number of retries (RETRIES).
+   std::string m_timeout = "1";            ///< Request timeout in seconds (TIMEOUT).
    std::string m_load_mibs = "";           ///< Load given list of MIBs (MIB[:...]).
    std::string m_mib_directories = "";     ///< Directories to search for MIBs (DIR[:...]).
    bool m_print_enums_numerically = false; ///< Print enums numerically (-O e).
@@ -79,22 +111,62 @@ class SessionBase {
    bool m_print_hex_strings =
        false; ///< Print OCTET STRINGs as hex strings when appropriate (-O x).
    std::string m_set_max_repeaters_to_num = ""; ///< Set max-repeaters to <NUM> (-C r<NUM>).
+   bool m_print_only_last_symbolic_element_of_oid =
+       false; ///< Print OIDs using only the last symbolic element (-O s).
+   bool m_print_mib_module_id_plus_last_element = false; ///< Print OIDs with module name (-O S).
+   bool m_print_oids_ucd_style = false; ///< Print OIDs using UCD-style prefix suppression (-O u).
+   bool m_print_ascii_strings = false;  ///< Print OCTET STRINGs as ASCII strings (-O a).
+   bool m_print_leading_zero_for_hex = false; ///< Print leading 0 on hex values <= 'f' (-O 0).
+   bool m_print_text_along_with_hex_strings =
+       false;                                  ///< Print ASCII text along with hex strings (-O T).
+   bool m_dont_break_oid_indexes_down = false; ///< Do not break down OID indexes (-O b).
+   bool m_escape_quotes_in_string_indices = false; ///< Shell-escape quote marks in OIDs (-O E).
+   bool m_extended_index_format = false;           ///< Print extended index format [x1][x2] (-O X).
+   bool m_dont_print_units = false;                ///< Do not print UNITS suffix (-O U).
+   std::string m_display_float_precision =
+       ""; ///< Printf format string for output precision (-O p <PRECISION>).
+   bool m_do_regex_matching_for_mib_node = false; ///< Use regex matching for OID labels (-I b).
+   bool m_dont_apply_display_hints = false;       ///< Do not apply DISPLAY-HINT (-I h).
+   bool m_dont_check_values_for_range = false; ///< Do not check values for ranges on send (-I r).
+   bool m_do_random_access_to_oid_labels = false; ///< Random access to OID labels (-I R).
+   bool m_top_level_oids_must_have_dot_prefix =
+       false;                            ///< Require top-level OIDs to be prefixed with '.' (-I u).
+   std::string m_append_oid_suffix = ""; ///< Append suffix to OIDs (-I s <SUFFIX>).
+   std::string m_prepend_oid_prefix = ""; ///< Prepend prefix to OIDs (-I S <PREFIX>).
+   std::string m_set_non_repeaters_to_num =
+       ""; ///< Set non-repeaters to <NUM> (-C n<NUM>). Only applies to GETBULK PDUs.
+   bool m_dont_check_returned_oids_are_increasing =
+       false; ///< Do not check if returned OIDs are increasing (-C c).
+   bool m_include_given_oid_in_search_range =
+       false;                                ///< Include requested OID in walk output (-C i).
+   bool m_dont_include_given_oid = false;    ///< Do not fall back to GET in walk (-C I).
+   std::string m_end_walk_at_oid = "";       ///< Stop walk at specified OID (-C E <OID>).
+   bool m_dont_fix_errors_and_retry = false; ///< Do not fix PDUs on errors (-C f).
 
    std::string
        m_init_name; ///< Application name for net-snmp initialization (shared by all operations).
+
+   enum class SnmpOperation { All, Get, GetNext, Walk, BulkGet, BulkWalk, Set };
 
    /**
     * @brief Populates the m_args vector with SNMP command arguments.
     *
     * This private method constructs the command-line arguments for the SNMP
     * command based on the session parameters.
+    *
+    * @param op The SNMP operation being invoked, used to scope -C application flags.
     */
-   void populate_args();
+   void populate_args(SnmpOperation op = SnmpOperation::All);
 
    /**
     * @brief Clears the cached SNMPv3 user for the current session parameters.
     */
    void check_and_clear_v3_user();
+
+   /**
+    * @brief Initializes session arguments and unique Net-SNMP application identifier.
+    */
+   void init_session();
 
   public:
    /**
@@ -397,6 +469,174 @@ class SessionBase {
     */
    std::string const& _get_set_max_repeaters_to_num() const;
 
+   /**
+    * @brief Returns whether OIDs are printed using only the last symbolic element.
+    *
+    * @return True if OID suffix only is printed, false otherwise.
+    */
+   bool _get_print_only_last_symbolic_element_of_oid() const;
+
+   /**
+    * @brief Returns whether OIDs are printed with their module name.
+    *
+    * @return True if OID module name is printed, false otherwise.
+    */
+   bool _get_print_mib_module_id_plus_last_element() const;
+
+   /**
+    * @brief Returns whether OIDs are printed using UCD-style prefix suppression.
+    *
+    * @return True if UCD-style OIDs are printed, false otherwise.
+    */
+   bool _get_print_oids_ucd_style() const;
+
+   /**
+    * @brief Returns whether OCTET STRING values are printed as ASCII strings.
+    *
+    * @return True if ASCII strings are printed, false otherwise.
+    */
+   bool _get_print_ascii_strings() const;
+
+   /**
+    * @brief Returns whether a leading 0 is printed on hex values <= 'f'.
+    *
+    * @return True if leading zero hex is enabled, false otherwise.
+    */
+   bool _get_print_leading_zero_for_hex() const;
+
+   /**
+    * @brief Returns whether ASCII text is printed along with hex strings.
+    *
+    * @return True if hex text is printed, false otherwise.
+    */
+   bool _get_print_text_along_with_hex_strings() const;
+
+   /**
+    * @brief Returns whether OID index breakdown is disabled.
+    *
+    * @return True if OID breakdown is disabled, false otherwise.
+    */
+   bool _get_dont_break_oid_indexes_down() const;
+
+   /**
+    * @brief Returns whether quote marks in OID indexes are shell-escaped.
+    *
+    * @return True if quotes in indexes are escaped, false otherwise.
+    */
+   bool _get_escape_quotes_in_string_indices() const;
+
+   /**
+    * @brief Returns whether extended index format [x1][x2] is enabled.
+    *
+    * @return True if extended index format is enabled, false otherwise.
+    */
+   bool _get_extended_index_format() const;
+
+   /**
+    * @brief Returns whether UNITS suffix printing is disabled.
+    *
+    * @return True if UNITS suffix printing is disabled, false otherwise.
+    */
+   bool _get_dont_print_units() const;
+
+   /**
+    * @brief Returns the output precision format string.
+    *
+    * @return A constant reference to the output precision string.
+    */
+   std::string const& _get_display_float_precision() const;
+
+   /**
+    * @brief Returns whether regex matching for OID labels is enabled.
+    *
+    * @return True if regex OID matching is enabled, false otherwise.
+    */
+   bool _get_do_regex_matching_for_mib_node() const;
+
+   /**
+    * @brief Returns whether DISPLAY-HINT is ignored on input.
+    *
+    * @return True if display hints are ignored, false otherwise.
+    */
+   bool _get_dont_apply_display_hints() const;
+
+   /**
+    * @brief Returns whether range checking is disabled on send.
+    *
+    * @return True if range checking is disabled, false otherwise.
+    */
+   bool _get_dont_check_values_for_range() const;
+
+   /**
+    * @brief Returns whether random access to OID labels is enabled.
+    *
+    * @return True if random access OID is enabled, false otherwise.
+    */
+   bool _get_do_random_access_to_oid_labels() const;
+
+   /**
+    * @brief Returns whether top-level OIDs require a leading dot on input.
+    *
+    * @return True if UCD-style input OIDs are required, false otherwise.
+    */
+   bool _get_top_level_oids_must_have_dot_prefix() const;
+
+   /**
+    * @brief Returns the OID suffix appended to input OIDs.
+    *
+    * @return A constant reference to the OID suffix string.
+    */
+   std::string const& _get_append_oid_suffix() const;
+
+   /**
+    * @brief Returns the OID prefix prepended to input OIDs.
+    *
+    * @return A constant reference to the OID prefix string.
+    */
+   std::string const& _get_prepend_oid_prefix() const;
+
+   /**
+    * @brief Returns the configured non-repeaters value as a string.
+    *
+    * @return A constant reference to the non-repeaters string.
+    */
+   std::string const& _get_set_non_repeaters_to_num() const;
+
+   /**
+    * @brief Returns whether lexicographic OID ordering check is disabled in walk.
+    *
+    * @return True if lexicographic check is disabled, false otherwise.
+    */
+   bool _get_dont_check_returned_oids_are_increasing() const;
+
+   /**
+    * @brief Returns whether the requested OID is included in walk output.
+    *
+    * @return True if the requested OID is included, false otherwise.
+    */
+   bool _get_include_given_oid_in_search_range() const;
+
+   /**
+    * @brief Returns whether GET fallback is disabled when GETNEXT returns nothing in walk.
+    *
+    * @return True if GET fallback is disabled, false otherwise.
+    */
+   bool _get_dont_include_given_oid() const;
+
+   /**
+    * @brief Returns the end OID for walk operations.
+    *
+    * @return A constant reference to the walk end OID string.
+    */
+   std::string const& _get_end_walk_at_oid() const;
+
+   /**
+    * @brief Returns whether PDU fixing on errors is disabled for get/get_next.
+    *
+    * @return True if PDU fixing is disabled, false otherwise.
+    */
+   bool _get_dont_fix_errors_and_retry() const;
+
    // Setters
 
    /**
@@ -566,6 +806,175 @@ class SessionBase {
     * @param set_max_repeaters_to_num The new value for max-repeaters.
     */
    void _set_max_repeaters_to_num(std::string const& set_max_repeaters_to_num);
+
+   /**
+    * @brief Sets whether to print OIDs using only the last symbolic element (-O s).
+    *
+    * @param print_only_last_symbolic_element_of_oid The new value for printing OID suffix only.
+    */
+   void _set_print_only_last_symbolic_element_of_oid(bool print_only_last_symbolic_element_of_oid);
+
+   /**
+    * @brief Sets whether to print OIDs with their module name (-O S).
+    *
+    * @param print_mib_module_id_plus_last_element The new value for printing OID module name.
+    */
+   void _set_print_mib_module_id_plus_last_element(bool print_mib_module_id_plus_last_element);
+
+   /**
+    * @brief Sets whether to print OIDs using UCD-style prefix suppression (-O u).
+    *
+    * @param print_oids_ucd_style The new value for printing UCD-style OIDs.
+    */
+   void _set_print_oids_ucd_style(bool print_oids_ucd_style);
+
+   /**
+    * @brief Sets whether to print OCTET STRING values as ASCII strings (-O a).
+    *
+    * @param print_ascii_strings The new value for printing ASCII strings.
+    */
+   void _set_print_ascii_strings(bool print_ascii_strings);
+
+   /**
+    * @brief Sets whether to print a leading 0 on hex values <= 'f' (-O 0).
+    *
+    * @param print_leading_zero_for_hex The new value for printing leading zero hex.
+    */
+   void _set_print_leading_zero_for_hex(bool print_leading_zero_for_hex);
+
+   /**
+    * @brief Sets whether to print ASCII text along with hex strings (-O T).
+    *
+    * @param print_text_along_with_hex_strings The new value for printing hex text.
+    */
+   void _set_print_text_along_with_hex_strings(bool print_text_along_with_hex_strings);
+
+   /**
+    * @brief Sets whether to disable OID index breakdown (-O b).
+    *
+    * @param dont_break_oid_indexes_down The new value for disabling OID breakdown.
+    */
+   void _set_dont_break_oid_indexes_down(bool dont_break_oid_indexes_down);
+
+   /**
+    * @brief Sets whether to shell-escape quote marks in OID indexes (-O E).
+    *
+    * @param escape_quotes_in_string_indices The new value for escaping quotes in indexes.
+    */
+   void _set_escape_quotes_in_string_indices(bool escape_quotes_in_string_indices);
+
+   /**
+    * @brief Sets whether to use extended index format [x1][x2] (-O X).
+    *
+    * @param extended_index_format The new value for extended index format.
+    */
+   void _set_extended_index_format(bool extended_index_format);
+
+   /**
+    * @brief Sets whether to disable UNITS suffix printing (-O U).
+    *
+    * @param dont_print_units The new value for disabling UNITS printing.
+    */
+   void _set_dont_print_units(bool dont_print_units);
+
+   /**
+    * @brief Sets the output precision format string (-O p).
+    *
+    * @param display_float_precision The new output precision format string.
+    */
+   void _set_display_float_precision(std::string const& display_float_precision);
+
+   /**
+    * @brief Sets whether to enable regex matching for OID labels (-I b).
+    *
+    * @param do_regex_matching_for_mib_node The new value for regex OID matching.
+    */
+   void _set_do_regex_matching_for_mib_node(bool do_regex_matching_for_mib_node);
+
+   /**
+    * @brief Sets whether to ignore DISPLAY-HINT on input (-I h).
+    *
+    * @param dont_apply_display_hints The new value for ignoring display hints.
+    */
+   void _set_dont_apply_display_hints(bool dont_apply_display_hints);
+
+   /**
+    * @brief Sets whether to disable range checking on send (-I r).
+    *
+    * @param dont_check_values_for_range The new value for disabling range checks.
+    */
+   void _set_dont_check_values_for_range(bool dont_check_values_for_range);
+
+   /**
+    * @brief Sets whether to enable random access to OID labels (-I R).
+    *
+    * @param do_random_access_to_oid_labels The new value for random access OIDs.
+    */
+   void _set_do_random_access_to_oid_labels(bool do_random_access_to_oid_labels);
+
+   /**
+    * @brief Sets whether to require top-level OIDs to be prefixed with '.' (-I u).
+    *
+    * @param top_level_oids_must_have_dot_prefix The new value for reading UCD-style OIDs.
+    */
+   void _set_top_level_oids_must_have_dot_prefix(bool top_level_oids_must_have_dot_prefix);
+
+   /**
+    * @brief Sets the OID suffix appended to input OIDs (-I s).
+    *
+    * @param append_oid_suffix The new OID suffix string.
+    */
+   void _set_append_oid_suffix(std::string const& append_oid_suffix);
+
+   /**
+    * @brief Sets the OID prefix prepended to input OIDs (-I S).
+    *
+    * @param prepend_oid_prefix The new OID prefix string.
+    */
+   void _set_prepend_oid_prefix(std::string const& prepend_oid_prefix);
+
+   /**
+    * @brief Sets non-repeaters to <NUM> (-C n<NUM>).
+    *
+    * @param set_non_repeaters_to_num The new value for non-repeaters.
+    */
+   void _set_set_non_repeaters_to_num(std::string const& set_non_repeaters_to_num);
+
+   /**
+    * @brief Sets whether to disable lexicographic OID ordering check in walk (-C c).
+    *
+    * @param dont_check_returned_oids_are_increasing The new value for disabling lexicographic
+    * check.
+    */
+   void _set_dont_check_returned_oids_are_increasing(bool dont_check_returned_oids_are_increasing);
+
+   /**
+    * @brief Sets whether to include the requested OID in walk output (-C i).
+    *
+    * @param include_given_oid_in_search_range The new value for including requested OID.
+    */
+   void _set_include_given_oid_in_search_range(bool include_given_oid_in_search_range);
+
+   /**
+    * @brief Sets whether to disable GET fallback when GETNEXT returns nothing in walk (-C I).
+    *
+    * @param dont_include_given_oid The new value for disabling GET fallback.
+    */
+   void _set_dont_include_given_oid(bool dont_include_given_oid);
+
+   /**
+    * @brief Sets the end OID for walk operations (-C E).
+    *
+    * @param end_walk_at_oid The new walk end OID string.
+    */
+   void _set_end_walk_at_oid(std::string const& end_walk_at_oid);
+
+   /**
+    * @brief Sets whether to disable PDU fixing on errors for get/get_next (-C f).
+    *
+    * @param dont_fix_errors_and_retry The new value for disabling PDU fixing.
+    */
+   void _set_dont_fix_errors_and_retry(bool dont_fix_errors_and_retry);
 };
 
 #endif // SESSIONBASE_H
