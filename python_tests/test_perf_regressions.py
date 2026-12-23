@@ -80,6 +80,9 @@ SESSION_PROPERTIES = (
     "dont_include_given_oid",
     "end_walk_at_oid",
     "dont_fix_errors_and_retry",
+    "allow_underlines_in_mib_symbols",
+    "disallow_double_dash_to_terminate_comments",
+    "replace_mib_symbols_from_latest_module",
 )
 
 
