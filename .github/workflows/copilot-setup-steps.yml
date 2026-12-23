@@ -27,4 +27,4 @@ jobs:
 
     steps:
       - name: Setup Copilot gh-aw
-        uses: carlkidcrypto/shared-workflows/actions/setup-copilot-gh-aw@e3c8f17974d590acbc50a16212b2837510ea45ef
+        uses: carlkidcrypto/shared-workflows/actions/setup-copilot-gh-aw@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
