@@ -13,8 +13,8 @@ timeout-minutes: 15
 max-ai-credits: 25
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/docs-continuous-improvement-core.md@e3c8f17974d590acbc50a16212b2837510ea45ef
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@e3c8f17974d590acbc50a16212b2837510ea45ef
+  - carlkidcrypto/shared-workflows/shared/docs-continuous-improvement-core.md@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
 ---
 
 # Documentation Continuous Improvement
