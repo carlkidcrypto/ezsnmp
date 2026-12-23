@@ -166,6 +166,9 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsDefaults) {
    EXPECT_FALSE(session._get_dont_include_given_oid());
    EXPECT_EQ(session._get_end_walk_at_oid(), "");
    EXPECT_FALSE(session._get_dont_fix_errors_and_retry());
+   EXPECT_FALSE(session._get_allow_underlines_in_mib_symbols());
+   EXPECT_FALSE(session._get_disallow_double_dash_to_terminate_comments());
+   EXPECT_FALSE(session._get_replace_mib_symbols_from_latest_module());
 }
 
 namespace {
@@ -200,6 +203,9 @@ void expect_all_new_cli_options(SessionBase const& session,
    EXPECT_TRUE(session._get_dont_include_given_oid());
    EXPECT_EQ(session._get_end_walk_at_oid(), end_walk_at_oid);
    EXPECT_TRUE(session._get_dont_fix_errors_and_retry());
+   EXPECT_TRUE(session._get_allow_underlines_in_mib_symbols());
+   EXPECT_TRUE(session._get_disallow_double_dash_to_terminate_comments());
+   EXPECT_TRUE(session._get_replace_mib_symbols_from_latest_module());
 }
 
 } // namespace
@@ -235,6 +241,9 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    opts.dont_include_given_oid = true;
    opts.end_walk_at_oid = "1.3.6.1.2.1.2";
    opts.dont_fix_errors_and_retry = true;
+   opts.allow_underlines_in_mib_symbols = true;
+   opts.disallow_double_dash_to_terminate_comments = true;
+   opts.replace_mib_symbols_from_latest_module = true;
    SessionBase session(opts);
 
    expect_all_new_cli_options(session, "%.2f", ".1", ".iso", "2", "1.3.6.1.2.1.2");
@@ -277,6 +286,9 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    EXPECT_TRUE(has_single("-CI"));
    EXPECT_TRUE(has_pair("-CE", "1.3.6.1.2.1.2"));
    EXPECT_TRUE(has_single("-Cf"));
+   EXPECT_TRUE(has_pair("-P", "u"));
+   EXPECT_TRUE(has_pair("-P", "c"));
+   EXPECT_TRUE(has_pair("-P", "R"));
 }
 
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
@@ -306,6 +318,9 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
    session._set_dont_include_given_oid(true);
    session._set_end_walk_at_oid(".1.3.6.1");
    session._set_dont_fix_errors_and_retry(true);
+   session._set_allow_underlines_in_mib_symbols(true);
+   session._set_disallow_double_dash_to_terminate_comments(true);
+   session._set_replace_mib_symbols_from_latest_module(true);
 
    expect_all_new_cli_options(session, "%.3f", ".0", ".1.3", "4", ".1.3.6.1");
 
@@ -313,6 +328,7 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
    EXPECT_NE(std::find(args.begin(), args.end(), "-Cn4"), args.end());
    EXPECT_NE(std::find(args.begin(), args.end(), "-Cf"), args.end());
    EXPECT_NE(std::find(args.begin(), args.end(), "-Op"), args.end());
+   EXPECT_NE(std::find(args.begin(), args.end(), "-P"), args.end());
 }
 
 struct ScopedCFlagsCase {

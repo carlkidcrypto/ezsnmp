@@ -25,6 +25,16 @@ namespace {
 bool g_netsnmp_library_active = false;
 bool g_netsnmp_atexit_registered = false;
 std::string g_netsnmp_app_name = "ezsnmp";
+SessionMibParserOptions g_active_mib_parser_options{};
+
+void apply_mib_parser_ds_flags(SessionMibParserOptions const& opts) noexcept {
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL,
+                          opts.allow_underlines_in_mib_symbols ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_COMMENT_TERM,
+                          opts.disallow_double_dash_to_terminate_comments ? 1 : 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_REPLACE,
+                          opts.replace_mib_symbols_from_latest_module ? 1 : 0);
+}
 
 void netsnmp_atexit_shutdown() {
    std::lock_guard<std::mutex> lock(g_netsnmp_lifecycle_mutex);
@@ -33,6 +43,7 @@ void netsnmp_atexit_shutdown() {
       netsnmp_register_loghandler(NETSNMP_LOGHANDLER_NONE, 0);
       snmp_shutdown(g_netsnmp_app_name.c_str());
       g_netsnmp_library_active = false;
+      g_active_mib_parser_options = SessionMibParserOptions{};
       g_netsnmp_initialized.store(false);
    }
 }
@@ -134,6 +145,29 @@ void apply_net_snmp_input_options(SessionInputOptions const& opts) noexcept {
    netsnmp_ds_set_string(
        NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OIDPREFIX,
        opts.prepend_oid_prefix.empty() ? nullptr : opts.prepend_oid_prefix.c_str());
+}
+
+void reset_net_snmp_mib_parser_options() noexcept {
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_COMMENT_TERM, 0);
+   netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_REPLACE, 0);
+}
+
+void ensure_net_snmp_mib_parser_options(SessionMibParserOptions const& opts) {
+   std::lock_guard<std::mutex> lock(g_netsnmp_lifecycle_mutex);
+   std::lock_guard<std::mutex> mib_lock(g_netsnmp_mib_mutex);
+   if (!g_netsnmp_library_active) {
+      apply_mib_parser_ds_flags(opts);
+      g_active_mib_parser_options = opts;
+      return;
+   }
+   if (opts != g_active_mib_parser_options) {
+      apply_mib_parser_ds_flags(opts);
+      netsnmp_ds_set_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_SAVE_MIB_DESCRS, 1);
+      shutdown_mib();
+      netsnmp_init_mib();
+      g_active_mib_parser_options = opts;
+   }
 }
 
 void netsnmp_thread_cleanup(std::string const& app_name) {

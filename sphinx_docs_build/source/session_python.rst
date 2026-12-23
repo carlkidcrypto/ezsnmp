@@ -139,3 +139,23 @@ Application Options (``-C APPOPTS``)
    * - ``-C r<NUM>``
      - set max-repeaters to <NUM>
      - ``set_max_repeaters_to_num``
+
+MIB Parser Options (``-P MIBOPTS``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 42 44
+
+   * - CLI Flag
+     - Net-SNMP ``--help`` Description
+     - ``Session`` / ``SessionOptions`` Parameter
+   * - ``-P u``
+     - allow the use of underlines in MIB symbols
+     - ``allow_underlines_in_mib_symbols``
+   * - ``-P c``
+     - disallow the use of ``--`` to terminate comments
+     - ``disallow_double_dash_to_terminate_comments``
+   * - ``-P R``
+     - replace MIB symbols from latest module
+     - ``replace_mib_symbols_from_latest_module``

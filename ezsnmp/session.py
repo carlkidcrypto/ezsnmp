@@ -57,6 +57,9 @@ _NEW_OPTION_PARAMS: tuple[str, ...] = (
     "dont_include_given_oid",
     "end_walk_at_oid",
     "dont_fix_errors_and_retry",
+    "allow_underlines_in_mib_symbols",
+    "disallow_double_dash_to_terminate_comments",
+    "replace_mib_symbols_from_latest_module",
 )
 
 _VALID_OPTION_NAMES: frozenset[str] = frozenset(
@@ -211,6 +214,12 @@ class Session(SessionBase):
         :type end_walk_at_oid: str
         :param dont_fix_errors_and_retry: Disable PDU error fixing on GET/GETNEXT (``-C f``).
         :type dont_fix_errors_and_retry: bool
+        :param allow_underlines_in_mib_symbols: Allow the use of underlines in MIB symbols (``-P u``).
+        :type allow_underlines_in_mib_symbols: bool
+        :param disallow_double_dash_to_terminate_comments: Disallow the use of ``--`` to terminate MIB comments (``-P c``).
+        :type disallow_double_dash_to_terminate_comments: bool
+        :param replace_mib_symbols_from_latest_module: Replace MIB symbols from the latest loaded module (``-P R``).
+        :type replace_mib_symbols_from_latest_module: bool
 
         """
         if args:

@@ -244,3 +244,51 @@ TEST_F(ThreadSafetyTest, ApplyFormattingOptionsCoversAllOidAndStringModes) {
       EXPECT_EQ(netsnmp_ds_get_int(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_OID_OUTPUT_FORMAT), 0);
    }
 }
+
+TEST_F(ThreadSafetyTest, MibParserOptionsReloadAndReset) {
+   netsnmp_thread_init("ezsnmp_mib_parser_test");
+
+   SessionMibParserOptions custom{};
+   custom.allow_underlines_in_mib_symbols = true;
+   custom.disallow_double_dash_to_terminate_comments = true;
+   custom.replace_mib_symbols_from_latest_module = true;
+
+   ensure_net_snmp_mib_parser_options(custom);
+   // Calling again with identical options should be a no-op.
+   ensure_net_snmp_mib_parser_options(custom);
+
+   EXPECT_NE(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL), 0);
+   EXPECT_NE(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_COMMENT_TERM), 0);
+   EXPECT_NE(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_REPLACE), 0);
+
+   // Restore defaults cleanly so subsequent tests see default MIB parsing.
+   SessionMibParserOptions defaults{};
+   ensure_net_snmp_mib_parser_options(defaults);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL), 0);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_COMMENT_TERM), 0);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_REPLACE), 0);
+
+   // Verify concurrent threads toggling MIB parser options serialize safely.
+   std::vector<std::thread> threads;
+   for (int i = 0; i < 4; ++i) {
+      threads.emplace_back([i]() {
+         SessionMibParserOptions opts{};
+         opts.allow_underlines_in_mib_symbols = (i % 2 == 0);
+         ensure_net_snmp_mib_parser_options(opts);
+      });
+   }
+   for (auto& t : threads) {
+      t.join();
+   }
+   ensure_net_snmp_mib_parser_options(defaults);
+
+   {
+      std::lock_guard<std::mutex> lock(g_netsnmp_mib_mutex);
+      reset_net_snmp_mib_parser_options();
+   }
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_PARSE_LABEL), 0);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_COMMENT_TERM), 0);
+   EXPECT_EQ(netsnmp_ds_get_boolean(NETSNMP_DS_LIBRARY_ID, NETSNMP_DS_LIB_MIB_REPLACE), 0);
+
+   netsnmp_thread_cleanup("ezsnmp_mib_parser_test");
+}
