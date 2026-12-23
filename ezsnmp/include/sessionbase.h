@@ -197,6 +197,17 @@ class SessionBase {
    explicit SessionBase(SessionOptions const& options = {});
 
    /**
+    * @brief Static factory method constructing a SessionBase from SessionOptions.
+    *
+    * Provided as a non-overloaded factory entry point so SWIG keyword-argument
+    * bindings remain 100% backwards-compatible.
+    *
+    * @param options Configuration options for the SNMP session.
+    * @return A newly constructed SessionBase instance.
+    */
+   static SessionBase from_options(SessionOptions const& options);
+
+   /**
     * @brief Destructor for SessionBase.
     */
    ~SessionBase();

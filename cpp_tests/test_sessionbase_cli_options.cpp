@@ -291,6 +291,23 @@ TEST_F(SessionBaseCliOptionsTest, NewCliOptionsConstructorAndArgs) {
    EXPECT_TRUE(has_pair("-P", "R"));
 }
 
+TEST_F(SessionBaseCliOptionsTest, FromOptionsStaticFactory) {
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.print_oids_numerically = true;
+   opts.allow_underlines_in_mib_symbols = true;
+
+   SessionBase session = SessionBase::from_options(opts);
+   EXPECT_EQ(session._get_hostname(), "localhost");
+   EXPECT_EQ(session._get_port_number(), "11161");
+   EXPECT_EQ(session._get_version(), "2c");
+   EXPECT_TRUE(session._get_print_oids_numerically());
+   EXPECT_TRUE(session._get_allow_underlines_in_mib_symbols());
+}
+
 TEST_F(SessionBaseCliOptionsTest, NewCliOptionsSetters) {
    SessionBase session(SessionOptions{"localhost", "161", "2c", "public"});
 
