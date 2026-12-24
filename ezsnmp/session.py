@@ -70,6 +70,78 @@ _STR_COERCE_FIELDS: frozenset[str] = frozenset(
     ("port_number", "retries", "timeout", "set_non_repeaters_to_num")
 )
 
+_OPTION_GROUPS: dict[str, frozenset[str]] = {
+    "connection": frozenset(
+        ("hostname", "port_number", "version", "retries", "timeout")
+    ),
+    "auth": frozenset(
+        (
+            "community",
+            "auth_protocol",
+            "auth_passphrase",
+            "security_engine_id",
+            "context_engine_id",
+            "security_level",
+            "context",
+            "security_username",
+            "privacy_protocol",
+            "privacy_passphrase",
+            "boots_time",
+        )
+    ),
+    "mib": frozenset(
+        (
+            "load_mibs",
+            "mib_directories",
+            "allow_underlines_in_mib_symbols",
+            "disallow_double_dash_to_terminate_comments",
+            "replace_mib_symbols_from_latest_module",
+        )
+    ),
+    "output": frozenset(
+        (
+            "print_enums_numerically",
+            "print_full_oids",
+            "print_oids_numerically",
+            "print_timeticks_numerically",
+            "print_hex_strings",
+            "print_only_last_symbolic_element_of_oid",
+            "print_mib_module_id_plus_last_element",
+            "print_oids_ucd_style",
+            "print_ascii_strings",
+            "print_leading_zero_for_hex",
+            "print_text_along_with_hex_strings",
+            "dont_break_oid_indexes_down",
+            "escape_quotes_in_string_indices",
+            "extended_index_format",
+            "dont_print_units",
+            "display_float_precision",
+        )
+    ),
+    "input_options": frozenset(
+        (
+            "do_regex_matching_for_mib_node",
+            "dont_apply_display_hints",
+            "dont_check_values_for_range",
+            "do_random_access_to_oid_labels",
+            "top_level_oids_must_have_dot_prefix",
+            "append_oid_suffix",
+            "prepend_oid_prefix",
+        )
+    ),
+    "app": frozenset(
+        (
+            "set_max_repeaters_to_num",
+            "set_non_repeaters_to_num",
+            "dont_check_returned_oids_are_increasing",
+            "include_given_oid_in_search_range",
+            "dont_include_given_oid",
+            "end_walk_at_oid",
+            "dont_fix_errors_and_retry",
+        )
+    ),
+}
+
 
 class Session(SessionBase):
     """
@@ -270,6 +342,76 @@ class Session(SessionBase):
         # Track the closed state for __del__ and multiple closes
         self._closed = False
         self.__set_max_repeaters_to_num = str(max_repeaters)
+
+    @classmethod
+    def from_options(
+        cls,
+        options: SessionOptions | dict[str, Any] | None = None,
+        *,
+        connection: dict[str, Any] | None = None,
+        auth: dict[str, Any] | None = None,
+        mib: dict[str, Any] | None = None,
+        output: dict[str, Any] | None = None,
+        input_options: dict[str, Any] | None = None,
+        app: dict[str, Any] | None = None,
+        **overrides: Any,
+    ) -> "Session":
+        """Construct a :class:`Session` from a :class:`SessionOptions` instance or grouped option dicts.
+
+        Allows organizing large option sets into logical groups (``connection``,
+        ``auth``, ``mib``, ``output``, ``input_options``, ``app``) or passing a
+        pre-configured :class:`SessionOptions` struct without breaking
+        ``Session(**kwargs)`` backwards compatibility.
+
+        :param options: Optional :class:`SessionOptions` struct or flat option ``dict``.
+        :param connection: Connection options (``hostname``, ``port_number``, ``version``, ``retries``, ``timeout``).
+        :param auth: Authentication options (``community``, SNMPv3 credentials/context/engine IDs).
+        :param mib: MIB loading and ``-P`` parser options.
+        :param output: ``-O`` output display formatting options.
+        :param input_options: ``-I`` input OID/value parsing options.
+        :param app: ``-C`` application-scoped options.
+        :param overrides: Optional keyword overrides applied on top of ``options`` / groups.
+        :return: A newly constructed :class:`Session`.
+        :raises TypeError: If ``options`` has an unsupported type or any group contains unknown/misplaced keys.
+        """
+        merged: dict[str, Any] = {}
+        if options is not None:
+            if isinstance(options, SessionOptions):
+                for name in _VALID_OPTION_NAMES:
+                    val = getattr(options, name)
+                    if name == "set_max_repeaters_to_num" and val == "":
+                        continue
+                    merged[name] = val
+            elif isinstance(options, dict):
+                merged.update(options)
+            else:
+                raise TypeError(
+                    "options must be a SessionOptions instance, dict, or None"
+                )
+
+        group_inputs = {
+            "connection": connection,
+            "auth": auth,
+            "mib": mib,
+            "output": output,
+            "input_options": input_options,
+            "app": app,
+        }
+        for group_name, group_dict in group_inputs.items():
+            if group_dict is None:
+                continue
+            if not isinstance(group_dict, dict):
+                raise TypeError(f"{group_name} must be a dict or None")
+            allowed = _OPTION_GROUPS[group_name]
+            for key, val in group_dict.items():
+                if key not in allowed:
+                    raise TypeError(
+                        f"Unexpected option '{key}' in '{group_name}' group"
+                    )
+                merged[key] = val
+
+        merged.update(overrides)
+        return cls(**merged)
 
     def __enter__(self):
         """Enter the context manager, returning the session object."""

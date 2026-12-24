@@ -159,3 +159,23 @@ MIB Parser Options (``-P MIBOPTS``)
    * - ``-P R``
      - replace MIB symbols from latest module
      - ``replace_mib_symbols_from_latest_module``
+
+Grouped Options API (``Session.from_options``)
+----------------------------------------------
+
+For sessions that configure many Net-SNMP options, :meth:`Session.from_options`
+accepts either a :class:`~ezsnmp.SessionOptions` struct or logical option
+groups (``connection``, ``auth``, ``mib``, ``output``, ``input_options``,
+``app``) while keeping ``Session(**kwargs)`` 100% backwards-compatible:
+
+.. code-block:: python
+
+   from ezsnmp import Session
+
+   with Session.from_options(
+       connection={"hostname": "localhost", "port_number": 11161, "version": 2},
+       auth={"community": "public"},
+       output={"print_oids_numerically": True, "dont_print_units": True},
+       app={"set_max_repeaters_to_num": 20},
+   ) as session:
+       results = session.get("sysDescr.0")

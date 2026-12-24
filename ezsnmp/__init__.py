@@ -44,4 +44,4 @@ from .netsnmp import (
     snmpusm,
     snmpwalk,
 )
-from .session import Session
+from .session import Session, SessionOptions

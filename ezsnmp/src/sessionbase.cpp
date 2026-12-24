@@ -257,6 +257,10 @@ SessionBase::SessionBase(SessionOptions const& options)
    init_session();
 }
 
+SessionBase SessionBase::from_options(SessionOptions const& options) {
+   return SessionBase(options);
+}
+
 void SessionBase::ensure_mib_parser_options() const {
    SessionMibParserOptions opts{};
    opts.allow_underlines_in_mib_symbols = m_allow_underlines_in_mib_symbols;
