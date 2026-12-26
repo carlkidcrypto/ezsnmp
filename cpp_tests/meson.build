@@ -75,6 +75,7 @@ snmptrap_src = join_paths(snmp_source_dir, 'snmptrap.cpp')
 snmpusm_src = join_paths(snmp_source_dir, 'snmpusm.cpp')
 encode_keychange_src = join_paths(snmp_source_dir, 'encode_keychange.cpp')
 snmpvacm_src = join_paths(snmp_source_dir, 'snmpvacm.cpp')
+snmpping_src = join_paths(snmp_source_dir, 'snmpping.cpp')
 snmpwalk_src = join_paths(snmp_source_dir, 'snmpwalk.cpp')
 
 common_shim_sources = [
@@ -121,6 +122,7 @@ ezsnmp_shared_objs = static_library(
         snmpusm_src,
         encode_keychange_src,
         snmpvacm_src,
+        snmpping_src,
         snmpwalk_src,
     ],
     include_directories: include_dirs,
@@ -356,6 +358,14 @@ test_snmpvacm = executable(
     dependencies: common_deps
 )
 
+test_snmpping = executable(
+    'test_snmpping',
+    ['test_snmpping.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpping_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps
+)
+
 test_snmpwalk = executable(
     'test_snmpwalk',
     ['test_snmpwalk.cpp'],
@@ -582,6 +592,7 @@ test('snmpusm_test', test_snmpusm, env: test_env, is_parallel: tests_is_parallel
 test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_is_parallel)
 test('encode_keychange_test', test_encode_keychange, env: test_env, is_parallel: tests_is_parallel)
 test('snmpvacm_test', test_snmpvacm, env: test_env, is_parallel: tests_is_parallel)
+test('snmpping_test', test_snmpping, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
 test('snmpwalk_shim_test', test_snmpwalk_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_null_shim_test', test_snmpwalk_null_shim, env: test_env, is_parallel: tests_is_parallel)

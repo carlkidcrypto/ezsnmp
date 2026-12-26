@@ -37,6 +37,7 @@ from .netsnmp import (
     snmpdf,
     snmpget,
     snmpgetnext,
+    snmpping,
     snmpset,
     snmpstatus,
     snmptable,
