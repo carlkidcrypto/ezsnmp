@@ -58,6 +58,32 @@ TEST(EncodeKeychangeTest, RejectsMissingOrInvalidArguments) {
                     {"-t", "sha1", "-E", "0x", "-O", "old_passphrase_1", "-N", "new_passphrase_2"},
                     "test_ek"),
                 ParseErrorBase);
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-E", "0xZZZZ", "-O", "old_passphrase_1", "-N",
+                                  "new_passphrase_2"},
+                                 "test_ek"),
+                ParseErrorBase);
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-O", "old_passphrase_1"}, "test_ek"),
+                ParseErrorBase);
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-N", "new_passphrase_2"}, "test_ek"),
+                ParseErrorBase);
+}
+
+TEST(EncodeKeychangeTest, SupportsSha2TransformVariantsAndFlags) {
+   struct AlgoExpectation {
+      char const *name;
+      size_t expected_hex_len;
+   };
+   AlgoExpectation const cases[] = {
+       {"sha", 80U}, {"sha224", 112U}, {"sha256", 128U}, {"sha384", 192U}, {"sha512", 256U},
+   };
+   for (auto const &c : cases) {
+      auto out = encode_keychange({"-t", c.name, "-P", "-E", "0x80001f888001020304", "-O",
+                                   "old_passphrase_1", "-N", "new_passphrase_2"},
+                                  "test_encode_keychange_variants");
+      ASSERT_EQ(out.size(), 1U) << "algo=" << c.name;
+      EXPECT_EQ(out[0].size(), c.expected_hex_len) << "algo=" << c.name;
+      EXPECT_TRUE(is_hex_string(out[0])) << "algo=" << c.name;
+   }
 }
 
 TEST(EncodeKeychangeTest, ConcurrentInvocationsAreThreadSafe) {

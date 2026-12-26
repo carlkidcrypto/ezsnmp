@@ -81,3 +81,55 @@ TEST(SnmpVacmTest, CreateAndDeleteViewAgainstLiveSnmpdOrPacketError) {
       GTEST_SKIP() << "Local snmpd not reachable on localhost:11161";
    }
 }
+
+TEST(SnmpVacmTest, ExercisesAllVacmCommandsAndOidBuilders) {
+   std::vector<std::vector<std::string>> const commands = {
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createView",
+        "ez_view_nomask", ".1.3.6.1.2.1"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createSec2Group", "3",
+        "ez_sec_user", "ez_sec_grp"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "deleteSec2Group", "3",
+        "ez_sec_user"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createAccess",
+        "ez_sec_grp", "3", "1", "1", "all", "none", "none"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createAccess",
+        "ez_sec_grp", "ctx", "3", "1", "2", "all", "none", "none"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "deleteAccess",
+        "ez_sec_grp", "3", "1"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "deleteAccess",
+        "ez_sec_grp", "ctx", "3", "1"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createAuth",
+        "ez_sec_grp", "3", "1", "read", "1", "all"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "createAuth",
+        "ez_sec_grp", "ctx", "3", "1", "read", "2", "all"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "deleteAuth",
+        "ez_sec_grp", "3", "1", "read"},
+       {"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161", "deleteAuth",
+        "ez_sec_grp", "ctx", "3", "1", "read"},
+   };
+
+   for (auto const &cmd : commands) {
+      try {
+         auto res = snmpvacm(cmd, "test_vacm_all");
+         EXPECT_EQ(res.size(), 1U);
+      } catch (PacketErrorBase const &e) {
+         EXPECT_NE(std::string(e.what()).find("Error in packet"), std::string::npos);
+      } catch (TimeoutErrorBase const &) {
+         GTEST_SKIP() << "Local snmpd not reachable on localhost:11161";
+      }
+   }
+}
+
+TEST(SnmpVacmTest, RejectsMissingArgsForEveryCommand) {
+   std::vector<std::vector<std::string>> const bad_cmds = {
+       {"-v", "2c", "-c", "public", "localhost:11161", "createSec2Group", "3"},
+       {"-v", "2c", "-c", "public", "localhost:11161", "deleteSec2Group", "3"},
+       {"-v", "2c", "-c", "public", "localhost:11161", "createAccess", "grp"},
+       {"-v", "2c", "-c", "public", "localhost:11161", "deleteAccess", "grp"},
+       {"-v", "2c", "-c", "public", "localhost:11161", "createAuth", "grp"},
+       {"-v", "2c", "-c", "public", "localhost:11161", "deleteAuth", "grp"},
+   };
+   for (auto const &cmd : bad_cmds) {
+      EXPECT_THROW(snmpvacm(cmd, "test_vacm_bad"), ParseErrorBase);
+   }
+}
