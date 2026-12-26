@@ -120,7 +120,7 @@ jobs:
       fail-fast: false
       matrix:
         distribution: ${{ fromJson(needs.set-matrix.outputs.distributions) }}
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_docker_publish.yml@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_docker_publish.yml@8253c5e0523d24977a78b9686525c50c2259d05c
     with:
       context: '.'
       dockerfile: docker/${{ matrix.distribution }}/Dockerfile
