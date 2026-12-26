@@ -1,6 +1,41 @@
-Last Updated: 2026-12-20 04:40:12 UTC
+Last Updated: 2026-12-24 08:37:06 UTC
 
 # Changelog
+
+<a name="v2026.12.23a0"></a>
+## [v2026.12.23a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.19...v2026.12.23a0) (2026-12-23)
+
+### Changes
+
+#### Code Refactoring
+- refactor(session): introduce SessionOptions struct and Python **kwargs ([#1738](https://github.com/carlkidcrypto/ezsnmp/issues/1738))
+
+#### Documentation Updates
+- docs(analysis): update integration test history and charts ([#1737](https://github.com/carlkidcrypto/ezsnmp/issues/1737))
+- docs(iter-5): update development.rst Docker PATH and sync documentation_guide.rst ([#1734](https://github.com/carlkidcrypto/ezsnmp/issues/1734))
+- docs(iter-4): fix cpp_tests RST underline warning and update python_tests README commands ([#1733](https://github.com/carlkidcrypto/ezsnmp/issues/1733))
+- docs(iter-3): complete migration_guide parameter mapping table and boots_time note ([#1732](https://github.com/carlkidcrypto/ezsnmp/issues/1732))
+- docs(iter-2): fix HOWTOAI.rst bullet list, SessionBase::get reference, and meson test flag ([#1731](https://github.com/carlkidcrypto/ezsnmp/issues/1731))
+- docs(iter-1): fix Session docstring MIB delimiters, Result attributes, and set oids type ([#1730](https://github.com/carlkidcrypto/ezsnmp/issues/1730))
+- docs(analysis): update integration test history and charts ([#1726](https://github.com/carlkidcrypto/ezsnmp/issues/1726))
+- docs: add versioned documentation for v2026.12.19 ([#1725](https://github.com/carlkidcrypto/ezsnmp/issues/1725))
+
+#### Features
+- feat(session): add Session.from_options() grouped options API and SessionBase::from_options() ([#1750](https://github.com/carlkidcrypto/ezsnmp/issues/1750))
+- feat(session): add -P MIB parser options with thread-safe reload ([#1749](https://github.com/carlkidcrypto/ezsnmp/issues/1749))
+- feat(session): add 24 Net-SNMP -O/-I/-C CLI options to SessionBase and Session ([#1484](https://github.com/carlkidcrypto/ezsnmp/issues/1484))
+- feat(netsnmp): add thread-safe -I input option guards, extended -O formatting, and Net-SNMP patches ([#1740](https://github.com/carlkidcrypto/ezsnmp/issues/1740))
+- feat(ci): POC compile-time AddressSanitizer (ASan) + UBSan support ([#1719](https://github.com/carlkidcrypto/ezsnmp/issues/1719)) ([#1720](https://github.com/carlkidcrypto/ezsnmp/issues/1720))
+
+#### Maintenance
+- chore(release): bump version to 2026.12.23a0 ([#1752](https://github.com/carlkidcrypto/ezsnmp/issues/1752))
+- chore(ci): bump carlkidcrypto/shared-workflows to 15a01813136d ([#1748](https://github.com/carlkidcrypto/ezsnmp/issues/1748))
+- chore: update Homebrew formula for v2026.12.19 ([#1727](https://github.com/carlkidcrypto/ezsnmp/issues/1727))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1724](https://github.com/carlkidcrypto/ezsnmp/issues/1724))
+
+---
 
 <a name="v2026.12.19"></a>
 ## [v2026.12.19](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.16b0...v2026.12.19) (2026-12-19)
