@@ -1,0 +1,1354 @@
+--- a/net-snmp-5.10/apps/snmpps.c
++++ b/net-snmp-5.10/apps/snmpps.cpp
+@@ -1,34 +1,11 @@
+ /*
+- * snmpps.c - display process table on a network entity via SNMP.
++ * snmpps.cpp - display process table on a network entity via SNMP.
+  *
++ * Portions of this file are subject to the following copyright(s). See
++ * Net-SNMP's COPYING file for more details and other copyrights that may apply.
++ * Copyright 1988, 1989, 1991, 1992 by Carnegie Mellon University.
+  */
+ 
+-/* Portions of this file are subject to the following copyright(s).  See
+- * the Net-SNMP's COPYING file for more details and other copyrights
+- * that may apply:
+- */
+-/***********************************************************************
+-        Copyright 1988, 1989, 1991, 1992 by Carnegie Mellon University
+-
+-                      All Rights Reserved
+-
+-Permission to use, copy, modify, and distribute this software and its 
+-documentation for any purpose and without fee is hereby granted, 
+-provided that the above copyright notice appear in all copies and that
+-both that copyright notice and this permission notice appear in 
+-supporting documentation, and that the name of CMU not be
+-used in advertising or publicity pertaining to distribution of the
+-software without specific, written prior permission.  
+-
+-CMU DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING
+-ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL
+-CMU BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR
+-ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
+-SOFTWARE.
+-******************************************************************/
+-
+ #include <net-snmp/net-snmp-config.h>
+ 
+ #ifdef HAVE_STDLIB_H
+@@ -42,987 +19,433 @@
+ #else
+ #include <strings.h>
+ #endif
+-#include <sys/types.h>
+-#ifdef HAVE_NETINET_IN_H
+-#include <netinet/in.h>
+-#endif
+-#include <stdio.h>
+ #include <ctype.h>
+-#ifdef TIME_WITH_SYS_TIME
+-# include <sys/time.h>
+-# include <time.h>
+-#else
+-# ifdef HAVE_SYS_TIME_H
+-#  include <sys/time.h>
+-# else
+-#  include <time.h>
+-# endif
+-#endif
+-#ifdef HAVE_SYS_SELECT_H
+-#include <sys/select.h>
+-#endif
+-#ifdef HAVE_NETDB_H
+-#include <netdb.h>
+-#endif
+-#ifdef HAVE_ARPA_INET_H
+-#include <arpa/inet.h>
+-#endif
+-#ifdef HAVE_NCURSES_CURSES_H
+-#include <ncurses/curses.h>
+-#elif defined(HAVE_CURSES_H)
+-#include <curses.h>
+-#endif
+-#include <signal.h>
+-
+ #include <net-snmp/net-snmp-includes.h>
++#include <stdio.h>
++#include <sys/types.h>
+ 
+-void
+-usage(void)
+-{
+-    fprintf(stderr, "Usage: snmpps [-Cp] [-Ca] [-C m | n | t] AGENT");
+-    snmp_parse_args_usage(stderr);
+-    fprintf(stderr, "\n\n");
+-    snmp_parse_args_descriptions(stderr);
+-    fprintf(stderr, "\nsnmpps options:\n");
+-    fprintf(stderr,
+-            "\t-Cp\tShow hrSWRunPath instead of hrSWRunName\n");
+-    fprintf(stderr,
+-            "\t-Ca\tShow hrSWRunParameters in addition to hrSWRunName/Path\n");
+-    fprintf(stderr,
+-            "\t-Ct\tSort processes according to CPU time used\n");
+-    fprintf(stderr,
+-            "\t-Cm\tSort processes according to memory usage\n");
+-    fprintf(stderr,
+-            "\t-Cn\tSort processes by PID number (default)\n");
+-}
+-
+-int   command_args = 0,
+-      command_path = 0;
+-int   topsort = 'c';
+-char *progname;
+-
+-static void
+-optProc(int argc, char *const *argv, int opt)
+-{
+-    switch (opt) {
+-    case 'C':
+-        while (*optarg) {
+-            switch (*optarg++) {
+-            case 'a':
+-                command_args = 1;
+-                break;
+-            case 'p':
+-                command_path = 1;
+-                break;
+-            case 'm':
+-                topsort = 'm';
+-                break;
+-            case 'n':
+-                topsort = 'n';
+-                break;
+-            case 't':
+-                topsort = 't';
+-                break;
+-
+-            default:
+-                fprintf(stderr,
+-                        "Unknown flag passed to -C: %c\n", optarg[-1]);
+-                exit(1);
+-            }
+-        }
+-    }
+-}
+-
+-struct hrSWRunTable {
+-    u_long  hrSWRunIndex;
+-    char   *hrSWRunName;
+-    char   *hrSWRunPath;
+-    char   *hrSWRunParameters;
+-    u_long  hrSWRunID;
+-    u_long  hrSWRunType;
+-    u_long  hrSWRunStatus;
+-    u_long  hrSWRunPerfMem;
+-    u_long  hrSWRunPerfCPU;
+-    u_long  hrSWRunPerfCPUInc;
++#include <algorithm>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include "exceptionsbase.h"
++#include "helpers.h"
++#include "snmpps.h"
++#include "thread_safety.h"
++
++namespace {
++
++struct SnmpPsOptState {
++   bool command_args = false;
++   bool command_path = false;
++   char topsort = 'n';
++   std::string opt_error;
+ };
+ 
+-struct cpuStats {
+-    u_long user;
+-    u_long nice;
+-    u_long system;
+-    u_long idle;
+-    u_long wait;
+-    u_long kernel;
+-    u_long intr;
+-    u_long softintr;
+-    u_long steal;
+-    u_long guest;
+-    u_long guestnice;
+-};
++// Protected by g_netsnmp_setup_mutex during ezsnmp_parse_args()
++SnmpPsOptState g_snmpps_opt;
+ 
+-struct memStats {
+-    u_long totalSwap;
+-    u_long availSwap;
+-    u_long totalReal;
+-    u_long availReal;
+-    u_long shared;
+-    u_long buffer;
+-    u_long cached;
++struct HrSWRunEntry {
++   unsigned long index = 0;
++   std::string name;
++   std::string path;
++   std::string parameters;
++   unsigned long type = 0;
++   unsigned long status = 0;
++   unsigned long perf_mem = 0;
++   unsigned long perf_cpu = 0;
+ };
+ 
+-struct laStats {
+-    u_long la1;
+-    u_long la5;
+-    u_long la15;
+-};
+-
+-
+-int
+-add(netsnmp_pdu *pdu, const char *mibnodename,
+-    oid * index, size_t indexlen)
+-{
+-    oid             base[MAX_OID_LEN];
++size_t add_null_oid(netsnmp_pdu *pdu, char const *mibnodename, oid const *index, size_t indexlen) {
++   oid base[MAX_OID_LEN] = {};
+     size_t          base_length = MAX_OID_LEN;
+ 
+-    memset(base, 0, MAX_OID_LEN * sizeof(oid));
+-
+     if (!snmp_parse_oid(mibnodename, base, &base_length)) {
+-        snmp_perror(mibnodename);
+-        fprintf(stderr, "couldn't find mib node %s, giving up\n",
+-                mibnodename);
+-#ifdef HAVE_CURSES_H
+-        endwin();
+-#endif
+-        exit(1);
++      throw UnknownObjectIDErrorBase("couldn't find mib node " + std::string(mibnodename) + "\n");
+     }
+ 
+-    if (base_length + indexlen > sizeof(base) / sizeof(base[0])) {
+-        fprintf(stderr, "internal error for %s, giving up\n", mibnodename);
+-        exit(1);
++   if (base_length + indexlen > MAX_OID_LEN) {
++      throw GenericErrorBase("internal error for " + std::string(mibnodename) + "\n");
+     }
+ 
+-    if (index && indexlen) {
++   if (index && indexlen > 0) {
+         memcpy(&(base[base_length]), index, indexlen * sizeof(oid));
+         base_length += indexlen;
+     }
+-    DEBUGMSGTL(("add", "created: "));
+-    DEBUGMSGOID(("add", base, base_length));
+-    DEBUGMSG(("add", "\n"));
+     snmp_add_null_var(pdu, base, base_length);
+-
+     return base_length;
+ }
+ 
+-netsnmp_variable_list *
+-collect_procs(netsnmp_session *ss, netsnmp_pdu *pdu,
+-        oid * base, size_t base_length)
+-{
+-    netsnmp_pdu    *response;
+-    int             running = 1;
+-    netsnmp_variable_list *saved = NULL, **vlpp = &saved;
+-    int             status;
++std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
++                                                    oid const *base,
++                                                    size_t base_length,
++                                                    std::string const &peername) {
++   std::vector<std::vector<oid>> suffixes;
++
++   std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GETNEXT));
++   if (!pdu) {
++      throw GenericErrorBase("snmpps: Failed to create GETNEXT PDU\n");
++   }
++   snmp_add_null_var(pdu.get(), base, base_length);
+ 
++   bool running = true;
+     while (running) {
+-        /*
+-         * gotta catch em all, gotta catch em all! 
+-         */
+-        status = snmp_synch_response(ss, pdu, &response);
++      netsnmp_pdu *raw_response = nullptr;
++      int const status = snmp_sess_synch_response(static_cast<struct session_list *>(ss),
++                                                  pdu.release(), &raw_response);
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response(raw_response);
++
++      if (status == STAT_TIMEOUT) {
++         throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
++      }
+         if (status != STAT_SUCCESS || !response) {
+-            snmp_sess_perror(progname, ss);
+-#ifdef HAVE_CURSES_H
+-            endwin();
+-#endif
+-            exit(1);
++         snmp_single_sess_perror_exception("snmpps", ss);
+         }
+         if (response->errstat != SNMP_ERR_NOERROR) {
+-            fprintf(stderr, "%s: Error in packet: %s\n", progname,
+-                    snmp_errstring(response->errstat));
+-#ifdef HAVE_CURSES_H
+-            endwin();
+-#endif
+-            exit(1);
++         throw PacketErrorBase(
++             "snmpps: Error in packet: " + std::string(snmp_errstring(response->errstat)) + "\n");
+         }
+-        if (snmp_oid_compare(response->variables->name,
+-                             SNMP_MIN(base_length,
+-                                      response->variables->name_length),
+-                             base, base_length) != 0)
+-            running = 0;
+-        else if (response->variables->type == SNMP_NOSUCHINSTANCE ||
+-                    response->variables->type == SNMP_NOSUCHOBJECT ||
+-                response->variables->type == SNMP_ENDOFMIBVIEW)
+-            running = 0;
+-        else {
+-            /*
+-             * get response 
+-             */
+-            *vlpp = response->variables;
+-            (*vlpp)->next_variable = NULL;      /* shouldn't be any, but just in case */
+ 
+-            /*
+-             * create the next request 
+-             */
+-            pdu = snmp_pdu_create(SNMP_MSG_GETNEXT);
+-            snmp_add_null_var(pdu, (*vlpp)->name, (*vlpp)->name_length);
+-
+-            /*
+-             * finish loop setup 
+-             */
+-            vlpp = &((*vlpp)->next_variable);
+-            response->variables = NULL; /* ahh, forget about it */
++      netsnmp_variable_list const *var = response->variables;
++      if (!var ||
++          snmp_oid_compare(var->name, std::min(base_length, var->name_length), base, base_length) !=
++              0 ||
++          var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
++          var->type == SNMP_ENDOFMIBVIEW) {
++         running = false;
++      } else {
++         if (var->name_length > base_length) {
++            suffixes.emplace_back(var->name + base_length, var->name + var->name_length);
+         }
+-        snmp_free_pdu(response);
++         pdu.reset(snmp_pdu_create(SNMP_MSG_GETNEXT));
++         if (!pdu) {
++            throw GenericErrorBase("snmpps: Failed to create next GETNEXT PDU\n");
+     }
+-    return saved;
++         snmp_add_null_var(pdu.get(), var->name, var->name_length);
+ }
+-
+-
+-int
+-collect_perf(netsnmp_session *ss, struct hrSWRunTable **fproc)
+-{
+-    netsnmp_pdu    *pdu;
+-    netsnmp_pdu    *response;
+-    netsnmp_variable_list *vlp;
+-    oid             base[MAX_OID_LEN];
+-    size_t          base_length;
+-    int status, count = 0;
+-    struct hrSWRunTable *procs = malloc(sizeof(struct hrSWRunTable));
+-
+-    pdu = snmp_pdu_create(SNMP_MSG_GETNEXT);
+-    base_length =
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunIndex", NULL, 0);
+-    memcpy(base, pdu->variables->name, base_length * sizeof(oid));
+-
+-    vlp = collect_procs(ss, pdu, base, base_length);
+-
+-    while (vlp) {
+-        size_t len;
+-        struct hrSWRunTable proc;
+-        netsnmp_variable_list *vlp2;
+-
+-        pdu = snmp_pdu_create(SNMP_MSG_GET);
+-
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunName",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunID",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunPath",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunParameters",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunType",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunStatus",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunPerfCPU",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSWRunPerfMem",
+-            &vlp->name[base_length], vlp->name_length - base_length);
+-
+-        response = NULL;
+-        status = snmp_synch_response(ss, pdu, &response);
+-        if (status != STAT_SUCCESS || !response) {
+-            snmp_sess_perror(progname, ss);
+-#ifdef HAVE_CURSES_H
+-            endwin();
+-#endif
+-            exit(1);
+         }
+-        if (response->errstat != SNMP_ERR_NOERROR) {
+-            vlp = vlp->next_variable;
+-            continue;
+-        }
+-
+-        memset(&proc, 0, sizeof(proc));
+-
+-        proc.hrSWRunIndex = vlp->name[base_length];
+ 
+-        vlp2 = response->variables;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        len = vlp2->val_len;
+-        proc.hrSWRunName = malloc(len+1);
+-        memcpy(proc.hrSWRunName, vlp2->val.string, len);
+-        proc.hrSWRunName[len] = '\0';
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        proc.hrSWRunID = *vlp2->val.integer;
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        len = vlp2->val_len;
+-        proc.hrSWRunPath = malloc(len+1);
+-        memcpy(proc.hrSWRunPath, vlp2->val.string, len);
+-        proc.hrSWRunPath[len] = '\0';
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        len = vlp2->val_len;
+-        proc.hrSWRunParameters = malloc(len+1);
+-        memcpy(proc.hrSWRunParameters, vlp2->val.string, len);
+-        proc.hrSWRunParameters[len] = '\0';
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        proc.hrSWRunType = *vlp2->val.integer;
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        proc.hrSWRunStatus = *vlp2->val.integer;
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        proc.hrSWRunPerfCPU = *vlp2->val.integer;
+-
+-        vlp2 = vlp2->next_variable;
+-        if (vlp2->type == SNMP_NOSUCHINSTANCE ||
+-            vlp2->type == SNMP_NOSUCHOBJECT) goto next;
+-        proc.hrSWRunPerfMem = *vlp2->val.integer;
+-
+-        count++;
+-        {
+-            struct hrSWRunTable *tmp_procs;
++   return suffixes;
++}
+ 
+-            tmp_procs = realloc(procs, count * sizeof(procs[0]));
+-            if (tmp_procs) {
+-                procs = tmp_procs;
+-                procs[count - 1] = proc;
++bool read_string_var(netsnmp_variable_list const *var, std::string &out) {
++   if (!var || var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
++       !var->val.string) {
++      return false;
+             }
++   out.assign(reinterpret_cast<char const *>(var->val.string), var->val_len);
++   return true;
+         }
+-        snmp_free_pdu(response);
+-        vlp2 = vlp;
+-        vlp = vlp->next_variable;
+-        free(vlp2);
+-        continue;
+ 
+-next:
+-        if (proc.hrSWRunName) free(proc.hrSWRunName);
+-        if (proc.hrSWRunPath) free(proc.hrSWRunPath);
+-        if (proc.hrSWRunParameters) free(proc.hrSWRunParameters);
+-        snmp_free_pdu(response);
+-        vlp2 = vlp;
+-        vlp = vlp->next_variable;
+-        free(vlp2);
++bool read_ulong_var(netsnmp_variable_list const *var, unsigned long &out) {
++   if (!var || var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
++       !var->val.integer) {
++      return false;
+     }
+-    *fproc = procs;
+-    return count;
++   out = static_cast<unsigned long>(*var->val.integer);
++   return true;
+ }
+ 
+-
+-void free_perf(struct hrSWRunTable *procs, int nproc)
+-{
+-    int i;
+-    for (i = 0; i < nproc; i++) {
+-        struct hrSWRunTable *proc = procs+i;
+-        if (proc->hrSWRunName) free(proc->hrSWRunName);
+-        if (proc->hrSWRunPath) free(proc->hrSWRunPath);
+-        if (proc->hrSWRunParameters) free(proc->hrSWRunParameters);
+-    }
+-    free(procs);
++std::vector<HrSWRunEntry> collect_processes(void *ss, std::string const &peername) {
++   oid base[MAX_OID_LEN] = {};
++   size_t base_length = MAX_OID_LEN;
++   if (!snmp_parse_oid("HOST-RESOURCES-MIB::hrSWRunIndex", base, &base_length)) {
++      throw UnknownObjectIDErrorBase("couldn't find mib node HOST-RESOURCES-MIB::hrSWRunIndex\n");
+ }
+ 
++   std::vector<std::vector<oid>> const suffixes =
++       collect_proc_suffixes(ss, base, base_length, peername);
+ 
+-int collect_cpu(netsnmp_session *ss, struct cpuStats *cpu)
+-{
+-    netsnmp_pdu    *pdu;
+-    netsnmp_pdu    *response;
+-    int status;
+-    int ret = 0;
+-
+-    pdu = snmp_pdu_create(SNMP_MSG_GET);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawUser.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawNice.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawSystem.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawIdle.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawWait.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawKernel.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawInterrupt.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawSoftIRQ.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawSteal.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawGuest.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:ssCpuRawGuestNice.0", NULL, 0);
+-
+-    status = snmp_synch_response(ss, pdu, &response);
+-    memset(cpu, 0, sizeof(*cpu));
+-    if (status != STAT_SUCCESS || !response ||
+-            response->errstat != SNMP_ERR_NOERROR) {
+-        goto out;
+-    }
+-    else {
+-        netsnmp_variable_list *vlp = response->variables;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->user = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->nice = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->system = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->idle = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->wait = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->kernel = *vlp->val.integer;
+-        vlp = vlp->next_variable;
++   std::vector<HrSWRunEntry> procs;
++   procs.reserve(suffixes.size());
+ 
+-        ret = 1;
++   for (auto const &suffix : suffixes) {
++      if (suffix.empty()) {
++         continue;
++      }
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GET));
++      if (!pdu) {
++         throw GenericErrorBase("snmpps: Failed to create GET PDU\n");
++      }
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunName", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunID", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunPath", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunParameters", suffix.data(),
++                   suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunType", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunStatus", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunPerfCPU", suffix.data(), suffix.size());
++      add_null_oid(pdu.get(), "HOST-RESOURCES-MIB::hrSWRunPerfMem", suffix.data(), suffix.size());
++
++      netsnmp_pdu *raw_response = nullptr;
++      int const status = snmp_sess_synch_response(static_cast<struct session_list *>(ss),
++                                                  pdu.release(), &raw_response);
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response(raw_response);
+ 
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->intr = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->softintr = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->steal = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->guest = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        cpu->guestnice = *vlp->val.integer;
++      if (status == STAT_TIMEOUT) {
++         throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
+     }
+-out:
+-    if (response) snmp_free_pdu(response);
+-    return ret;
++      if (status != STAT_SUCCESS || !response) {
++         snmp_single_sess_perror_exception("snmpps", ss);
++      }
++      if (response->errstat != SNMP_ERR_NOERROR) {
++         // Process may have exited between walk and GET; skip cleanly
++         continue;
+ }
+ 
++      HrSWRunEntry entry;
++      entry.index = static_cast<unsigned long>(suffix[0]);
+ 
+-int collect_mem(netsnmp_session *ss, struct memStats *mem)
+-{
+-    netsnmp_pdu    *pdu;
+-    netsnmp_pdu    *response;
+-    int status;
+-    int ret = 0;
+-
+-    pdu = snmp_pdu_create(SNMP_MSG_GET);
+-    add(pdu, "UCD-SNMP-MIB:memTotalSwap.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memAvailSwap.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memTotalReal.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memAvailReal.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memShared.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memBuffer.0", NULL, 0);
+-    add(pdu, "UCD-SNMP-MIB:memCached.0", NULL, 0);
+-
+-    status = snmp_synch_response(ss, pdu, &response);
+-    memset(mem, 0, sizeof(*mem));
+-    if (status != STAT_SUCCESS || !response ||
+-            response->errstat != SNMP_ERR_NOERROR) {
+-        goto out;
+-    }
+-    else {
+-        netsnmp_variable_list *vlp = response->variables;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->totalSwap = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->availSwap = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->totalReal = *vlp->val.integer;
+-        vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->availReal = *vlp->val.integer;
++      netsnmp_variable_list const *vlp = response->variables;
++      if (!read_string_var(vlp, entry.name)) {
++         continue;
++      }
+         vlp = vlp->next_variable;
+-
+-        ret = 1;
+-
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->shared = *vlp->val.integer;
++      // hrSWRunID is an OID; verify presence without requiring integer type
++      if (!vlp || vlp->type == SNMP_NOSUCHINSTANCE || vlp->type == SNMP_NOSUCHOBJECT) {
++         continue;
++      }
+         vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->buffer = *vlp->val.integer;
++      if (!read_string_var(vlp, entry.path)) {
++         continue;
++      }
+         vlp = vlp->next_variable;
+-        if (vlp->type == SNMP_NOSUCHOBJECT) goto out;
+-        mem->cached = *vlp->val.integer;
++      if (!read_string_var(vlp, entry.parameters)) {
++         continue;
+     }
+-out:
+-    if (response) snmp_free_pdu(response);
+-    return ret;
++      vlp = vlp->next_variable;
++      if (!read_ulong_var(vlp, entry.type)) {
++         continue;
+ }
+-
+-
+-char *format_centisec(char *buf, size_t len, unsigned long csec)
+-{
+-    long sec, min, hour, day;
+-
+-    day = csec / 100 / 3600 / 24;
+-    csec -= day * 100 * 3600 * 24;
+-    hour = csec / 100 / 3600;
+-    csec -= hour * 100 * 3600;
+-    min = csec / 100 / 60;
+-    csec -= min * 100 * 60;
+-    sec = csec / 100;
+-    csec -= sec * 100;
+-
+-    if (day)
+-        snprintf(buf, len, "%ldd%02ld:%02ld:%02ld.%02lu", day, hour, min, sec, csec);
+-    else if (hour)
+-        snprintf(buf, len, "%ld:%02ld:%02ld.%02lu", hour, min, sec, csec);
+-    else if (min)
+-        snprintf(buf, len, "%ld:%02ld.%02lu", min, sec, csec);
+-    else
+-        snprintf(buf, len, "%ld.%02lu", sec, csec);
+-    return buf;
++      vlp = vlp->next_variable;
++      if (!read_ulong_var(vlp, entry.status)) {
++         continue;
+ }
+-
+-
+-char *format_sec(char *buf, size_t len, unsigned long csec)
+-{
+-    long sec, min, hour, day;
+-
+-    day = csec / 100 / 3600 / 24;
+-    csec -= day * 100 * 3600 * 24;
+-    hour = csec / 100 / 3600;
+-    csec -= hour * 100 * 3600;
+-    min = csec / 100 / 60;
+-    csec -= min * 100 * 60;
+-    sec = csec / 100;
+-    csec -= sec * 100;
+-
+-    if (day)
+-        snprintf(buf, len, "%ldd%02ld:%02ld:%02ld", day, hour, min, sec);
+-    else if (hour)
+-        snprintf(buf, len, "%ld:%02ld:%02ld.%02lu", hour, min, sec, csec);
+-    else if (min)
+-        snprintf(buf, len, "%ld:%02ld.%02lu", min, sec, csec);
+-    else
+-        snprintf(buf, len, "%ld.%02lu", sec, csec);
+-    return buf;
++      vlp = vlp->next_variable;
++      if (!read_ulong_var(vlp, entry.perf_cpu)) {
++         continue;
+ }
+-
+-
+-char *format_humanmem(char *buf, size_t len, unsigned long mem)
+-{
+-    if (mem >= 1024*1024)
+-        snprintf(buf, len, "%4.2fGB", (float)mem/(1024*1024));
+-    else if (mem >= 1024)
+-        snprintf(buf, len, "%4.2fMB", (float)mem/1024);
+-    else
+-        snprintf(buf, len, "%4.2fkB", (float)mem);
+-    return buf;
++      vlp = vlp->next_variable;
++      if (!read_ulong_var(vlp, entry.perf_mem)) {
++         continue;
+ }
+ 
+-
+-int cpucomp(const void *v1, const void *v2)
+-{
+-    const struct hrSWRunTable *p1 = v1, *p2 = v2;
+-    return p2->hrSWRunPerfCPUInc - p1->hrSWRunPerfCPUInc;
++      procs.push_back(std::move(entry));
+ }
+ 
+-
+-int memcomp(const void *v1, const void *v2)
+-{
+-    const struct hrSWRunTable *p1 = v1, *p2 = v2;
+-    return p2->hrSWRunPerfMem - p1->hrSWRunPerfMem;
++   return procs;
+ }
+ 
+-
+-int totcomp(const void *v1, const void *v2)
+-{
+-    const struct hrSWRunTable *p1 = v1, *p2 = v2;
+-    return p2->hrSWRunPerfCPU - p1->hrSWRunPerfCPU;
++std::string format_centisec(unsigned long csec) {
++   unsigned long const day = csec / 100UL / 3600UL / 24UL;
++   csec -= day * 100UL * 3600UL * 24UL;
++   unsigned long const hour = csec / 100UL / 3600UL;
++   csec -= hour * 100UL * 3600UL;
++   unsigned long const min = csec / 100UL / 60UL;
++   csec -= min * 100UL * 60UL;
++   unsigned long const sec = csec / 100UL;
++   csec -= sec * 100UL;
++
++   char buf[32] = {};
++   if (day > 0) {
++      snprintf(buf, sizeof(buf), "%lud%02lu:%02lu:%02lu.%02lu", day, hour, min, sec, csec);
++   } else if (hour > 0) {
++      snprintf(buf, sizeof(buf), "%lu:%02lu:%02lu.%02lu", hour, min, sec, csec);
++   } else if (min > 0) {
++      snprintf(buf, sizeof(buf), "%lu:%02lu.%02lu", min, sec, csec);
++   } else {
++      snprintf(buf, sizeof(buf), "%lu.%02lu", sec, csec);
++   }
++   return std::string(buf);
++}
++
++std::string format_humanmem(unsigned long mem) {
++   char buf[32] = {};
++   if (mem >= 1024UL * 1024UL) {
++      snprintf(buf, sizeof(buf), "%4.2fGB", static_cast<double>(mem) / (1024.0 * 1024.0));
++   } else if (mem >= 1024UL) {
++      snprintf(buf, sizeof(buf), "%4.2fMB", static_cast<double>(mem) / 1024.0);
++   } else {
++      snprintf(buf, sizeof(buf), "%4.2fkB", static_cast<double>(mem));
++   }
++   return std::string(buf);
++}
++
++char const *run_type_label(unsigned long run_type) {
++   switch (run_type) {
++      case 1:
++         return "Unkn";
++      case 2:
++         return "Os";
++      case 3:
++         return "Drvr";
++      case 4:
++         return "Appl";
++      default:
++         return "?";
+ }
+-
+-
+-int pidcomp(const void *v1, const void *v2)
+-{
+-    const struct hrSWRunTable *p1 = v1, *p2 = v2;
+-    return p1->hrSWRunIndex - p2->hrSWRunIndex;
+ }
+ 
+-
+-int
+-snmpps(int argc, char *argv[])
+-{
+-    netsnmp_session session, *ss;
+-    int             arg;
+-    struct hrSWRunTable *procs;
+-    int             count, pinx = 0;
+-
+-    /*
+-     * get the common command line arguments 
+-     */
+-    switch (arg = snmp_parse_args(argc, argv, &session, "C:", optProc)) {
+-    case NETSNMP_PARSE_ARGS_ERROR:
+-        exit(1);
+-    case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+-        exit(0);
+-    case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+-        usage();
+-        exit(1);
++char const *run_status_label(unsigned long run_status) {
++   switch (run_status) {
++      case 1:
++         return "Run";
++      case 2:
++         return "Wait";
++      case 3:
++         return "Event";
++      case 4:
++         return "Inval";
+     default:
+-        break;
++         return "?";
+     }
+-
+-    if (arg != argc) {
+-        fprintf(stderr, "snmpps: extra argument: %s\n", argv[arg]);
+-        exit(1);
+     }
+ 
+-    SOCK_STARTUP;
++} // namespace
+ 
+-    /*
+-     * Open an SNMP session.
+-     */
+-    ss = snmp_open(&session);
+-    if (ss == NULL) {
+-        /*
+-         * diagnose snmp_open errors with the input netsnmp_session pointer 
+-         */
+-        snmp_sess_perror("snmpps", &session);
+-        SOCK_CLEANUP;
+-        exit(1);
+-    }
+-
+-    count = collect_perf(ss, &procs);
+-    if (count == 0) {
+-        fprintf(stderr, "snmpps: no processes found\n");
+-        exit(1);
+-    }
+-
+-    switch (topsort) {
+-    case 'm':
+-        qsort(procs, count, sizeof(procs[0]), memcomp);
++void snmpps_usage(void) {
++   fprintf(stderr, "Usage: snmpps [-Cp] [-Ca] [-C m | n | t] AGENT");
++   snmp_parse_args_usage(stderr);
++   fprintf(stderr, "\n\n");
++   snmp_parse_args_descriptions(stderr);
++   fprintf(stderr, "\nsnmpps options:\n");
++   fprintf(stderr, "\t-Cp\tShow hrSWRunPath instead of hrSWRunName\n");
++   fprintf(stderr, "\t-Ca\tShow hrSWRunParameters in addition to hrSWRunName/Path\n");
++   fprintf(stderr, "\t-Ct\tSort processes according to CPU time used\n");
++   fprintf(stderr, "\t-Cm\tSort processes according to memory usage\n");
++   fprintf(stderr, "\t-Cn\tSort processes by PID number (default)\n");
++}
++
++void snmpps_optProc(int argc, char *const *argv, int opt) {
++   (void)argc;
++   (void)argv;
++   if (opt != 'C' || !optarg) {
++      return;
++   }
++   char const *cursor = optarg;
++   while (*cursor) {
++      char const flag = *cursor++;
++      switch (flag) {
++         case 'a':
++            g_snmpps_opt.command_args = true;
+         break;
++         case 'p':
++            g_snmpps_opt.command_path = true;
++            break;
++         case 'm':
++         case 'n':
+     case 't':
+-        qsort(procs, count, sizeof(procs[0]), totcomp);
++            g_snmpps_opt.topsort = flag;
+         break;
++         default:
++            g_snmpps_opt.opt_error = "Unknown flag passed to -C: " + std::string(1, flag) + "\n";
++            return;
+     }
+-
+-    printf("%7s %4s %6s %10s %11s %-10s\n",
+-        "Index", "Type", "Status", "Memory", "CPU", "Command");
+-
+-    while (pinx < count) {
+-        struct hrSWRunTable *proc = procs+pinx;
+-        const char *hr_status, *hr_type;
+-        char b1[15], b2[20];
+-
+-        switch (proc->hrSWRunType) {
+-        case 1: hr_type = "Unkn"; break;
+-        case 2: hr_type = "Os"; break;
+-        case 3: hr_type = "Drvr"; break;
+-        case 4: hr_type = "Appl"; break;
+-        default: hr_type = "?"; break;
+         }
+-
+-        switch (proc->hrSWRunStatus) {
+-        case 1: hr_status = "Run"; break;
+-        case 2: hr_status = "Wait"; break;
+-        case 3: hr_status = "Event"; break;
+-        case 4: hr_status = "Inval"; break;
+-        default: hr_status = "?"; break;
+         }
+ 
+-        printf("%7lu %4s %6s %10s %11.11s %s %s\n",
+-               proc->hrSWRunIndex,
+-               hr_type,
+-               hr_status,
+-               format_humanmem(b1, sizeof b1, proc->hrSWRunPerfMem),
+-               format_centisec(b2, sizeof b2, proc->hrSWRunPerfCPU),
+-               command_path && proc->hrSWRunPath[0] ? proc->hrSWRunPath : proc->hrSWRunName,
+-               command_args ? proc->hrSWRunParameters : "");
+-
+-        pinx++;
+-    }
++std::vector<std::string> snmpps(std::vector<std::string> const &args,
++                                std::string const &init_app_name) {
++   int argc = 0;
++   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
+ 
+-    free_perf(procs, count);
+-    snmp_close(ss);
+-    netsnmp_cleanup_session(&session);
+-    SOCK_CLEANUP;
+-    return 0;
+-}
++   netsnmp_session session{};
++   SnmpSessionCleanupGuard session_cleanup_guard(&session);
+ 
++   netsnmp_thread_init(init_app_name);
++   SOCK_STARTUP;
++   SockCleanupGuard sock_cleanup_guard;
+ 
+-#ifdef HAVE_CURSES_H
+-static void endtop(int sig)
+-{
+-    endwin();
+-    exit(1);
++   int arg = 0;
++   bool command_args = false;
++   bool command_path = false;
++   char topsort = 'n';
++   std::string opt_error;
++   std::string parse_stderr;
++   {
++      std::lock_guard<std::mutex> lock(g_netsnmp_setup_mutex);
++      g_snmpps_opt = SnmpPsOptState{};
++      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpps_optProc, parse_stderr);
++      command_args = g_snmpps_opt.command_args;
++      command_path = g_snmpps_opt.command_path;
++      topsort = g_snmpps_opt.topsort;
++      opt_error = std::move(g_snmpps_opt.opt_error);
++      g_snmpps_opt.opt_error.clear();
+ }
+ 
++   if (!opt_error.empty()) {
++      throw ParseErrorBase(opt_error);
++   }
+ 
+-int snmptop(int argc, char **argv)
+-{
+-    netsnmp_session session, *ss;
+-    int             arg;
+-    struct hrSWRunTable *oproc;
+-    int             ocount = 0;
+-    int             show_idle = 1;
+-    int             show_os = 1;
+-    char            ch;
+-    struct cpuStats oldCpu;
+-    struct memStats mem;
+-    int             has_cpu, has_mem; 
+-
+-    /*
+-     * get the common command line arguments 
+-     */
+-    switch (arg = snmp_parse_args(argc, argv, &session, "C:", optProc)) {
++   switch (arg) {
+     case NETSNMP_PARSE_ARGS_ERROR:
+-        exit(1);
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR\n" : parse_stderr);
+     case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+-        exit(0);
++         return {};
+     case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+-        usage();
+-        exit(1);
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR_USAGE\n"
++                                                   : parse_stderr);
+     default:
+         break;
+     }
+ 
+     if (arg != argc) {
+-        fprintf(stderr, "snmptop: extra argument: %s\n", argv[arg]);
+-        exit(1);
++      throw ParseErrorBase("snmpps: extra argument: " + std::string(argv[arg]) + "\n");
+     }
+ 
+-    SOCK_STARTUP;
++   std::string const peername = session.peername ? std::string(session.peername) : std::string("");
+ 
+-    /*
+-     * Open an SNMP session.
+-     */
+-    ss = snmp_open(&session);
+-    if (ss == NULL) {
+-        /*
+-         * diagnose snmp_open errors with the input netsnmp_session pointer 
+-         */
+-        snmp_sess_perror("snmptop", &session);
+-        SOCK_CLEANUP;
+-        exit(1);
+-    }
+-
+-    ocount = collect_perf(ss, &oproc);
+-    if (ocount == 0) {
+-        fprintf(stderr, "snmptop: no processes found\n");
+-        exit(1);
+-    }
+-
+-    collect_cpu(ss, &oldCpu);
+-
+-    signal(SIGINT, endtop);
+-    initscr();
+-    cbreak();
+-    noecho();
+-    nonl();
+-    halfdelay(50);
+-
+-    while ((ch = getch()) != 'q') {
+-        int ncount;
+-        struct hrSWRunTable *nproc;
+-        int oinx = 0, ninx = 0, line = 0;
+-        netsnmp_pdu    *pdu;
+-        netsnmp_pdu    *response = NULL;
+-        int status;
+-        time_t clock;
+-        struct tm *ptm;
+-        char uptime[40];
+-        char timestr[40];
+-        char b1[15], b2[15], b3[15], b4[15];
+-        struct cpuStats newCpu;
+-
+-        if (ch == 'c' || ch == 'm' || ch == 'n' || ch == 't') topsort = ch;
+-        if (ch == 'i') show_idle = !show_idle;
+-        if (ch == 'o') show_os = !show_os;
+-        if (ch == 'a') command_args = !command_args;
+-        if (ch == 'p') command_path = !command_path;
+-
+-        ncount = collect_perf(ss, &nproc);
+-
+-        while (oinx < ocount && ninx < ncount) {
+-            if (oproc[oinx].hrSWRunIndex == nproc[ninx].hrSWRunIndex) {
+-                nproc[ninx].hrSWRunPerfCPUInc = nproc[ninx].hrSWRunPerfCPU-oproc[oinx].hrSWRunPerfCPU;
+-                ninx++;
+-                oinx++;
+-            }
+-            else if (nproc[oinx].hrSWRunIndex < oproc[ninx].hrSWRunIndex)
+-                oinx++;
+-            else {
+-                nproc[ninx].hrSWRunPerfCPUInc = nproc[ninx].hrSWRunPerfCPU;
+-                ninx++;
+-            }
+-        }
+-        while (ninx < ncount) {
+-            nproc[ninx].hrSWRunPerfCPUInc = nproc[ninx].hrSWRunPerfCPU;
+-            ninx++;
+-        }
+-
+-        switch (topsort) {
+-        case 'c':
+-            qsort(nproc, ncount, sizeof(nproc[0]), cpucomp);
+-            break;
+-        case 'm':
+-            qsort(nproc, ncount, sizeof(nproc[0]), memcomp);
+-            break;
+-        case 't':
+-            qsort(nproc, ncount, sizeof(nproc[0]), totcomp);
+-            break;
++   std::unique_ptr<void, SnmpSingleSessionCloser> ss(snmp_sess_open(&session));
++   if (!ss) {
++      snmp_sess_perror_exception("snmpps", &session);
+         }
+ 
+-        has_cpu = collect_cpu(ss, &newCpu);
+-        has_mem = collect_mem(ss, &mem);
++   std::vector<HrSWRunEntry> procs = collect_processes(ss.get(), peername);
++   if (procs.empty()) {
++      throw GenericErrorBase("snmpps: no processes found\n");
++   }
+ 
+-        pdu = snmp_pdu_create(SNMP_MSG_GET);
+-        add(pdu, "HOST-RESOURCES-MIB:hrSystemUptime.0", NULL, 0);
+-        status = snmp_synch_response(ss, pdu, &response);
+-        if (status != STAT_SUCCESS || !response ||
+-                response->errstat != SNMP_ERR_NOERROR) {
+-            uptime[0] = '\0';
+-        }
+-        else {
+-            netsnmp_variable_list *vlp = response->variables;
+-            if (vlp->type == SNMP_NOSUCHINSTANCE) abort();
+-            uptime_string_n(*vlp->val.integer, uptime, sizeof(uptime));
+-        }
+-        snmp_free_pdu(response);
+-
+-        clock = time(NULL);
+-        ptm = localtime(&clock);
+-        if (ptm)
+-            strftime(timestr, sizeof(timestr), "%H:%M:%S", ptm);
+-        else
+-            snprintf(timestr, sizeof(timestr), "(unknown)");
+-
+-        clear();
+-        move(0, 0);
+-        printw("%s %s%s", session.peername, uptime[0] ? "up " : "", uptime);
+-        move(0, COLS-strlen(timestr)-1);
+-        printw("%s", timestr);
+-        if (has_cpu) {
+-            struct cpuStats deltaCpu;
+-            u_long sumCpu;
+-
+-            deltaCpu.user = newCpu.user - oldCpu.user;
+-            deltaCpu.nice = newCpu.nice - oldCpu.nice;
+-            deltaCpu.system = newCpu.system - oldCpu.system;
+-            deltaCpu.idle = newCpu.idle - oldCpu.idle;
+-            deltaCpu.wait = newCpu.wait - oldCpu.wait;
+-            deltaCpu.kernel = newCpu.kernel - oldCpu.kernel;
+-            deltaCpu.intr = newCpu.intr - oldCpu.intr;
+-            deltaCpu.softintr = newCpu.softintr - oldCpu.softintr;
+-            deltaCpu.steal = newCpu.steal - oldCpu.steal;
+-            deltaCpu.guest = newCpu.guest - oldCpu.guest;
+-            deltaCpu.guestnice = newCpu.guestnice - oldCpu.guestnice;
+-            oldCpu = newCpu;
+-            sumCpu = deltaCpu.user + deltaCpu.nice
+-                + deltaCpu.system + deltaCpu.idle
+-                + deltaCpu.wait + deltaCpu.kernel + deltaCpu.steal
+-                + deltaCpu.intr + deltaCpu.softintr
+-                + deltaCpu.guest + deltaCpu.guestnice;
+-
+-            printw("\nCPU%%: %4.1fUs %4.1fSy %4.1fId %3.1fWa %3.1fNi %3.1fKe %3.1fHi %3.1fSi %3.1fSt %3.1fGu %3.1fGN",
+-                (float)deltaCpu.user*100/sumCpu,
+-                (float)deltaCpu.system*100/sumCpu,
+-                (float)deltaCpu.idle*100/sumCpu,
+-                (float)deltaCpu.wait*100/sumCpu,
+-                (float)deltaCpu.nice*100/sumCpu,
+-                (float)deltaCpu.kernel*100/sumCpu,
+-                (float)deltaCpu.intr*100/sumCpu,
+-                (float)deltaCpu.softintr*100/sumCpu,
+-                (float)deltaCpu.steal*100/sumCpu,
+-                (float)deltaCpu.guest*100/sumCpu,
+-                (float)deltaCpu.guestnice*100/sumCpu);
+-            line++;
+-        }
+-
+-        if (has_mem) {
+-            printw("\nMem:  %10s Total %10s Used %10s Free %10s Buffer",
+-                format_humanmem(b1, sizeof b1, mem.totalReal),
+-                format_humanmem(b2, sizeof b2, mem.totalReal-mem.availReal),
+-                format_humanmem(b3, sizeof b3, mem.availReal),
+-                format_humanmem(b4, sizeof b4, mem.buffer));
+-            line++;
+-            printw("\nSwap: %10s Total %10s Used %10s Free %10s Cached",
+-                format_humanmem(b1, sizeof b1, mem.totalSwap),
+-                format_humanmem(b2, sizeof b2, mem.totalSwap-mem.availSwap),
+-                format_humanmem(b3, sizeof b3, mem.availSwap),
+-                format_humanmem(b4, sizeof b4, mem.cached));
+-            line++;
+-        }
+-
+-        printw("\n%7s %4s %6s %10s %11s %5s %-10s",
+-            "Index", "Type", "Status", "Memory", "Total CPU", "%CPU", "Command");
+-        line++;
+-        ninx = 0;
+-        while (line < LINES && ninx < ncount) {
+-            struct hrSWRunTable *proc = nproc+ninx;
+-            const char *hr_status, *hr_type;
++   if (topsort == 'm') {
++      std::sort(procs.begin(), procs.end(), [](HrSWRunEntry const &a, HrSWRunEntry const &b) {
++         return a.perf_mem > b.perf_mem;
++      });
++   } else if (topsort == 't') {
++      std::sort(procs.begin(), procs.end(), [](HrSWRunEntry const &a, HrSWRunEntry const &b) {
++         return a.perf_cpu > b.perf_cpu;
++      });
++   } else {
++      std::sort(procs.begin(), procs.end(),
++                [](HrSWRunEntry const &a, HrSWRunEntry const &b) { return a.index < b.index; });
++   }
+ 
+-            ninx++;
+-            if (proc->hrSWRunPerfCPUInc == 0 && !show_idle)
+-                continue;
+-            if (proc->hrSWRunType != 4 && !show_os)
+-                continue;
++   std::vector<std::string> output;
++   output.reserve(procs.size() + 1);
++
++   char header_buf[128] = {};
++   snprintf(header_buf, sizeof(header_buf), "%7s %4s %6s %10s %11s %-10s", "Index", "Type",
++            "Status", "Memory", "CPU", "Command");
++   output.emplace_back(header_buf);
+ 
+-            line++;
++   for (auto const &proc : procs) {
++      std::string const mem_str = format_humanmem(proc.perf_mem);
++      std::string const cpu_str = format_centisec(proc.perf_cpu);
++      std::string const &cmd_str = (command_path && !proc.path.empty()) ? proc.path : proc.name;
++      std::string const &params_str = command_args ? proc.parameters : std::string("");
+ 
+-            switch (proc->hrSWRunType) {
+-            case 1: hr_type = "Unkn"; break;
+-            case 2: hr_type = "Os"; break;
+-            case 3: hr_type = "Drvr"; break;
+-            case 4: hr_type = "Appl"; break;
+-            default: hr_type = "?"; break;
+-            }
+-
+-            switch (proc->hrSWRunStatus) {
+-            case 1: hr_status = "Run"; break;
+-            case 2: hr_status = "Wait"; break;
+-            case 3: hr_status = "Event"; break;
+-            case 4: hr_status = "Inval"; break;
+-            default: hr_status = "?"; break;
+-            }
+-
+-            printw("\n%7lu %4s %6s %10s %11s %5.1f %s %s",
+-                   proc->hrSWRunIndex,
+-                   hr_type,
+-                   hr_status,
+-                   format_humanmem(b1, sizeof b1, proc->hrSWRunPerfMem),
+-                   format_sec(b2,sizeof b2, proc->hrSWRunPerfCPU),
+-                   (float)proc->hrSWRunPerfCPUInc/5,
+-                   command_path && proc->hrSWRunPath[0] ? proc->hrSWRunPath : proc->hrSWRunName,
+-                   command_args ? proc->hrSWRunParameters : "");
+-        }
+-        refresh();
+-
+-        qsort(nproc, ncount, sizeof(nproc[0]), pidcomp);
+-        free_perf(oproc, ocount);
+-        oproc = nproc;
+-        ocount = ncount;
+-    }
+-    endwin();
+-
+-    free_perf(oproc, ocount);
+-    snmp_close(ss);
+-    netsnmp_cleanup_session(&session);
+-    SOCK_CLEANUP;
+-    return 0;
++      char prefix_buf[128] = {};
++      snprintf(prefix_buf, sizeof(prefix_buf), "%7lu %4s %6s %10s %11.11s ", proc.index,
++               run_type_label(proc.type), run_status_label(proc.status), mem_str.c_str(),
++               cpu_str.c_str());
++
++      std::string line = std::string(prefix_buf) + cmd_str;
++      if (!params_str.empty()) {
++         line += " " + params_str;
+ }
+-#else
+-int snmptop(int argc, char **argv)
+-{
+-    fprintf(stderr, "%s: curses not detected during configure\n", progname);
+-    return 1;
++      output.push_back(std::move(line));
+ }
+-#endif
+-
+ 
+-int main(int argc, char **argv)
+-{
+-    progname = strrchr(argv[0], '/');
+-    if (progname) progname++;
+-    else progname = argv[0];
+-    if (strncmp(progname, "lt-", 3) == 0) progname += 3;
+-
+-    if (strcmp(progname, "snmpps") == 0) return snmpps(argc, argv);
+-    if (strcmp(progname, "snmptop") == 0) return snmptop(argc, argv);
+-    fprintf(stderr, "%s: unknown program name\n", progname);
+-    exit(1);
++   return output;
+ }
