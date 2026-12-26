@@ -252,6 +252,7 @@ jobs:
                  rm -drf build/ ezsnmp.egg-info/
                  mv ezsnmp _ezsnmp
                  curl --proto '=https' --proto-redir '=https' -fsSL \
+                   --retry 5 --retry-delay 2 --retry-all-errors \
                    https://raw.githubusercontent.com/python/cpython/main/Misc/valgrind-python.supp \
                    -o valgrind-python.supp;
                  VALGRIND=(
