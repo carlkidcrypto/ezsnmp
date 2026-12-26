@@ -15,6 +15,7 @@
 // default std_vector.i typemaps do not override them.
 EZSNMP_FAST_VECTOR_TYPEMAPS
 
+%include "encode_keychange.i"
 %include "snmpbulkget.i"
 %include "snmpbulkwalk.i"
 %include "snmpdf.i"
@@ -26,4 +27,5 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %include "snmptranslate.i"
 %include "snmptrap.i"
 %include "snmpusm.i"
+%include "snmpvacm.i"
 %include "snmpwalk.i"
