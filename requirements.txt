@@ -1,6 +1,6 @@
 black==26.12.0
 tomli==2.5.0
-urllib3==2.8.0
+urllib3==2.8.1
 build==1.6.1
 cibuildwheel[uv]==4.4.0
 yamllint==1.38.0
