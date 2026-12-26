@@ -24,7 +24,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_wheel_integration.yml@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_wheel_integration.yml@8253c5e0523d24977a78b9686525c50c2259d05c
     with:
       package-name: 'ezsnmp'
       target: 'pypi'
