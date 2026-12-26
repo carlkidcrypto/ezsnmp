@@ -1,0 +1,83 @@
+#include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
+
+#include "exceptionsbase.h"
+#include "snmpvacm.h"
+
+TEST(SnmpVacmTest, RejectsInvalidArgumentsAndUnknownCommands) {
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161"}, "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(
+       snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "unknownCmd"}, "test_vacm"),
+       ParseErrorBase);
+   EXPECT_THROW(
+       snmpvacm({"-v", "2c", "-c", "public", "-Cx", "localhost:11161", "createView", "v", ".1.3"},
+                "test_vacm"),
+       ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createView", "onlyone"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "deleteView", "onlyone"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createView", "v",
+                          ".1.3.6.1", "nothex"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createSec2Group", "abc",
+                          "sec", "grp"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(
+       snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "deleteSec2Group", "abc", "sec"},
+                "test_vacm"),
+       ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createAccess", "grp",
+                          "abc", "1", "1", "r", "w", "n"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(
+       snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "deleteAccess", "grp", "3", "abc"},
+                "test_vacm"),
+       ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createAuth", "grp", "3",
+                          "1", "read", "abc", "v"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "deleteAuth", "grp", "abc",
+                          "1", "read"},
+                         "test_vacm"),
+                ParseErrorBase);
+}
+
+TEST(SnmpVacmTest, RejectsInvalidSubtreeOid) {
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createView", "testview",
+                          "NONEXISTENT-MIB::definitelyNotAnOid"},
+                         "test_vacm"),
+                UnknownObjectIDErrorBase);
+}
+
+TEST(SnmpVacmTest, CreateAndDeleteViewAgainstLiveSnmpdOrPacketError) {
+   // Exercise full createView + -Ce + deleteView PDU construction against localhost:11161.
+   // Depending on snmpd VACM write permissions, either succeeds or returns a clean PacketErrorBase.
+   try {
+      auto created =
+          snmpvacm({"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "-Ce", "localhost:11161",
+                    "createView", "ezsnmp_test_view", ".1.3.6.1.2.1", "ff:a0"},
+                   "test_vacm_live");
+      ASSERT_EQ(created.size(), 1U);
+      EXPECT_EQ(created[0], "View successfully created.");
+
+      auto deleted = snmpvacm({"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "localhost:11161",
+                               "deleteView", "ezsnmp_test_view", ".1.3.6.1.2.1"},
+                              "test_vacm_live");
+      ASSERT_EQ(deleted.size(), 1U);
+      EXPECT_EQ(deleted[0], "View successfully deleted.");
+   } catch (PacketErrorBase const &e) {
+      EXPECT_NE(std::string(e.what()).find("Error in packet"), std::string::npos);
+   } catch (TimeoutErrorBase const &) {
+      GTEST_SKIP() << "Local snmpd not reachable on localhost:11161";
+   }
+}
