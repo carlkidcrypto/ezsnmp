@@ -93,15 +93,15 @@ def test_update_all_pins_updates_every_target_file(tmp_path: Path) -> None:
             f'    sha256 "{old_tar_sha}"\n'
             "  end\n"
         ),
-        ".github/actions/build-wheels/action.yml": (
-            f'        net-snmp-version: "{old_ver}"\n'
-            f'        net-snmp-sha256: "{old_zip_sha}"\n'
-        ),
         ".github/workflows/build_and_publish_to_pypi.yml": (
             f"      third-party-ref: 'v{old_ver}'\n"
+            f"      wheel-net-snmp-version: '{old_ver}'\n"
+            f"      wheel-net-snmp-sha256: '{old_zip_sha}'\n"
         ),
         ".github/workflows/build_and_publish_to_test_pypi.yml": (
             f"      third-party-ref: 'v{old_ver}'\n"
+            f"      wheel-net-snmp-version: '{old_ver}'\n"
+            f"      wheel-net-snmp-sha256: '{old_zip_sha}'\n"
         ),
         "docker/cache/download_build_cache.sh": f'NETSNMP_VERSION="{old_ver}"\n',
         "docker/debian13_netsnmp_5.10/Dockerfile": (
@@ -134,7 +134,10 @@ def test_update_all_pins_updates_every_target_file(tmp_path: Path) -> None:
     )
     assert new_tar_sha in (tmp_path / "Formula/ezsnmp.rb").read_text(encoding="utf-8")
     assert new_zip_sha in (
-        tmp_path / ".github/actions/build-wheels/action.yml"
+        tmp_path / ".github/workflows/build_and_publish_to_pypi.yml"
+    ).read_text(encoding="utf-8")
+    assert new_zip_sha in (
+        tmp_path / ".github/workflows/build_and_publish_to_test_pypi.yml"
     ).read_text(encoding="utf-8")
     assert f"v{new_ver}" in (
         tmp_path / "ezsnmp/patches/fetch_net_snmp_versions.sh"

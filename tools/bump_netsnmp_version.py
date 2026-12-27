@@ -6,9 +6,8 @@ Updates all repository pins in lockstep:
   - tools/prepare_linux_netsnmp.sh (version + .tar.gz SHA-256)
   - tools/prepare_macos_netsnmp.sh (version + .tar.gz SHA-256)
   - Formula/ezsnmp.rb (net-snmp resource URL + .tar.gz SHA-256)
-  - .github/actions/build-wheels/action.yml (version + .zip SHA-256)
-  - .github/workflows/build_and_publish_to_pypi.yml (third-party-ref)
-  - .github/workflows/build_and_publish_to_test_pypi.yml (third-party-ref)
+  - .github/workflows/build_and_publish_to_pypi.yml (third-party-ref, wheel-net-snmp-version, .zip SHA-256)
+  - .github/workflows/build_and_publish_to_test_pypi.yml (third-party-ref, wheel-net-snmp-version, .zip SHA-256)
   - docker/cache/download_build_cache.sh (NETSNMP_VERSION)
   - docker/*_netsnmp_*/Dockerfile (tarball + extracted directory + comments)
   - ezsnmp/patches/fetch_net_snmp_versions.sh (5.10 tag pin)
@@ -269,17 +268,7 @@ def update_all_pins(
     )
     _record(p, c1)
 
-    # 4. .github/actions/build-wheels/action.yml (.zip SHA-256 for Windows)
-    p = repo_root / ".github" / "actions" / "build-wheels" / "action.yml"
-    c1 = _replace_or_fail(
-        p, r'^(\s*net-snmp-version:\s*")[^"]+(")', rf"\g<1>{new_version}\2"
-    )
-    c2 = _replace_or_fail(
-        p, r'^(\s*net-snmp-sha256:\s*")[0-9a-f]{64}(")', rf"\g<1>{zip_sha256}\2"
-    )
-    _record(p, c1 or c2)
-
-    # 5. PyPI & TestPyPI workflows (third-party-ref)
+    # 4. PyPI & TestPyPI workflows (third-party-ref, wheel-net-snmp-version, .zip SHA-256)
     for wf_name in (
         "build_and_publish_to_pypi.yml",
         "build_and_publish_to_test_pypi.yml",
@@ -288,7 +277,15 @@ def update_all_pins(
         c1 = _replace_or_fail(
             p, r"^(\s*third-party-ref:\s*')v[^']+(')", rf"\g<1>v{new_version}\2"
         )
-        _record(p, c1)
+        c2 = _replace_or_fail(
+            p, r"^(\s*wheel-net-snmp-version:\s*')[^']+(')", rf"\g<1>{new_version}\2"
+        )
+        c3 = _replace_or_fail(
+            p,
+            r"^(\s*wheel-net-snmp-sha256:\s*')[0-9a-f]{64}(')",
+            rf"\g<1>{zip_sha256}\2",
+        )
+        _record(p, c1 or c2 or c3)
 
     # 6. docker/cache/download_build_cache.sh
     p = repo_root / "docker" / "cache" / "download_build_cache.sh"
