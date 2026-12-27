@@ -1,6 +1,6 @@
 --- a/net-snmp-5.10/apps/snmpdelta.c
 +++ b/net-snmp-5.10/apps/snmpdelta.cpp
-@@ -1,778 +1,528 @@
+@@ -1,778 +1,531 @@
  /*
 - * snmpdelta.c - Monitor deltas of integer valued SNMP variables
 + * snmpdelta.cpp - Monitor bounded deltas of integer/counter SNMP variables.
@@ -39,9 +39,12 @@
 -#ifdef HAVE_STDLIB_H
 -#include <stdlib.h>
 -#endif
--#ifdef HAVE_UNISTD_H
--#include <unistd.h>
--#endif
++#include <ctype.h>
++#include <net-snmp/net-snmp-config.h>
++#include <net-snmp/net-snmp-includes.h>
+ #ifdef HAVE_UNISTD_H
+ #include <unistd.h>
+ #endif
 -#ifdef HAVE_STRING_H
 -#include <string.h>
 -#else
@@ -51,8 +54,8 @@
 -#ifdef HAVE_NETINET_IN_H
 -#include <netinet/in.h>
 -#endif
--#include <stdio.h>
- #include <ctype.h>
+ #include <stdio.h>
+-#include <ctype.h>
 -#ifdef TIME_WITH_SYS_TIME
 -# include <sys/time.h>
 -# include <time.h>
@@ -60,9 +63,6 @@
 -# ifdef HAVE_SYS_TIME_H
 -#  include <sys/time.h>
 -# else
-+#include <net-snmp/net-snmp-config.h>
-+#include <net-snmp/net-snmp-includes.h>
-+#include <stdio.h>
 +#include <stdlib.h>
  #  include <time.h>
 -# endif
@@ -373,14 +373,14 @@
              default:
 -                fprintf(stderr, "Bad -C options: %c\n", opt);
 -                exit(1);
--            }
 +            g_snmpdelta_opt.opt_error = "Bad -C option: " + std::string(1, flag) + "\n";
 +            return;
+             }
          }
 -        break;
      }
- }
- 
+-}
+-
 -int
 -wait_for_peak_start(int period, int peak)
 -{
@@ -396,10 +396,6 @@
 -     * Find the current time 
 -     */
 -    gettimeofday(tv, (struct timezone *) 0);
-+std::vector<std::string> snmpdelta(std::vector<std::string> const &args,
-+                                   std::string const &init_app_name) {
-+   int argc = 0;
-+   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
  
 -    /*
 -     * Create a tm struct from it 
@@ -410,8 +406,10 @@
 -        memcpy(&tm, local_time, sizeof(tm));
 -    else
 -        memset(&tm, 0, sizeof(tm));
-+   netsnmp_session session{};
-+   SnmpSessionCleanupGuard session_cleanup_guard(&session);
++std::vector<std::string> snmpdelta(std::vector<std::string> const &args,
++                                   std::string const &init_app_name) {
++   int argc = 0;
++   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
  
 -    /*
 -     * Calculate the next hour 
@@ -422,7 +420,9 @@
 -    SecondsAtNextHour = mktime(&tm);
 -    if (SecondsAtNextHour == (time_t)-1)
 -        return -1;
--
++   netsnmp_session session{};
++   SnmpSessionCleanupGuard session_cleanup_guard(&session);
+ 
 -    /*
 -     * Now figure out the amount of time to sleep 
 -     */
@@ -446,22 +446,22 @@
 -    if (fp == NULL) {
 -        fprintf(stderr, "Couldn't open %s\n", file);
 -        return;
+-    }
+-    fprintf(fp, "%s\n", message);
+-    fclose(fp);
 +      std::lock_guard<std::mutex> lock(g_netsnmp_setup_mutex);
 +      g_snmpdelta_opt = SnmpDeltaOptState{};
 +      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpdelta_optProc, parse_stderr);
 +      opts = std::move(g_snmpdelta_opt);
 +      g_snmpdelta_opt = SnmpDeltaOptState{};
-     }
--    fprintf(fp, "%s\n", message);
--    fclose(fp);
--}
--
+ }
+ 
 -void
 -sprint_descriptor(char *buffer, struct varInfo *vip)
 -{
 -    char           *buf = NULL, *cp = NULL;
 -    size_t          buf_len = 0, out_len = 0;
- 
+-
 -    if (!sprint_realloc_objid((u_char **)&buf, &buf_len, &out_len, 1,
 -                              vip->info_oid, vip->oidlen)) {
 -        if (buf != NULL) {
@@ -660,7 +660,7 @@
 -size_t          sysUpTimeLen = 9;
 +   int const total_polls = opts.sample_count + 1; // 1 baseline + sample_count deltas
 +   int const deltat_slot = opts.deltat ? 1 : 0;
-+   int vpp = std::max(1, opts.varbinds_per_packet - deltat_slot);
++   int vpp = (std::max)(1, opts.varbinds_per_packet - deltat_slot);
  
 -int
 -main(int argc, char *argv[])
@@ -722,7 +722,7 @@
 -    gateway = session.peername;
 +      size_t idx = 0;
 +      while (idx < vars_info.size()) {
-+         size_t const chunk_end = std::min(vars_info.size(), idx + static_cast<size_t>(vpp));
++         size_t const chunk_end = (std::min)(vars_info.size(), idx + static_cast<size_t>(vpp));
  
 -    for (; optind < argc; optind++) {
 -	if (current_name >= MAX_ARGS) {
