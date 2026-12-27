@@ -122,13 +122,14 @@ TEST(EncodeKeychangeTest, SupportsAttachedFlagsDebugVersionUsageAndPassphraseFil
    ASSERT_EQ(out.size(), 1U);
    EXPECT_EQ(out[0].size(), 80U);
 
-   // Passphrase file (-f) handling via temporary HOME
+   // Passphrase file (-f) handling via private working directory under current_path()
    namespace fs = std::filesystem;
    char const *orig_home = std::getenv("HOME");
    std::string const saved_home = orig_home ? orig_home : "";
-   fs::path const tmp_home = fs::temp_directory_path() / "ezsnmp_test_ek_home";
+   fs::path const tmp_home = fs::current_path() / "ezsnmp_test_ek_home";
    fs::remove_all(tmp_home);
    fs::create_directories(tmp_home);
+   chmod(tmp_home.c_str(), 0700);
    setenv("HOME", tmp_home.c_str(), 1);
 
    // Missing .snmp directory (default reads $HOME/.snmp/passphrase.ek when -O/-N omitted)
