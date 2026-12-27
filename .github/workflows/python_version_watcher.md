@@ -18,8 +18,8 @@ max-ai-credits: 25
 
 model: sonnet
 imports:
-  - carlkidcrypto/shared-workflows/shared/python-version-watcher-core.md@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
-  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@15a01813136d3b32f1bbfc61e642c3c9d29adf6c
+  - carlkidcrypto/shared-workflows/shared/python-version-watcher-core.md@e81b0e5715f292f1345242a415aa4da1e4a95899
+  - carlkidcrypto/shared-workflows/shared/pr-preflight-checklist.md@e81b0e5715f292f1345242a415aa4da1e4a95899
 ---
 
 # Python Version Watcher
