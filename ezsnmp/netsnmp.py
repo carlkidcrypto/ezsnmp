@@ -2,6 +2,7 @@ from .netsnmpbase import (
     encode_keychange as netsnmp_encode_keychange,
     snmpbulkget as netsnmp_snmpbulkget,
     snmpbulkwalk as netsnmp_snmpbulkwalk,
+    snmpdelta as netsnmp_snmpdelta,
     snmpdf as netsnmp_snmpdf,
     snmpget as netsnmp_snmpget,
     snmpgetnext as netsnmp_snmpgetnext,
@@ -587,3 +588,35 @@ def snmpps(netsnmp_args=[], init_app_name="ezsnmp_snmpps"):
         ('  Index Type Status     Memory         CPU Command   ', ...)
     """
     return netsnmp_snmpps(netsnmp_args, init_app_name)
+
+
+def snmpdelta(netsnmp_args=[], init_app_name="ezsnmp_snmpdelta"):
+    """
+    Monitor bounded deltas/rates of integer or counter SNMP variables.
+
+    Wraps the Net-SNMP ``snmpdelta`` utility with bounded sample collection
+    (``-Cc <count>``, default ``1``) so library calls always terminate cleanly.
+    Supports ``-Cp <period>``, ``-Cv <vars/pkt>``, ``-Ct``, ``-Cs``, ``-Ck``,
+    ``-Cm``, ``-CS``, ``-CT``, ``-CL <label>``, ``-CF <file>``, and ``-Cf``.
+
+    :param netsnmp_args: The arguments required for the snmpdelta operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of formatted delta output lines
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is ``ConnectionErrorBase``
+    :raises GenericError: If the exception type is ``GenericErrorBase``
+    :raises PacketError: If the exception type is ``PacketErrorBase``
+    :raises ParseError: If the exception type is ``ParseErrorBase``
+    :raises TimeoutError: If the exception type is ``TimeoutErrorBase``
+    :raises UnknownObjectIDError: If any requested OID cannot be resolved
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpdelta
+        >>> snmpdelta(["-v2c", "-c", "public", "-Cp", "1", "-Cc", "1",
+        ...            "localhost:11161", "sysUpTime.0"])
+        ('sysUpTime.0 /1 sec: ...',)
+    """
+    return netsnmp_snmpdelta(netsnmp_args, init_app_name)

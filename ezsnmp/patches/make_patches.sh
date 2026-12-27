@@ -60,6 +60,7 @@ for VERSION in "$@"; do
         "snmpvacm"
         "snmpping"
         "snmpps"
+        "snmpdelta"
     )
 
     # 4. Loop through the tools and generate a versioned patch file for each

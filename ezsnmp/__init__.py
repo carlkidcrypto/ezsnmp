@@ -34,6 +34,7 @@ from .netsnmp import (
     encode_keychange,
     snmpbulkget,
     snmpbulkwalk,
+    snmpdelta,
     snmpdf,
     snmpget,
     snmpgetnext,
