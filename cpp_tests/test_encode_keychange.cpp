@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -106,4 +110,57 @@ TEST(EncodeKeychangeTest, ConcurrentInvocationsAreThreadSafe) {
       EXPECT_EQ(hex.size(), 80U);
       EXPECT_TRUE(is_hex_string(hex));
    }
+}
+
+TEST(EncodeKeychangeTest, SupportsAttachedFlagsDebugVersionUsageAndPassphraseFile) {
+   encode_keychange_usage();
+
+   // Attached flag value (-tsha1), -D, -V
+   auto out = encode_keychange({"-tsha1", "-Dnone", "-V", "-E", "0x80001f888001020304",
+                                "-Oold_passphrase_1", "-Nnew_passphrase_2"},
+                               "test_ek_attached");
+   ASSERT_EQ(out.size(), 1U);
+   EXPECT_EQ(out[0].size(), 80U);
+
+   // Passphrase file (-f) handling via temporary HOME
+   namespace fs = std::filesystem;
+   char const *orig_home = std::getenv("HOME");
+   std::string const saved_home = orig_home ? orig_home : "";
+   fs::path const tmp_home = fs::temp_directory_path() / "ezsnmp_test_ek_home";
+   fs::remove_all(tmp_home);
+   fs::create_directories(tmp_home);
+   setenv("HOME", tmp_home.c_str(), 1);
+
+   // Missing .snmp directory (default reads $HOME/.snmp/passphrase.ek when -O/-N omitted)
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-E", "0x80001f8880"}, "test_ek_f1"),
+                ParseErrorBase);
+
+   // .snmp exists with 0700, but passphrase.ek missing
+   fs::path const snmp_dir = tmp_home / ".snmp";
+   fs::create_directories(snmp_dir);
+   chmod(snmp_dir.c_str(), 0700);
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-E", "0x80001f8880"}, "test_ek_f2"),
+                ParseErrorBase);
+
+   // passphrase.ek world-readable -> rejected
+   fs::path const ek_file = snmp_dir / "passphrase.ek";
+   {
+      std::ofstream ofs(ek_file);
+      ofs << "old_passphrase_1\nnew_passphrase_2\n";
+   }
+   chmod(ek_file.c_str(), 0644);
+   EXPECT_THROW(encode_keychange({"-t", "sha1", "-E", "0x80001f8880"}, "test_ek_f3"),
+                ParseErrorBase);
+
+   // passphrase.ek 0600 -> succeeds
+   chmod(ek_file.c_str(), 0600);
+   auto file_out = encode_keychange({"-t", "sha1", "-E", "0x80001f8880"}, "test_ek_f4");
+   ASSERT_EQ(file_out.size(), 1U);
+   EXPECT_EQ(file_out[0].size(), 80U);
+
+   // Restore HOME and clean up
+   if (!saved_home.empty()) {
+      setenv("HOME", saved_home.c_str(), 1);
+   }
+   fs::remove_all(tmp_home);
 }

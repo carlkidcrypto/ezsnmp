@@ -133,3 +133,52 @@ TEST(SnmpVacmTest, RejectsMissingArgsForEveryCommand) {
       EXPECT_THROW(snmpvacm(cmd, "test_vacm_bad"), ParseErrorBase);
    }
 }
+
+TEST(SnmpVacmTest, CoversUsageParseExitsOidOverflowAndMaskLength) {
+   snmpvacm_usage();
+
+   // NETSNMP_PARSE_ARGS_ERROR (-v 999) and NETSNMP_PARSE_ARGS_ERROR_USAGE (-h)
+   EXPECT_THROW(snmpvacm({"-v", "999", "localhost:11161", "deleteView", "v", ".1.3"}, "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-h"}, "test_vacm"), ParseErrorBase);
+   // NETSNMP_PARSE_ARGS_SUCCESS_EXIT (-V)
+   EXPECT_THROW(snmpvacm({"-V"}, "test_vacm"), ParseErrorBase);
+
+   // MAX_OID_LEN overflow checks across all 4 OID builders
+   std::string const huge(200, 'a');
+   EXPECT_THROW(
+       snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createView", huge, ".1.3.6.1"},
+                "test_vacm"),
+       ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createSec2Group", "3",
+                          huge, "grp"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createAccess", huge, "3",
+                          "1", "1", "r", "w", "n"},
+                         "test_vacm"),
+                ParseErrorBase);
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createAuth", huge, "3",
+                          "1", "read", "1", "v"},
+                         "test_vacm"),
+                ParseErrorBase);
+
+   // Overlong view mask (>128 bytes)
+   std::string long_mask;
+   for (int i = 0; i < 140; ++i) {
+      if (i > 0) {
+         long_mask += ":";
+      }
+      long_mask += "ff";
+   }
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "localhost:11161", "createView", "v",
+                          ".1.3.6.1", long_mask},
+                         "test_vacm"),
+                ParseErrorBase);
+
+   // Timeout path against closed local port
+   EXPECT_THROW(snmpvacm({"-v", "2c", "-c", "public", "-r", "0", "-t", "1", "127.0.0.1:11199",
+                          "deleteView", "v", ".1.3.6.1"},
+                         "test_vacm"),
+                TimeoutErrorBase);
+}
