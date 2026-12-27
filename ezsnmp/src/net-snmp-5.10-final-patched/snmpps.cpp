@@ -249,7 +249,7 @@ std::string format_centisec(unsigned long csec) {
    unsigned long const sec = csec / 100UL;
    csec -= sec * 100UL;
 
-   char buf[32] = {};
+   char buf[128] = {};
    if (day > 0) {
       snprintf(buf, sizeof(buf), "%lud%02lu:%02lu:%02lu.%02lu", day, hour, min, sec, csec);
    } else if (hour > 0) {
