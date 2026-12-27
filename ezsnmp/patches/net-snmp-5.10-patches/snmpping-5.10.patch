@@ -585,7 +585,7 @@
 -    int             pingStatus;
 -    int             sent;
 -    int             responses, prev_responses = 0;
-+void wait_for_completion(void *ss, oid const *index, size_t indexlen, SnmpPingContext const &ctx) {
++void wait_for_completion(void *ss, oid const *index, size_t indexlen) {
      int             tries = 0;
 -    netsnmp_pdu    *pdu;
 -    netsnmp_pdu    *response;
@@ -1072,7 +1072,7 @@
 +   start_ping(ss.get(), index, idx, argv.get()[arg], ctx);
 +
 +   try {
-+      wait_for_completion(ss.get(), index, idx, ctx);
++      wait_for_completion(ss.get(), index, idx);
 +      overall_stats(ss.get(), index, idx, ctx);
 +   } catch (...) {
 +      cleanup_ctl_table(ss.get(), index, idx, ctx.peername);

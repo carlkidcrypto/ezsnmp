@@ -292,7 +292,7 @@ void start_ping(
    ctx.output_lines.push_back(oss.str());
 }
 
-void wait_for_completion(void *ss, oid const *index, size_t indexlen, SnmpPingContext const &ctx) {
+void wait_for_completion(void *ss, oid const *index, size_t indexlen) {
    int tries = 0;
    while (true) {
       std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GET));
@@ -544,7 +544,7 @@ std::vector<std::string> snmpping(std::vector<std::string> const &args,
    start_ping(ss.get(), index, idx, argv.get()[arg], ctx);
 
    try {
-      wait_for_completion(ss.get(), index, idx, ctx);
+      wait_for_completion(ss.get(), index, idx);
       overall_stats(ss.get(), index, idx, ctx);
    } catch (...) {
       cleanup_ctl_table(ss.get(), index, idx, ctx.peername);
