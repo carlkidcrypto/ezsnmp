@@ -111,8 +111,8 @@ std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
 
       netsnmp_variable_list const *var = response->variables;
       if (!var ||
-          snmp_oid_compare(var->name, std::min(base_length, var->name_length), base, base_length) !=
-              0 ||
+          snmp_oid_compare(var->name, (std::min)(base_length, var->name_length), base,
+                           base_length) != 0 ||
           var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
           var->type == SNMP_ENDOFMIBVIEW) {
          running = false;
