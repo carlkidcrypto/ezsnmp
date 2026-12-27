@@ -108,6 +108,13 @@ following fields: ``oid``, ``index``, ``type``, ``value``, and ``converted_value
 value (``int``, ``float``, ``str``, ``bytes``, etc.) derived from the SNMP type string and raw value
 string.
 
+[API-06] The ``Session`` constructor shall accept all session configuration
+parameters as keyword arguments backed by the C++ ``SessionOptions`` struct
+(retaining deprecated positional-argument compatibility only for the 24 legacy
+shipped parameters), and shall provide ``Session.from_options()`` (backed by
+``SessionBase::from_options()``) for grouped construction using ``connection``,
+``auth``, ``mib``, ``output``, ``input_options``, and ``app`` dictionaries.
+
 Session Configuration
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -125,15 +132,38 @@ community string, authentication passphrase, privacy passphrase, security userna
 security engine ID, context engine ID, boots/time, retries, timeout, MIB list, and MIB directory
 paths.
 
-[CFG-05] The system shall support configurable output formatting options including: print OIDs
-numerically, print full OIDs, print enums numerically, print timeticks as numeric integers, and
-print OCTET STRINGs as hex strings.
+[CFG-05] The system shall support configurable Net-SNMP output formatting
+options (``-O``): numeric OIDs (``-O n``), full OIDs (``-O f``), numeric enums
+(``-O e``), numeric timeticks (``-O t``), hex strings (``-O x``), short/module
+symbolic OIDs (``-O s``, ``-O S``), UCD-style OIDs (``-O u``), ASCII strings
+(``-O a``), leading zero hex (``-O 0``), text alongside hex (``-O T``),
+unbroken/escaped/extended indexes (``-O b``, ``-O E``, ``-O X``), suppressed
+units (``-O U``), and float display precision (``-O p``).
 
-[CFG-06] The system shall support configuring the max-repeaters value used in BULKGET and BULKWALK
-operations.
+[CFG-06] The system shall support configuring application-specific (``-C``)
+options across GET, GETNEXT, WALK, BULKGET, and BULKWALK operations, including
+``set_max_repeaters_to_num`` (``-C r``), ``set_non_repeaters_to_num``
+(``-C n``), ``dont_check_returned_oids_are_increasing`` (``-C c``),
+``include_given_oid_in_search_range`` (``-C i``), ``dont_include_given_oid``
+(``-C I``), ``end_walk_at_oid`` (``-C E``), and ``dont_fix_errors_and_retry``
+(``-C f``).
 
-[CFG-07] The system shall support loading custom MIB files and searching user-specified MIB
-directory paths at session creation time.
+[CFG-07] The system shall support loading custom MIB files and searching
+user-specified MIB directory paths at session creation time.
+
+[CFG-08] The system shall support Net-SNMP input OID parsing options (``-I``):
+``do_regex_matching_for_mib_node`` (``-I b``), ``dont_apply_display_hints``
+(``-I h``), ``dont_check_values_for_range`` (``-I r``),
+``do_random_access_to_oid_labels`` (``-I R``),
+``top_level_oids_must_have_dot_prefix`` (``-I u``), ``append_oid_suffix``
+(``-I s``), and ``prepend_oid_prefix`` (``-I S``), isolated per thread under
+``FormattingScope``.
+
+[CFG-09] The system shall support Net-SNMP MIB parser options (``-P``):
+``allow_underlines_in_mib_symbols`` (``-P u``),
+``disallow_double_dash_to_terminate_comments`` (``-P c``), and
+``replace_mib_symbols_from_latest_module`` (``-P R``), triggering a thread-safe
+MIB reload under ``g_netsnmp_mib_mutex`` when parser flags change.
 
 Error Handling
 ~~~~~~~~~~~~~~
