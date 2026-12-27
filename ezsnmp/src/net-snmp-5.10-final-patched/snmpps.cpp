@@ -61,22 +61,22 @@ struct HrSWRunEntry {
 
 size_t add_null_oid(netsnmp_pdu *pdu, char const *mibnodename, oid const *index, size_t indexlen) {
    oid base[MAX_OID_LEN] = {};
-    size_t          base_length = MAX_OID_LEN;
+   size_t base_length = MAX_OID_LEN;
 
-    if (!snmp_parse_oid(mibnodename, base, &base_length)) {
+   if (!snmp_parse_oid(mibnodename, base, &base_length)) {
       throw UnknownObjectIDErrorBase("couldn't find mib node " + std::string(mibnodename) + "\n");
-    }
+   }
 
    if (base_length + indexlen > MAX_OID_LEN) {
       throw GenericErrorBase("internal error for " + std::string(mibnodename) + "\n");
-    }
+   }
 
    if (index && indexlen > 0) {
-        memcpy(&(base[base_length]), index, indexlen * sizeof(oid));
-        base_length += indexlen;
-    }
-    snmp_add_null_var(pdu, base, base_length);
-    return base_length;
+      memcpy(&(base[base_length]), index, indexlen * sizeof(oid));
+      base_length += indexlen;
+   }
+   snmp_add_null_var(pdu, base, base_length);
+   return base_length;
 }
 
 std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
@@ -92,7 +92,7 @@ std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
    snmp_add_null_var(pdu.get(), base, base_length);
 
    bool running = true;
-    while (running) {
+   while (running) {
       netsnmp_pdu *raw_response = nullptr;
       int const status = snmp_sess_synch_response(static_cast<struct session_list *>(ss),
                                                   pdu.release(), &raw_response);
@@ -101,13 +101,13 @@ std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
       if (status == STAT_TIMEOUT) {
          throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
       }
-        if (status != STAT_SUCCESS || !response) {
+      if (status != STAT_SUCCESS || !response) {
          snmp_single_sess_perror_exception("snmpps", ss);
-        }
-        if (response->errstat != SNMP_ERR_NOERROR) {
+      }
+      if (response->errstat != SNMP_ERR_NOERROR) {
          throw PacketErrorBase(
              "snmpps: Error in packet: " + std::string(snmp_errstring(response->errstat)) + "\n");
-        }
+      }
 
       netsnmp_variable_list const *var = response->variables;
       if (!var ||
@@ -119,14 +119,14 @@ std::vector<std::vector<oid>> collect_proc_suffixes(void *ss,
       } else {
          if (var->name_length > base_length) {
             suffixes.emplace_back(var->name + base_length, var->name + var->name_length);
-        }
+         }
          pdu.reset(snmp_pdu_create(SNMP_MSG_GETNEXT));
          if (!pdu) {
             throw GenericErrorBase("snmpps: Failed to create next GETNEXT PDU\n");
-    }
+         }
          snmp_add_null_var(pdu.get(), var->name, var->name_length);
-}
-        }
+      }
+   }
 
    return suffixes;
 }
@@ -135,16 +135,16 @@ bool read_string_var(netsnmp_variable_list const *var, std::string &out) {
    if (!var || var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
        !var->val.string) {
       return false;
-            }
+   }
    out.assign(reinterpret_cast<char const *>(var->val.string), var->val_len);
    return true;
-        }
+}
 
 bool read_ulong_var(netsnmp_variable_list const *var, unsigned long &out) {
    if (!var || var->type == SNMP_NOSUCHINSTANCE || var->type == SNMP_NOSUCHOBJECT ||
        !var->val.integer) {
       return false;
-    }
+   }
    out = static_cast<unsigned long>(*var->val.integer);
    return true;
 }
@@ -154,7 +154,7 @@ std::vector<HrSWRunEntry> collect_processes(void *ss, std::string const &peernam
    size_t base_length = MAX_OID_LEN;
    if (!snmp_parse_oid("HOST-RESOURCES-MIB::hrSWRunIndex", base, &base_length)) {
       throw UnknownObjectIDErrorBase("couldn't find mib node HOST-RESOURCES-MIB::hrSWRunIndex\n");
-}
+   }
 
    std::vector<std::vector<oid>> const suffixes =
        collect_proc_suffixes(ss, base, base_length, peername);
@@ -187,14 +187,14 @@ std::vector<HrSWRunEntry> collect_processes(void *ss, std::string const &peernam
 
       if (status == STAT_TIMEOUT) {
          throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
-    }
+      }
       if (status != STAT_SUCCESS || !response) {
          snmp_single_sess_perror_exception("snmpps", ss);
       }
       if (response->errstat != SNMP_ERR_NOERROR) {
          // Process may have exited between walk and GET; skip cleanly
          continue;
-}
+      }
 
       HrSWRunEntry entry;
       entry.index = static_cast<unsigned long>(suffix[0]);
@@ -203,38 +203,38 @@ std::vector<HrSWRunEntry> collect_processes(void *ss, std::string const &peernam
       if (!read_string_var(vlp, entry.name)) {
          continue;
       }
-        vlp = vlp->next_variable;
+      vlp = vlp->next_variable;
       // hrSWRunID is an OID; verify presence without requiring integer type
       if (!vlp || vlp->type == SNMP_NOSUCHINSTANCE || vlp->type == SNMP_NOSUCHOBJECT) {
          continue;
       }
-        vlp = vlp->next_variable;
+      vlp = vlp->next_variable;
       if (!read_string_var(vlp, entry.path)) {
          continue;
       }
-        vlp = vlp->next_variable;
+      vlp = vlp->next_variable;
       if (!read_string_var(vlp, entry.parameters)) {
          continue;
-    }
+      }
       vlp = vlp->next_variable;
       if (!read_ulong_var(vlp, entry.type)) {
          continue;
-}
+      }
       vlp = vlp->next_variable;
       if (!read_ulong_var(vlp, entry.status)) {
          continue;
-}
+      }
       vlp = vlp->next_variable;
       if (!read_ulong_var(vlp, entry.perf_cpu)) {
          continue;
-}
+      }
       vlp = vlp->next_variable;
       if (!read_ulong_var(vlp, entry.perf_mem)) {
          continue;
-}
+      }
 
       procs.push_back(std::move(entry));
-}
+   }
 
    return procs;
 }
@@ -286,7 +286,7 @@ char const *run_type_label(unsigned long run_type) {
          return "Appl";
       default:
          return "?";
-}
+   }
 }
 
 char const *run_status_label(unsigned long run_status) {
@@ -299,10 +299,10 @@ char const *run_status_label(unsigned long run_status) {
          return "Event";
       case 4:
          return "Inval";
-    default:
+      default:
          return "?";
-    }
-    }
+   }
+}
 
 } // namespace
 
@@ -331,21 +331,21 @@ void snmpps_optProc(int argc, char *const *argv, int opt) {
       switch (flag) {
          case 'a':
             g_snmpps_opt.command_args = true;
-        break;
+            break;
          case 'p':
             g_snmpps_opt.command_path = true;
             break;
          case 'm':
          case 'n':
-    case 't':
+         case 't':
             g_snmpps_opt.topsort = flag;
-        break;
+            break;
          default:
             g_snmpps_opt.opt_error = "Unknown flag passed to -C: " + std::string(1, flag) + "\n";
             return;
-    }
-        }
-        }
+      }
+   }
+}
 
 std::vector<std::string> snmpps(std::vector<std::string> const &args,
                                 std::string const &init_app_name) {
@@ -374,34 +374,34 @@ std::vector<std::string> snmpps(std::vector<std::string> const &args,
       topsort = g_snmpps_opt.topsort;
       opt_error = std::move(g_snmpps_opt.opt_error);
       g_snmpps_opt.opt_error.clear();
-}
+   }
 
    if (!opt_error.empty()) {
       throw ParseErrorBase(opt_error);
    }
 
    switch (arg) {
-    case NETSNMP_PARSE_ARGS_ERROR:
+      case NETSNMP_PARSE_ARGS_ERROR:
          throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR\n" : parse_stderr);
-    case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+      case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
          return {};
-    case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+      case NETSNMP_PARSE_ARGS_ERROR_USAGE:
          throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR_USAGE\n"
                                                    : parse_stderr);
-    default:
-        break;
-    }
+      default:
+         break;
+   }
 
-    if (arg != argc) {
+   if (arg != argc) {
       throw ParseErrorBase("snmpps: extra argument: " + std::string(argv[arg]) + "\n");
-    }
+   }
 
    std::string const peername = session.peername ? std::string(session.peername) : std::string("");
 
    std::unique_ptr<void, SnmpSingleSessionCloser> ss(snmp_sess_open(&session));
    if (!ss) {
       snmp_sess_perror_exception("snmpps", &session);
-        }
+   }
 
    std::vector<HrSWRunEntry> procs = collect_processes(ss.get(), peername);
    if (procs.empty()) {
@@ -443,9 +443,9 @@ std::vector<std::string> snmpps(std::vector<std::string> const &args,
       std::string line = std::string(prefix_buf) + cmd_str;
       if (!params_str.empty()) {
          line += " " + params_str;
-}
+      }
       output.push_back(std::move(line));
-}
+   }
 
    return output;
 }
