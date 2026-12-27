@@ -15,6 +15,11 @@ namespace {
 enum class PingShimMode {
    kSuccess,
    kSuccessZeroSumSq,
+   kSuccessDisabledAfterSent,
+   kCleanupTimeout,
+   kCleanupError,
+   kCleanupPacketErr,
+   kCleanupNullResp,
    kSetNullResp,
    kSetPacketErrWithIndex,
    kSetPacketErrBadIndex,
@@ -75,6 +80,26 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
       ++g_set_call_count;
       // First SET in start_ping is cleanup_ctl_table (throw_on_error=false);
       // second SET is start_ping's RS_CREATEANDGO.
+      if (g_set_call_count == 1) {
+         if (g_mode == PingShimMode::kCleanupTimeout) {
+            *response = nullptr;
+            return STAT_TIMEOUT;
+         }
+         if (g_mode == PingShimMode::kCleanupError) {
+            *response = nullptr;
+            return STAT_ERROR;
+         }
+         if (g_mode == PingShimMode::kCleanupNullResp) {
+            *response = nullptr;
+            return STAT_SUCCESS;
+         }
+         if (g_mode == PingShimMode::kCleanupPacketErr) {
+            netsnmp_pdu *resp = snmp_pdu_create(SNMP_MSG_RESPONSE);
+            resp->errstat = SNMP_ERR_GENERR;
+            *response = resp;
+            return STAT_SUCCESS;
+         }
+      }
       if (g_set_call_count == 2) {
          switch (g_mode) {
             case PingShimMode::kSetNullResp:
@@ -126,8 +151,9 @@ extern "C" int snmp_sess_synch_response(ezsnmp_test::session_handle sessp,
          return STAT_SUCCESS;
       }
       resp->errstat = SNMP_ERR_NOERROR;
-      // operStatus=3 (completed), sent=3, responses=3
-      add_int_var(resp, 1, 3);
+      // operStatus=3 (completed) or 2 (disabled) with sent=3, responses=3
+      long const oper = (g_mode == PingShimMode::kSuccessDisabledAfterSent) ? 2 : 3;
+      add_int_var(resp, 1, oper);
       add_int_var(resp, 2, 3);
       add_int_var(resp, 3, 3);
       *response = resp;
@@ -242,4 +268,16 @@ TEST(SnmpPingShimTest, CoversErrorAndCleanupPaths) {
                 ParseErrorBase);
    EXPECT_THROW(snmpping({"-h"}, "test_ping"), ParseErrorBase);
    EXPECT_THROW(snmpping({"-V"}, "test_ping"), ParseErrorBase);
+
+   // Non-throwing cleanup_ctl_table error variants + DISABLED-after-sent + USM username > 32 chars
+   for (auto mode : {PingShimMode::kSuccessDisabledAfterSent, PingShimMode::kCleanupTimeout,
+                     PingShimMode::kCleanupError, PingShimMode::kCleanupPacketErr,
+                     PingShimMode::kCleanupNullResp}) {
+      g_mode = mode;
+      g_set_call_count = 0;
+      auto res = snmpping({"-v", "3", "-u", "very_long_snmpv3_usm_username_exceeding_32_chars",
+                           "-l", "noAuthNoPriv", "-Cc1", "localhost:11161", "127.0.0.1"},
+                          "test_ping_v3");
+      ASSERT_EQ(res.size(), 4U);
+   }
 }
