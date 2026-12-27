@@ -59,6 +59,7 @@ for VERSION in "$@"; do
         "encode_keychange"
         "snmpvacm"
         "snmpping"
+        "snmpps"
     )
 
     # 4. Loop through the tools and generate a versioned patch file for each

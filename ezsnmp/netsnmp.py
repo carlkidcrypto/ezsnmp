@@ -6,6 +6,7 @@ from .netsnmpbase import (
     snmpget as netsnmp_snmpget,
     snmpgetnext as netsnmp_snmpgetnext,
     snmpping as netsnmp_snmpping,
+    snmpps as netsnmp_snmpps,
     snmpset as netsnmp_snmpset,
     snmpstatus as netsnmp_snmpstatus,
     snmptable as netsnmp_snmptable,
@@ -556,3 +557,33 @@ def snmpping(netsnmp_args=[], init_app_name="ezsnmp_snmpping"):
         ('PING ...', '--- ... ping statistics ---', ...)
     """
     return netsnmp_snmpping(netsnmp_args, init_app_name)
+
+
+def snmpps(netsnmp_args=[], init_app_name="ezsnmp_snmpps"):
+    """
+    Display the process table on a network entity via HOST-RESOURCES-MIB.
+
+    Wraps the Net-SNMP ``snmpps`` utility supporting ``-Cp`` (show path),
+    ``-Ca`` (show parameters), ``-Ct`` (sort by CPU), ``-Cm`` (sort by memory),
+    and ``-Cn`` (sort by PID).
+
+    :param netsnmp_args: The arguments required for the snmpps operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of formatted table lines (header followed by process rows)
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is ``ConnectionErrorBase``
+    :raises GenericError: If the exception type is ``GenericErrorBase``
+    :raises PacketError: If the exception type is ``PacketErrorBase``
+    :raises ParseError: If the exception type is ``ParseErrorBase``
+    :raises TimeoutError: If the exception type is ``TimeoutErrorBase``
+    :raises UnknownObjectIDError: If HOST-RESOURCES-MIB OIDs cannot be resolved
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpps
+        >>> snmpps(["-v2c", "-c", "public", "-Cm", "localhost:11161"])
+        ('  Index Type Status     Memory         CPU Command   ', ...)
+    """
+    return netsnmp_snmpps(netsnmp_args, init_app_name)
