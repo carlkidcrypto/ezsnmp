@@ -164,6 +164,53 @@ The C++ tests include a compatibility macro ``EZSNMP_SKIP_TEST_AND_RETURN_IF_NO_
 
 For more details on C++ tests, see the `C++ Tests README <../../cpp_tests/README.rst>`_.
 
+Sanitizer Testing (ASan & UBSan)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+You can compile and run the C++ GoogleTest suite with AddressSanitizer (ASan)
+and UndefinedBehaviorSanitizer (UBSan) via Meson's built-in ``b_sanitize``
+option:
+
+.. code:: bash
+
+    meson setup cpp_tests/build-asan cpp_tests \
+      -Db_sanitize=address,undefined \
+      -Db_coverage=false \
+      -Dbuildtype=debugoptimized
+    ninja -C cpp_tests/build-asan
+
+    ASAN_OPTIONS="detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1:halt_on_error=1:abort_on_error=0" \
+    UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1" \
+    LSAN_OPTIONS="suppressions=$(pwd)/cpp_tests/lsan.supp" \
+      meson test -C cpp_tests/build-asan --print-errorlogs
+
+The suppression file ``cpp_tests/lsan.supp`` filters known third-party
+allocations inside Net-SNMP's one-time MIB/library initialization so LeakSanitizer
+focuses on ``ezsnmp`` wrapper allocations.
+
+For Python extension builds, ``setup.py`` (via ``build_utils.py``) supports
+opt-in sanitizer instrumentation through environment variables:
+
+* ``EZSNMP_SANITIZERS``: comma-separated list of sanitizers from
+  ``address``, ``undefined``, ``leak``, ``thread`` (for example,
+  ``EZSNMP_SANITIZERS=address,undefined``).
+* ``EZSNMP_ENABLE_ASAN``: truthy shorthand (``1``, ``true``, ``yes``, ``on``)
+  equivalent to ``EZSNMP_SANITIZERS=address``.
+
+Because the system CPython binary is not linked against ``libasan``, preload the
+ASan runtime when running ``pytest`` against an ASan-instrumented extension:
+
+.. code:: bash
+
+    EZSNMP_SANITIZERS=address,undefined python3 -m pip install --no-build-isolation --no-deps .
+    LD_PRELOAD="$(gcc -print-file-name=libasan.so)" \
+    ASAN_OPTIONS="detect_leaks=0:halt_on_error=1" \
+    UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1" \
+      pytest -v python_tests/
+
+The CI workflow ``.github/workflows/tests_cpp_asan.yml`` runs the Meson ASan +
+UBSan C++ suite automatically on pull requests modifying C++ or build files.
+
 Integration Tests & Performance Benchmarks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
