@@ -11,6 +11,9 @@
 #include <ctype.h>
 #include <net-snmp/net-snmp-config.h>
 #include <net-snmp/net-snmp-includes.h>
+#ifdef HAVE_UNISTD_H
+#include <unistd.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -355,7 +358,7 @@ std::vector<std::string> snmpdelta(std::vector<std::string> const &args,
 
    int const total_polls = opts.sample_count + 1; // 1 baseline + sample_count deltas
    int const deltat_slot = opts.deltat ? 1 : 0;
-   int vpp = std::max(1, opts.varbinds_per_packet - deltat_slot);
+   int vpp = (std::max)(1, opts.varbinds_per_packet - deltat_slot);
 
    for (int poll = 0; poll < total_polls; ++poll) {
       if (poll > 0) {
@@ -374,7 +377,7 @@ std::vector<std::string> snmpdelta(std::vector<std::string> const &args,
 
       size_t idx = 0;
       while (idx < vars_info.size()) {
-         size_t const chunk_end = std::min(vars_info.size(), idx + static_cast<size_t>(vpp));
+         size_t const chunk_end = (std::min)(vars_info.size(), idx + static_cast<size_t>(vpp));
 
          std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GET));
          if (!pdu) {
