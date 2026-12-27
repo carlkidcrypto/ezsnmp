@@ -366,6 +366,15 @@ test_snmpping = executable(
     dependencies: common_deps
 )
 
+test_snmpping_shim = executable(
+    'test_snmpping_shim',
+    ['test_snmpping_shim.cpp'],
+    objects: ezsnmp_shared_objs.extract_objects([snmpping_src] + common_shim_sources),
+    include_directories: include_dirs,
+    dependencies: common_deps,
+    link_args: host_machine.system() == 'linux' ? ['-Wl,--allow-multiple-definition'] : []
+)
+
 test_snmpwalk = executable(
     'test_snmpwalk',
     ['test_snmpwalk.cpp'],
@@ -593,6 +602,7 @@ test('snmpusm_shim_test', test_snmpusm_shim, env: test_env, is_parallel: tests_i
 test('encode_keychange_test', test_encode_keychange, env: test_env, is_parallel: tests_is_parallel)
 test('snmpvacm_test', test_snmpvacm, env: test_env, is_parallel: tests_is_parallel)
 test('snmpping_test', test_snmpping, env: test_env, is_parallel: tests_is_parallel)
+test('snmpping_shim_test', test_snmpping_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_test', test_snmpwalk, env: test_env, timeout: 120, is_parallel: tests_is_parallel)
 test('snmpwalk_shim_test', test_snmpwalk_shim, env: test_env, is_parallel: tests_is_parallel)
 test('snmpwalk_null_shim_test', test_snmpwalk_null_shim, env: test_env, is_parallel: tests_is_parallel)
