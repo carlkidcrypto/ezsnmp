@@ -5,6 +5,7 @@ from .netsnmpbase import (
     snmpdf as netsnmp_snmpdf,
     snmpget as netsnmp_snmpget,
     snmpgetnext as netsnmp_snmpgetnext,
+    snmpping as netsnmp_snmpping,
     snmpset as netsnmp_snmpset,
     snmpstatus as netsnmp_snmpstatus,
     snmptable as netsnmp_snmptable,
@@ -526,3 +527,32 @@ def snmpvacm(netsnmp_args=[], init_app_name="ezsnmp_snmpvacm"):
         ('View successfully created.',)
     """
     return netsnmp_snmpvacm(netsnmp_args, init_app_name)
+
+
+def snmpping(netsnmp_args=[], init_app_name="ezsnmp_snmpping"):
+    """
+    Instruct a remote SNMP agent to execute a DISMAN-PING-MIB ping test.
+
+    Wraps the Net-SNMP ``snmpping`` utility supporting ``-Cc<pings>`` (1-15)
+    and ``-Cs<size>`` (0-65507) against agents implementing ``DISMAN-PING-MIB``.
+
+    :param netsnmp_args: The arguments required for the snmpping operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of ping header and summary statistics lines
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is ``ConnectionErrorBase``
+    :raises GenericError: If the exception type is ``GenericErrorBase``
+    :raises PacketError: If the exception type is ``PacketErrorBase``
+    :raises ParseError: If the exception type is ``ParseErrorBase``
+    :raises TimeoutError: If the exception type is ``TimeoutErrorBase``
+    :raises UnknownObjectIDError: If DISMAN-PING-MIB OIDs cannot be resolved
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpping
+        >>> snmpping(["-v2c", "-c", "public", "-Cc3", "localhost:11161", "127.0.0.1"])
+        ('PING ...', '--- ... ping statistics ---', ...)
+    """
+    return netsnmp_snmpping(netsnmp_args, init_app_name)
