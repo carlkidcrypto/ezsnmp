@@ -31,6 +31,7 @@ from .exceptions import (
     _handle_error,
 )
 from .netsnmp import (
+    encode_keychange,
     snmpbulkget,
     snmpbulkwalk,
     snmpdf,
@@ -42,6 +43,7 @@ from .netsnmp import (
     snmptranslate,
     snmptrap,
     snmpusm,
+    snmpvacm,
     snmpwalk,
 )
 from .session import Session, SessionOptions

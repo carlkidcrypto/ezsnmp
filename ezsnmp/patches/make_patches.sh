@@ -56,6 +56,8 @@ for VERSION in "$@"; do
         "snmptable"
         "snmptranslate"
         "snmpusm"
+        "encode_keychange"
+        "snmpvacm"
     )
 
     # 4. Loop through the tools and generate a versioned patch file for each

@@ -1,0 +1,1105 @@
+--- a/net-snmp-5.10/apps/snmpvacm.c
++++ b/net-snmp-5.10/apps/snmpvacm.cpp
+@@ -1,7 +1,7 @@
++/* straight copy from https://github.com/net-snmp/net-snmp/tree/master/apps */
+ /*
+  * snmpvacm.c - send snmp SET requests to a network entity to change the
+  *             vacm database
+- *
+  */
+ #include <net-snmp/net-snmp-config.h>
+ 
+@@ -20,8 +20,8 @@
+ #ifdef HAVE_NETINET_IN_H
+ #include <netinet/in.h>
+ #endif
+-#include <stdio.h>
+ #include <ctype.h>
++#include <stdio.h>
+ #ifdef TIME_WITH_SYS_TIME
+ # include <sys/time.h>
+ # include <time.h>
+@@ -44,6 +44,17 @@
+ 
+ #include <net-snmp/net-snmp-includes.h>
+ 
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include "exceptionsbase.h"
++#include "helpers.h"
++#include "snmpvacm.h"
++#include "thread_safety.h"
++
+ #define CMD_CREATESEC2GROUP_NAME    "createSec2Group"
+ #define CMD_CREATESEC2GROUP         1
+ #define CMD_DELETESEC2GROUP_NAME    "deleteSec2Group"
+@@ -63,674 +74,480 @@
+ 
+ #define CMD_NUM    8
+ 
+-static const char *successNotes[CMD_NUM] = {
+-    "Sec2group successfully created.",
+-    "Sec2group successfully deleted.",
+-    "Access successfully created.",
+-    "Access successfully deleted.",
+-    "View successfully created.",
+-    "View successfully deleted.",
+-    "AuthAccess successfully created.",
+-    "AuthAccess successfully deleted."
+-};
+-
+-#define                   SEC2GROUP_OID_LEN	11
+-#define                   ACCESS_OID_LEN   	11
+-#define                   VIEW_OID_LEN    	12
+-#define                   AUTH_OID_LEN   	12
+-
+-static oid      vacmGroupName[MAX_OID_LEN] =
+-    { 1, 3, 6, 1, 6, 3, 16, 1, 2, 1, 3 },
+-    vacmSec2GroupStatus[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 2, 1, 5}, vacmAccessContextMatch[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 4}, vacmAccessReadViewName[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 5}, vacmAccessWriteViewName[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 6}, vacmAccessNotifyViewName[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 7}, vacmAccessStatus[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 9}, vacmViewTreeFamilyMask[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 3}, vacmViewTreeFamilyType[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 4},
+-    vacmViewTreeFamilyStatus[MAX_OID_LEN] = {
+-1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 6}
+-
+-;
+-
+-#define NSVACMACCESSTABLE    1, 3, 6, 1, 4, 1, 8072, 1, 9, 1
+-static oid nsVacmContextPfx[MAX_OID_LEN]  = { NSVACMACCESSTABLE, 1, 2 };
+-static oid nsVacmViewName[MAX_OID_LEN]    = { NSVACMACCESSTABLE, 1, 3 };
+-static oid nsVacmRowStatus[MAX_OID_LEN]   = { NSVACMACCESSTABLE, 1, 5 };
++namespace {
+ 
+-int             viewTreeFamilyType = 1;
++char const *const kSuccessNotes[CMD_NUM] = {
++    "Sec2group successfully created.",  "Sec2group successfully deleted.",
++    "Access successfully created.",     "Access successfully deleted.",
++    "View successfully created.",       "View successfully deleted.",
++    "AuthAccess successfully created.", "AuthAccess successfully deleted."};
++
++constexpr size_t kSec2GroupOidLen = 11;
++constexpr size_t kAccessOidLen = 11;
++constexpr size_t kViewOidLen = 12;
++constexpr size_t kAuthOidLen = 12;
++
++constexpr oid kVacmGroupName[kSec2GroupOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 2, 1, 3};
++constexpr oid kVacmSec2GroupStatus[kSec2GroupOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 2, 1, 5};
++constexpr oid kVacmAccessContextMatch[kAccessOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 4};
++constexpr oid kVacmAccessReadViewName[kAccessOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 5};
++constexpr oid kVacmAccessWriteViewName[kAccessOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 6};
++constexpr oid kVacmAccessNotifyViewName[kAccessOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 7};
++constexpr oid kVacmAccessStatus[kAccessOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 4, 1, 9};
++constexpr oid kVacmViewTreeFamilyMask[kViewOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 3};
++constexpr oid kVacmViewTreeFamilyType[kViewOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 4};
++constexpr oid kVacmViewTreeFamilyStatus[kViewOidLen] = {1, 3, 6, 1, 6, 3, 16, 1, 5, 2, 1, 6};
++
++constexpr oid kNsVacmContextPfx[kAuthOidLen] = {1, 3, 6, 1, 4, 1, 8072, 1, 9, 1, 1, 2};
++constexpr oid kNsVacmViewName[kAuthOidLen] = {1, 3, 6, 1, 4, 1, 8072, 1, 9, 1, 1, 3};
++constexpr oid kNsVacmRowStatus[kAuthOidLen] = {1, 3, 6, 1, 4, 1, 8072, 1, 9, 1, 1, 5};
++
++// Protected by g_netsnmp_setup_mutex during snmp_parse_args()
++int g_vacm_view_tree_family_type = 1;
++std::string g_vacm_opt_error;
++
++void build_auth_oid(oid const *prefix_oid,
++                    oid *out,
++                    size_t *out_len,
++                    char const *group_name,
++                    char const *prefix,
++                    int model,
++                    int level,
++                    char const *authtype) {
++   size_t const g_len = strlen(group_name);
++   size_t const p_len = prefix ? strlen(prefix) : 0;
++   size_t const a_len = strlen(authtype);
++   size_t const needed = kAuthOidLen + 1 + g_len + 1 + p_len + 2 + 1 + a_len;
++   if (needed > MAX_OID_LEN) {
++      throw ParseErrorBase("VACM auth OID exceeds MAX_OID_LEN.\n");
++   }
++   memcpy(out, prefix_oid, kAuthOidLen * sizeof(oid));
++   size_t idx = kAuthOidLen;
++   out[idx++] = static_cast<oid>(g_len);
++   for (size_t i = 0; i < g_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(group_name[i]);
++   }
++   out[idx++] = static_cast<oid>(p_len);
++   for (size_t i = 0; i < p_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(prefix[i]);
++   }
++   out[idx++] = static_cast<oid>(model);
++   out[idx++] = static_cast<oid>(level);
++   out[idx++] = static_cast<oid>(a_len);
++   for (size_t i = 0; i < a_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(authtype[i]);
++   }
++   *out_len = idx;
++}
++
++void build_access_oid(oid const *prefix_oid,
++                      oid *out,
++                      size_t *out_len,
++                      char const *group_name,
++                      char const *prefix,
++                      int model,
++                      int level) {
++   size_t const g_len = strlen(group_name);
++   size_t const p_len = prefix ? strlen(prefix) : 0;
++   size_t const needed = kAccessOidLen + 1 + g_len + 1 + p_len + 2;
++   if (needed > MAX_OID_LEN) {
++      throw ParseErrorBase("VACM access OID exceeds MAX_OID_LEN.\n");
++   }
++   memcpy(out, prefix_oid, kAccessOidLen * sizeof(oid));
++   size_t idx = kAccessOidLen;
++   out[idx++] = static_cast<oid>(g_len);
++   for (size_t i = 0; i < g_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(group_name[i]);
++   }
++   out[idx++] = static_cast<oid>(p_len);
++   for (size_t i = 0; i < p_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(prefix[i]);
++   }
++   out[idx++] = static_cast<oid>(model);
++   out[idx++] = static_cast<oid>(level);
++   *out_len = idx;
++}
++
++void build_sec2group_oid(
++    oid const *prefix_oid, oid *out, size_t *out_len, int model, char const *name) {
++   size_t const n_len = strlen(name);
++   size_t const needed = kSec2GroupOidLen + 2 + n_len;
++   if (needed > MAX_OID_LEN) {
++      throw ParseErrorBase("VACM sec2group OID exceeds MAX_OID_LEN.\n");
++   }
++   memcpy(out, prefix_oid, kSec2GroupOidLen * sizeof(oid));
++   size_t idx = kSec2GroupOidLen;
++   out[idx++] = static_cast<oid>(model);
++   out[idx++] = static_cast<oid>(n_len);
++   for (size_t i = 0; i < n_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(name[i]);
++   }
++   *out_len = idx;
++}
++
++void build_view_oid(oid const *prefix_oid,
++                    oid *out,
++                    size_t *out_len,
++                    char const *view_name,
++                    char const *view_subtree,
++                    SessionInputOptions const &input_opts) {
++   oid c_oid[MAX_OID_LEN];
++   size_t c_oid_length = MAX_OID_LEN;
++   {
++      std::lock_guard<std::mutex> mib_lock(g_netsnmp_mib_mutex);
++      ScopedInputOptions scoped_input(input_opts);
++      if (!snmp_parse_oid(view_subtree, c_oid, &c_oid_length)) {
++         throw UnknownObjectIDErrorBase("Error parsing subtree (" + std::string(view_subtree) +
++                                        ")\n");
++      }
++   }
++
++   size_t const v_len = strlen(view_name);
++   size_t const needed = kViewOidLen + 1 + v_len + 1 + c_oid_length;
++   if (needed > MAX_OID_LEN) {
++      throw ParseErrorBase("VACM view OID exceeds MAX_OID_LEN.\n");
++   }
++   memcpy(out, prefix_oid, kViewOidLen * sizeof(oid));
++   size_t idx = kViewOidLen;
++   out[idx++] = static_cast<oid>(v_len);
++   for (size_t i = 0; i < v_len; ++i) {
++      out[idx++] = static_cast<unsigned char>(view_name[i]);
++   }
++   out[idx++] = static_cast<oid>(c_oid_length);
++   for (size_t i = 0; i < c_oid_length; ++i) {
++      out[idx++] = c_oid[i];
++   }
++   *out_len = idx;
++}
++
++int parse_int_arg(char const *str, char const *label) {
++   int val = 0;
++   if (str == nullptr || sscanf(str, "%d", &val) != 1) {
++      throw ParseErrorBase(std::string("invalid ") + label + "\n");
++   }
++   return val;
++}
+ 
+-void
+-usage(void)
+-{
++} // namespace
++
++void snmpvacm_usage(void) {
+     fprintf(stderr, "Usage: snmpvacm ");
+     snmp_parse_args_usage(stderr);
+     fprintf(stderr, " COMMAND\n\n");
+     snmp_parse_args_descriptions(stderr);
+     fprintf(stderr, "\nsnmpvacm commands:\n");
+-    fprintf(stderr, "        createAccess     GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL CONTEXTMATCH READVIEWNAME WRITEVIEWNAME NOTIFYVIEWNAME\n");
+-    fprintf(stderr, "        deleteAccess     GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL\n");
++   fprintf(stderr,
++           "        createAccess     GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL "
++           "CONTEXTMATCH READVIEWNAME WRITEVIEWNAME NOTIFYVIEWNAME\n");
++   fprintf(stderr,
++           "        deleteAccess     GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL\n");
+     fprintf(stderr, "        createSec2Group  MODEL SECURITYNAME  GROUPNAME\n");
+     fprintf(stderr, "        deleteSec2Group  MODEL SECURITYNAME\n");
+     fprintf(stderr, "  [-Ce] createView       NAME SUBTREE [MASK]\n");
+     fprintf(stderr, "        deleteView       NAME SUBTREE\n");
+-    fprintf(stderr, "        createAuth       GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL AUTHTYPE CONTEXTMATCH VIEWNAME\n");
+-    fprintf(stderr, "        deleteAuth       GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL AUTHTYPE\n");
+-}
+-
+-
+-void
+-auth_oid(oid * it, size_t * len, const char *groupName,
+-           const char *prefix, int model, int level, const char *authtype)
+-{
+-    int             i;
+-    int             itIndex = AUTH_OID_LEN;
+-
+-    if (itIndex + 1 + strlen(groupName) + 1 + (prefix ? strlen(prefix) : 0) +
+-        2 + 1 + strlen(authtype) > MAX_OID_LEN) {
+-        fprintf(stderr, "OID length exceeds MAX_OID_LEN\n");
+-        exit(1);
+-    }
+-
+-    it[itIndex++] = strlen(groupName);
+-    for (i = 0; i < (int) strlen(groupName); i++)
+-        it[itIndex++] = groupName[i];
+-
+-    if (prefix) {
+-        it[itIndex++] = strlen(prefix);
+-        for (i = 0; i < (int) strlen(prefix); i++)
+-            it[itIndex++] = prefix[i];
+-    } else
+-        it[itIndex++] = 0;
+-
+-    it[itIndex++] = model;
+-    it[itIndex++] = level;
+-
+-    it[itIndex++] = strlen(authtype);
+-    for (i = 0; i < (int) strlen(authtype); i++)
+-        it[itIndex++] = authtype[i];
+-
+-    *len = itIndex;
+-}
+-
+-void
+-access_oid(oid * it, size_t * len, const char *groupName,
+-           const char *prefix, int model, int level)
+-{
+-    int             i;
+-
+-    int             itIndex = ACCESS_OID_LEN;
+-
+-    if (itIndex + 4 + strlen(groupName) +
+-        (prefix ? strlen(prefix) : 0) > MAX_OID_LEN) {
+-        fprintf(stderr, "OID length exceeds MAX_OID_LEN\n");
+-        exit(1);
+-    }
+-
+-    it[itIndex++] = strlen(groupName);
+-    for (i = 0; i < (int) strlen(groupName); i++)
+-        it[itIndex++] = groupName[i];
+-
+-    if (prefix) {
+-        it[itIndex++] = strlen(prefix);
+-        for (i = 0; i < (int) strlen(prefix); i++)
+-            it[itIndex++] = prefix[i];
+-    } else
+-        it[itIndex++] = 0;
+-
+-    it[itIndex++] = model;
+-    it[itIndex++] = level;
+-
+-    *len = itIndex;
+-}
+-
+-
+-void
+-sec2group_oid(oid * it, size_t * len, int model, const char *name)
+-{
+-    int             i;
+-
+-    int             itIndex = SEC2GROUP_OID_LEN;
+-
+-    if (itIndex + 2 + strlen(name) > MAX_OID_LEN) {
+-        fprintf(stderr, "OID length exceeds MAX_OID_LEN\n");
+-        exit(1);
+-    }
+-
+-    *len = itIndex + 2 + strlen(name);
+-
+-    it[itIndex++] = model;
+-
+-    it[itIndex++] = strlen(name);
+-    for (i = 0; i < (int) strlen(name); i++)
+-        it[itIndex++] = name[i];
+-}
+-
+-void
+-view_oid(oid * it, size_t * len, const char *viewName, char *viewSubtree)
+-{
+-    int             i;
+-    oid             c_oid[SPRINT_MAX_LEN];
+-    size_t          c_oid_length = SPRINT_MAX_LEN;
+-
+-    int             itIndex = VIEW_OID_LEN;
+-
+-    if (!snmp_parse_oid(viewSubtree, c_oid, &c_oid_length)) {
+-        printf("Error parsing subtree (%s)\n", viewSubtree);
+-        exit(1);
+-    }
+-
+-    if (itIndex + 2 + strlen(viewName) + c_oid_length > MAX_OID_LEN) {
+-        fprintf(stderr, "OID length exceeds MAX_OID_LEN\n");
+-        exit(1);
+-    }
+-
+-    *len = itIndex + 2 + strlen(viewName) + c_oid_length;
+-
+-    it[itIndex++] = strlen(viewName);
+-    for (i = 0; i < (int) strlen(viewName); i++)
+-        it[itIndex++] = viewName[i];
+-
+-    
+-    it[itIndex++] = c_oid_length;
+-    for (i = 0; i < (int) c_oid_length; i++)
+-        it[itIndex++] = c_oid[i];
+-
+-    /*
+-     * sprint_objid(c_oid, it, *len); 
+-     */
++   fprintf(stderr,
++           "        createAuth       GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL "
++           "AUTHTYPE CONTEXTMATCH VIEWNAME\n");
++   fprintf(stderr,
++           "        deleteAuth       GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL "
++           "AUTHTYPE\n");
+ }
+ 
+-static void
+-optProc(int argc, char *const *argv, int opt)
+-{
+-    switch (opt) {
+-    case 'C':
++void snmpvacm_optProc(int argc, char *const *argv, int opt) {
++   (void)argc;
++   (void)argv;
++   if (opt == 'C') {
+         while (*optarg) {
+             switch (*optarg++) {
+             case 'e':
+-                viewTreeFamilyType = 2;
++               g_vacm_view_tree_family_type = 2;
+                 break;
+-
+-            default:
+-                fprintf(stderr,
+-                        "Unknown flag passed to -C: %c\n", optarg[-1]);
+-                exit(1);
++            default: {
++               g_vacm_opt_error =
++                   "Unknown flag passed to -C: " + std::string(1, optarg[-1]) + "\n";
++               return;
++            }
+             }
+         }
+-        break;
+     }
+ }
+ 
++std::vector<std::string> snmpvacm(std::vector<std::string> const &args,
++                                  std::string const &init_app_name) {
++   int argc = 0;
++   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
+ 
+-int
+-main(int argc, char *argv[])
+-{
+-    netsnmp_session session, *ss;
+-    netsnmp_pdu    *pdu = NULL, *response = NULL;
+-#ifdef notused
+-    netsnmp_variable_list *vars;
+-#endif
+-
+-    int             arg;
+-#ifdef notused
+-    int             count;
+-    int             current_name = 0;
+-    int             current_type = 0;
+-    int             current_value = 0;
+-    char           *names[128];
+-    char            types[128];
+-    char           *values[128];
+-    oid             name[MAX_OID_LEN];
+-#endif
+-    size_t          name_length;
+-    int             status;
+-    int             exitval = 1;
+-    int             command = 0;
+-    long            longvar;
+-    int             secModel, secLevel, contextMatch;
+-    unsigned int    val, i = 0;
+-    char           *mask, *groupName, *prefix, *authtype;
+-    u_char          viewMask[VACMSTRINGLEN];
+-    char           *st;
++   netsnmp_session session{};
++   SnmpSessionCleanupGuard session_cleanup_guard(&session);
++   std::unique_ptr<void, SnmpSingleSessionCloser> ss;
++   netsnmp_pdu *response = nullptr;
++   std::vector<std::string> return_vector;
+ 
++   netsnmp_thread_init(init_app_name);
+     SOCK_STARTUP;
++   SockCleanupGuard sock_cleanup_guard;
+ 
+-    /*
+-     * get the common command line arguments 
+-     */
+-    switch (arg = snmp_parse_args(argc, argv, &session, "C:", optProc)) {
++   int arg = 0;
++   int view_tree_family_type = 1;
++   std::string opt_error;
++   SessionInputOptions input_opts{};
++   std::string parse_stderr;
++   {
++      std::lock_guard<std::mutex> setup_lock(g_netsnmp_setup_mutex);
++      InputOptionsResetGuard input_reset_guard;
++      g_vacm_view_tree_family_type = 1;
++      g_vacm_opt_error.clear();
++      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpvacm_optProc, parse_stderr);
++      view_tree_family_type = g_vacm_view_tree_family_type;
++      opt_error = std::move(g_vacm_opt_error);
++      g_vacm_opt_error.clear();
++      input_opts = capture_net_snmp_input_options();
++   }
++
++   if (!opt_error.empty()) {
++      throw ParseErrorBase(opt_error);
++   }
++
++   switch (arg) {
+     case NETSNMP_PARSE_ARGS_ERROR:
+-        goto out;
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR\n" : parse_stderr);
+     case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+-        exitval = 0;
+-        goto out;
++         return return_vector;
+     case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+-        usage();
+-        goto out;
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR_USAGE\n"
++                                                   : parse_stderr);
+     default:
+         break;
+     }
+ 
+-    /*
+-     * open an SNMP session 
+-     */
+-    /*
+-     * Note:  this wil obtain the engineID needed below 
+-     */
+-    ss = snmp_open(&session);
+-    if (ss == NULL) {
+-        /*
+-         * diagnose snmp_open errors with the input netsnmp_session pointer 
+-         */
+-        snmp_sess_perror("snmpvacm", &session);
+-        goto out;
++   if (arg >= argc) {
++      throw ParseErrorBase("Please specify an operation to perform.\n");
+     }
+ 
+-    /*
+-     * create PDU for SET request and add object names and values to request 
+-     */
+-    pdu = snmp_pdu_create(SNMP_MSG_SET);
+-
+-    if (arg >= argc) {
+-        fprintf(stderr, "Please specify a operation to perform.\n");
+-        usage();
+-        goto close_session;
++   std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_SET));
++   if (!pdu) {
++      throw GenericErrorBase("Failed to allocate SNMP SET PDU.\n");
+     }
+ 
+-    if (strcmp(argv[arg], CMD_DELETEVIEW_NAME) == 0)
+-        /*
+-         * deleteView: delete a view
+-         *
+-         * deleteView NAME SUBTREE
+-         *
+-         */
+-    {
++   int command = 0;
++   oid name_buf[MAX_OID_LEN];
++   size_t name_length = 0;
++   long longvar = 0;
++
++   if (strcmp(argv[arg], CMD_DELETEVIEW_NAME) == 0) {
+         if (++arg + 2 != argc) {
+-            fprintf(stderr, "You must specify the view to delete\n");
+-            usage();
+-            goto close_session;
++         throw ParseErrorBase("You must specify the view to delete (deleteView NAME SUBTREE).\n");
+         }
+-
+         command = CMD_DELETEVIEW;
+-        name_length = VIEW_OID_LEN;
+-        view_oid(vacmViewTreeFamilyStatus, &name_length, argv[arg],
+-                 argv[arg + 1]);
++      build_view_oid(kVacmViewTreeFamilyStatus, name_buf, &name_length, argv[arg], argv[arg + 1],
++                     input_opts);
+         longvar = RS_DESTROY;
+-        snmp_pdu_add_variable(pdu, vacmViewTreeFamilyStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-    } else if (strcmp(argv[arg], CMD_CREATEVIEW_NAME) == 0)
+-        /*
+-         * createView: create a view
+-         *
+-         * createView NAME SUBTREE MASK
+-         *
+-         */
+-    {
+-        if (++arg + 2 > argc) {
+-            fprintf(stderr, "You must specify name, subtree and mask\n");
+-            usage();
+-            goto close_session;
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++   } else if (strcmp(argv[arg], CMD_CREATEVIEW_NAME) == 0) {
++      if (++arg + 2 > argc || arg + 3 < argc) {
++         throw ParseErrorBase("You must specify name, subtree, and optional mask.\n");
+         }
+         command = CMD_CREATEVIEW;
+-        name_length = VIEW_OID_LEN;
+-        view_oid(vacmViewTreeFamilyStatus, &name_length, argv[arg],
+-                 argv[arg + 1]);
++      build_view_oid(kVacmViewTreeFamilyStatus, name_buf, &name_length, argv[arg], argv[arg + 1],
++                     input_opts);
+         longvar = RS_CREATEANDGO;
+-        snmp_pdu_add_variable(pdu, vacmViewTreeFamilyStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-        /*
+-         * Mask
+-         */
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++
++      u_char view_mask[VACMSTRINGLEN];
++      size_t mask_len = 0;
+         if (arg + 3 == argc) {
+-            mask = argv[arg + 2];
+-            for (mask = strtok_r(mask, ".:", &st); mask; mask = strtok_r(NULL, ".:", &st)) {
+-                if (i >= sizeof(viewMask)) {
+-                    printf("MASK too long\n");
+-                    goto close_session;
+-                }
+-                if (sscanf(mask, "%x", &val) == 0) {
+-                    printf("invalid MASK\n");
+-                    goto close_session;
++         std::string const mask_str(argv[arg + 2]);
++         size_t pos = 0;
++         while (pos < mask_str.size()) {
++            size_t next = mask_str.find_first_of(".:", pos);
++            std::string token = (next == std::string::npos) ? mask_str.substr(pos)
++                                                            : mask_str.substr(pos, next - pos);
++            if (!token.empty()) {
++               if (mask_len >= sizeof(view_mask)) {
++                  throw ParseErrorBase("MASK too long\n");
++               }
++               unsigned int val = 0;
++               if (sscanf(token.c_str(), "%x", &val) != 1 || val > 0xffU) {
++                  throw ParseErrorBase("invalid MASK\n");
++               }
++               view_mask[mask_len++] = static_cast<u_char>(val);
++            }
++            if (next == std::string::npos) {
++               break;
+                 }
+-                viewMask[i] = val;
+-                i++;
++            pos = next + 1;
+             }
+ 	} else {
+-            for (i=0 ; i < (name_length+7)/8 && i < sizeof(viewMask); i++)
+-                viewMask[i] = (u_char)0xff;
++         size_t const default_len = (name_length + 7) / 8;
++         mask_len = default_len < sizeof(view_mask) ? default_len : sizeof(view_mask);
++         memset(view_mask, 0xff, mask_len);
+         }
+-        view_oid(vacmViewTreeFamilyMask, &name_length, argv[arg],
+-                 argv[arg + 1]);
+-        snmp_pdu_add_variable(pdu, vacmViewTreeFamilyMask, name_length,
+-                              ASN_OCTET_STR, viewMask, i);
+-
+-        view_oid(vacmViewTreeFamilyType, &name_length, argv[arg],
+-                 argv[arg + 1]);
+-        snmp_pdu_add_variable(pdu, vacmViewTreeFamilyType, name_length,
+-                              ASN_INTEGER, (u_char *) & viewTreeFamilyType,
+-                              sizeof(viewTreeFamilyType));
+ 
+-    } else if (strcmp(argv[arg], CMD_DELETESEC2GROUP_NAME) == 0)
+-        /*
+-         * deleteSec2Group: delete security2group
+-         *
+-         * deleteSec2Group  MODEL SECURITYNAME
+-         *
+-         */
+-    {
++      build_view_oid(kVacmViewTreeFamilyMask, name_buf, &name_length, argv[arg], argv[arg + 1],
++                     input_opts);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR, view_mask, mask_len);
++
++      build_view_oid(kVacmViewTreeFamilyType, name_buf, &name_length, argv[arg], argv[arg + 1],
++                     input_opts);
++      long type_val = static_cast<long>(view_tree_family_type);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&type_val), sizeof(type_val));
++   } else if (strcmp(argv[arg], CMD_DELETESEC2GROUP_NAME) == 0) {
+         if (++arg + 2 != argc) {
+-            fprintf(stderr, "You must specify the sec2group to delete\n");
+-            usage();
+-            goto close_session;
++         throw ParseErrorBase("You must specify the sec2group to delete.\n");
+         }
+-
+         command = CMD_DELETESEC2GROUP;
+-        name_length = SEC2GROUP_OID_LEN;
+-        if (sscanf(argv[arg], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        sec2group_oid(vacmSec2GroupStatus, &name_length, secModel,
+-                      argv[arg + 1]);
++      int const sec_model = parse_int_arg(argv[arg], "security model");
++      build_sec2group_oid(kVacmSec2GroupStatus, name_buf, &name_length, sec_model, argv[arg + 1]);
+         longvar = RS_DESTROY;
+-        snmp_pdu_add_variable(pdu, vacmSec2GroupStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-    } else if (strcmp(argv[arg], CMD_CREATESEC2GROUP_NAME) == 0)
+-        /*
+-         * createSec2Group: create a security2group
+-         *
+-         * createSec2Group  MODEL SECURITYNAME GROUPNAME
+-         *
+-         */
+-    {
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++   } else if (strcmp(argv[arg], CMD_CREATESEC2GROUP_NAME) == 0) {
+         if (++arg + 3 != argc) {
+-            fprintf(stderr,
+-                    "You must specify model, security name and group name\n");
+-            usage();
+-            goto close_session;
++         throw ParseErrorBase("You must specify model, security name and group name.\n");
+         }
+-
+         command = CMD_CREATESEC2GROUP;
+-        name_length = SEC2GROUP_OID_LEN;
+-        if (sscanf(argv[arg], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        sec2group_oid(vacmSec2GroupStatus, &name_length, secModel,
+-                      argv[arg + 1]);
++      int const sec_model = parse_int_arg(argv[arg], "security model");
++      build_sec2group_oid(kVacmSec2GroupStatus, name_buf, &name_length, sec_model, argv[arg + 1]);
+         longvar = RS_CREATEANDGO;
+-        snmp_pdu_add_variable(pdu, vacmSec2GroupStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-        sec2group_oid(vacmGroupName, &name_length, secModel,
+-                      argv[arg + 1]);
+-        snmp_pdu_add_variable(pdu, vacmGroupName, name_length,
+-                              ASN_OCTET_STR, (u_char *) argv[arg + 2],
+-                              strlen(argv[arg + 2]));
+-    } else if (strcmp(argv[arg], CMD_DELETEACCESS_NAME) == 0)
+-        /*
+-         * deleteAccess: delete access entry
+-         *
+-         * deleteAccess  GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL
+-         *
+-         */
+-    {
+-        if (++arg + 3 > argc) {
+-            fprintf(stderr,
+-                    "You must specify the access entry to delete\n");
+-            usage();
+-            goto close_session;
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++      build_sec2group_oid(kVacmGroupName, name_buf, &name_length, sec_model, argv[arg + 1]);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR,
++                            reinterpret_cast<u_char const *>(argv[arg + 2]), strlen(argv[arg + 2]));
++   } else if (strcmp(argv[arg], CMD_DELETEACCESS_NAME) == 0) {
++      if (++arg + 3 > argc || arg + 4 < argc) {
++         throw ParseErrorBase("You must specify the access entry to delete.\n");
+         }
+-
+         command = CMD_DELETEACCESS;
+-        name_length = ACCESS_OID_LEN;
+-        groupName = argv[arg];
+-        if (arg + 4 == argc)
+-            prefix = argv[++arg];
+-        else
+-            prefix = NULL;
+-
+-        if (sscanf(argv[arg + 1], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        if (sscanf(argv[arg + 2], "%d", &secLevel) == 0) {
+-            printf("invalid security level\n");
+-            usage();
+-            goto close_session;
+-        }
+-        access_oid(vacmAccessStatus, &name_length, groupName, prefix,
+-                   secModel, secLevel);
++      char const *group_name = argv[arg];
++      char const *prefix = (arg + 4 == argc) ? argv[++arg] : nullptr;
++      int const sec_model = parse_int_arg(argv[arg + 1], "security model");
++      int const sec_level = parse_int_arg(argv[arg + 2], "security level");
++      build_access_oid(kVacmAccessStatus, name_buf, &name_length, group_name, prefix, sec_model,
++                       sec_level);
+         longvar = RS_DESTROY;
+-        snmp_pdu_add_variable(pdu, vacmAccessStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-    } else if (strcmp(argv[arg], CMD_CREATEACCESS_NAME) == 0)
+-        /*
+-         * createAccess: create access entry
+-         *
+-         * createAccess  GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL CONTEXTMATCH READVIEWNAME WRITEVIEWNAME NOTIFYVIEWNAME
+-         *
+-         */
+-    {
+-        if (++arg + 7 > argc) {
+-            fprintf(stderr,
+-                    "You must specify the access entry to create\n");
+-            usage();
+-            goto close_session;
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++   } else if (strcmp(argv[arg], CMD_CREATEACCESS_NAME) == 0) {
++      if (++arg + 7 > argc || arg + 8 < argc) {
++         throw ParseErrorBase("You must specify the access entry to create.\n");
+         }
+-
+         command = CMD_CREATEACCESS;
+-        name_length = ACCESS_OID_LEN;
+-        groupName = argv[arg];
+-        if (arg + 8 == argc)
+-            prefix = argv[++arg];
+-        else
+-            prefix = NULL;
+-
+-        if (sscanf(argv[arg + 1], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        if (sscanf(argv[arg + 2], "%d", &secLevel) == 0) {
+-            printf("invalid security level\n");
+-            usage();
+-            goto close_session;
+-        }
+-        access_oid(vacmAccessStatus, &name_length, groupName, prefix,
+-                   secModel, secLevel);
++      char const *group_name = argv[arg];
++      char const *prefix = (arg + 8 == argc) ? argv[++arg] : nullptr;
++      int const sec_model = parse_int_arg(argv[arg + 1], "security model");
++      int const sec_level = parse_int_arg(argv[arg + 2], "security level");
++      long context_match = static_cast<long>(parse_int_arg(argv[arg + 3], "contextMatch"));
++
++      build_access_oid(kVacmAccessStatus, name_buf, &name_length, group_name, prefix, sec_model,
++                       sec_level);
+         longvar = RS_CREATEANDGO;
+-        snmp_pdu_add_variable(pdu, vacmAccessStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-
+-        access_oid(vacmAccessContextMatch, &name_length, groupName, prefix,
+-                   secModel, secLevel);
+-        if (sscanf(argv[arg + 3], "%d", &contextMatch) == 0) {
+-            printf("invalid contextMatch\n");
+-            usage();
+-            goto close_session;
+-        }
+-        snmp_pdu_add_variable(pdu, vacmAccessContextMatch, name_length,
+-                              ASN_INTEGER, (u_char *) & contextMatch,
+-                              sizeof(contextMatch));
+-
+-        access_oid(vacmAccessReadViewName, &name_length, groupName, prefix,
+-                   secModel, secLevel);
+-        snmp_pdu_add_variable(pdu, vacmAccessReadViewName, name_length,
+-                              ASN_OCTET_STR, (u_char *) argv[arg + 4],
+-                              strlen(argv[arg + 4]));
+-
+-        access_oid(vacmAccessWriteViewName, &name_length, groupName,
+-                   prefix, secModel, secLevel);
+-        snmp_pdu_add_variable(pdu, vacmAccessWriteViewName, name_length,
+-                              ASN_OCTET_STR, (u_char *) argv[arg + 5],
+-                              strlen(argv[arg + 5]));
+-
+-        access_oid(vacmAccessNotifyViewName, &name_length, groupName,
+-                   prefix, secModel, secLevel);
+-        snmp_pdu_add_variable(pdu, vacmAccessNotifyViewName, name_length,
+-                              ASN_OCTET_STR, (u_char *) argv[arg + 6],
+-                              strlen(argv[arg + 6]));
+-    } else if (strcmp(argv[arg], CMD_DELETEAUTH_NAME) == 0)
+-        /*
+-         * deleteAuth: delete authAccess entry
+-         *
+-         * deleteAuth  GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL AUTHTYPE
+-         *
+-         */
+-    {
+-        if (++arg + 4 > argc) {
+-            fprintf(stderr,
+-                    "You must specify the authAccess entry to delete\n");
+-            usage();
+-            goto close_session;
+-        }
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
+ 
++      build_access_oid(kVacmAccessContextMatch, name_buf, &name_length, group_name, prefix,
++                       sec_model, sec_level);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&context_match), sizeof(context_match));
++
++      build_access_oid(kVacmAccessReadViewName, name_buf, &name_length, group_name, prefix,
++                       sec_model, sec_level);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR,
++                            reinterpret_cast<u_char const *>(argv[arg + 4]), strlen(argv[arg + 4]));
++
++      build_access_oid(kVacmAccessWriteViewName, name_buf, &name_length, group_name, prefix,
++                       sec_model, sec_level);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR,
++                            reinterpret_cast<u_char const *>(argv[arg + 5]), strlen(argv[arg + 5]));
++
++      build_access_oid(kVacmAccessNotifyViewName, name_buf, &name_length, group_name, prefix,
++                       sec_model, sec_level);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR,
++                            reinterpret_cast<u_char const *>(argv[arg + 6]), strlen(argv[arg + 6]));
++   } else if (strcmp(argv[arg], CMD_DELETEAUTH_NAME) == 0) {
++      if (++arg + 4 > argc || arg + 5 < argc) {
++         throw ParseErrorBase("You must specify the authAccess entry to delete.\n");
++      }
+         command = CMD_DELETEAUTH;
+-        name_length = AUTH_OID_LEN;
+-        groupName = argv[arg];
+-        if (arg + 5 == argc)
+-            prefix = argv[++arg];
+-        else
+-            prefix = NULL;
+-
+-        if (sscanf(argv[arg + 1], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        if (sscanf(argv[arg + 2], "%d", &secLevel) == 0) {
+-            printf("invalid security level\n");
+-            usage();
+-            goto close_session;
+-        }
+-        authtype = argv[arg+3];
+-        auth_oid(nsVacmRowStatus, &name_length, groupName, prefix,
+-                   secModel, secLevel, authtype);
++      char const *group_name = argv[arg];
++      char const *prefix = (arg + 5 == argc) ? argv[++arg] : nullptr;
++      int const sec_model = parse_int_arg(argv[arg + 1], "security model");
++      int const sec_level = parse_int_arg(argv[arg + 2], "security level");
++      char const *authtype = argv[arg + 3];
++      build_auth_oid(kNsVacmRowStatus, name_buf, &name_length, group_name, prefix, sec_model,
++                     sec_level, authtype);
+         longvar = RS_DESTROY;
+-        snmp_pdu_add_variable(pdu, nsVacmRowStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-    } else if (strcmp(argv[arg], CMD_CREATEAUTH_NAME) == 0)
+-        /*
+-         * createAuth: create authAccess entry
+-         *
+-         * createAuth  GROUPNAME [CONTEXTPREFIX] SECURITYMODEL SECURITYLEVEL AUTHTYPE CONTEXTMATCH VIEWNAME
+-         *
+-         */
+-    {
+-        if (++arg + 6 > argc) {
+-            fprintf(stderr,
+-                    "You must specify the authAccess entry to create\n");
+-            usage();
+-            goto close_session;
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++   } else if (strcmp(argv[arg], CMD_CREATEAUTH_NAME) == 0) {
++      if (++arg + 6 > argc || arg + 7 < argc) {
++         throw ParseErrorBase("You must specify the authAccess entry to create.\n");
+         }
+-
+         command = CMD_CREATEAUTH;
+-        name_length = AUTH_OID_LEN;
+-        groupName = argv[arg];
+-        if (arg + 7 == argc)
+-            prefix = argv[++arg];
+-        else
+-            prefix = NULL;
+-
+-        if (sscanf(argv[arg + 1], "%d", &secModel) == 0) {
+-            printf("invalid security model\n");
+-            usage();
+-            goto close_session;
+-        }
+-        if (sscanf(argv[arg + 2], "%d", &secLevel) == 0) {
+-            printf("invalid security level\n");
+-            usage();
+-            goto close_session;
+-        }
+-        authtype = argv[arg+3];
+-        auth_oid(nsVacmRowStatus, &name_length, groupName, prefix,
+-                   secModel, secLevel, authtype);
++      char const *group_name = argv[arg];
++      char const *prefix = (arg + 7 == argc) ? argv[++arg] : nullptr;
++      int const sec_model = parse_int_arg(argv[arg + 1], "security model");
++      int const sec_level = parse_int_arg(argv[arg + 2], "security level");
++      char const *authtype = argv[arg + 3];
++      long context_match = static_cast<long>(parse_int_arg(argv[arg + 4], "contextMatch"));
++
++      build_auth_oid(kNsVacmRowStatus, name_buf, &name_length, group_name, prefix, sec_model,
++                     sec_level, authtype);
+         longvar = RS_CREATEANDGO;
+-        snmp_pdu_add_variable(pdu, nsVacmRowStatus, name_length,
+-                              ASN_INTEGER, (u_char *) & longvar,
+-                              sizeof(longvar));
+-
+-        auth_oid(nsVacmContextPfx, &name_length, groupName, prefix,
+-                   secModel, secLevel, authtype);
+-        if (sscanf(argv[arg + 4], "%d", &contextMatch) == 0) {
+-            printf("invalid contextMatch\n");
+-            usage();
+-            goto close_session;
+-        }
+-        snmp_pdu_add_variable(pdu, nsVacmContextPfx, name_length,
+-                              ASN_INTEGER, (u_char *) & contextMatch,
+-                              sizeof(contextMatch));
+-
+-        auth_oid(nsVacmViewName, &name_length, groupName, prefix,
+-                   secModel, secLevel, authtype);
+-        snmp_pdu_add_variable(pdu, nsVacmViewName, name_length,
+-                              ASN_OCTET_STR, (u_char *) argv[arg + 5],
+-                              strlen(argv[arg + 5]));
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&longvar), sizeof(longvar));
++
++      build_auth_oid(kNsVacmContextPfx, name_buf, &name_length, group_name, prefix, sec_model,
++                     sec_level, authtype);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_INTEGER,
++                            reinterpret_cast<u_char *>(&context_match), sizeof(context_match));
++
++      build_auth_oid(kNsVacmViewName, name_buf, &name_length, group_name, prefix, sec_model,
++                     sec_level, authtype);
++      snmp_pdu_add_variable(pdu.get(), name_buf, name_length, ASN_OCTET_STR,
++                            reinterpret_cast<u_char const *>(argv[arg + 5]), strlen(argv[arg + 5]));
+     } else {
+-        printf("Unknown command\n");
+-        usage();
+-        goto close_session;
++      throw ParseErrorBase("Unknown snmpvacm command: " + std::string(argv[arg]) + "\n");
+     }
+ 
+-    exitval = 0;
++   ss.reset(snmp_sess_open(&session));
++   if (!ss) {
++      snmp_sess_perror_exception("snmpvacm", &session);
++   }
++
++   int const status = snmp_sess_synch_response(static_cast<struct session_list *>(ss.get()),
++                                               pdu.release(), &response);
++   std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> response_guard(response);
+ 
+-    /*
+-     * do the request 
+-     */
+-    status = snmp_synch_response(ss, pdu, &response);
+-    pdu = NULL;
+     if (status == STAT_SUCCESS) {
+-        if (response) {
++      snmp_check_null_response(response);
+             if (response->errstat == SNMP_ERR_NOERROR) {
+-                fprintf(stderr, "%s\n", successNotes[command - 1]);
++         return_vector.push_back(kSuccessNotes[command - 1]);
+             } else {
+-                fprintf(stderr, "Error in packet.\nReason: %s\n",
+-                        snmp_errstring(response->errstat));
++         std::string err_msg =
++             "Error in packet.\nReason: " + std::string(snmp_errstring(response->errstat)) + "\n";
+ 		if (response->errindex != 0){
+-		    int count;
+-		    struct variable_list *vars = response->variables;
+-		    fprintf(stderr, "Failed object: ");
+-		    for(count = 1; vars && (count != response->errindex);
+-			    vars = vars->next_variable, count++)
+-			;
+-		    if (vars)
+-			fprint_objid(stderr, vars->name, vars->name_length);
+-		    fprintf(stderr, "\n");
++            err_msg += "Failed object: ";
++            int count = 1;
++            netsnmp_variable_list *vars = response->variables;
++            for (; vars && count != response->errindex; vars = vars->next_variable, ++count) {
++            }
++            if (vars) {
++               err_msg += print_objid_to_string(vars->name, vars->name_length);
+ 		}
+-                exitval = 2;
++            err_msg += "\n";
+             }
++         throw PacketErrorBase(err_msg);
+         }
+     } else if (status == STAT_TIMEOUT) {
+-        fprintf(stderr, "Timeout: No Response from %s\n",
+-                session.peername);
+-        exitval = 1;
++      throw TimeoutErrorBase("Timeout: No Response from " +
++                             std::string(session.peername ? session.peername : "") + "\n");
+     } else {
+-        snmp_sess_perror("snmpset", ss);
+-        exitval = 1;
++      snmp_single_sess_perror_exception("snmpvacm", ss.get());
+     }
+ 
+-    if (response)
+-        snmp_free_pdu(response);
+-
+-close_session:
+-    snmp_free_pdu(pdu);
+-    snmp_close(ss);
+-
+-out:
+-    netsnmp_cleanup_session(&session);
+-    SOCK_CLEANUP;
+-    return exitval;
++   return return_vector;
+ }
