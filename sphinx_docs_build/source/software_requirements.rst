@@ -92,6 +92,9 @@ execution capability.
 [SNMP-18] The system shall implement ``snmpps`` remote process table querying
 capability via HOST-RESOURCES-MIB.
 
+[SNMP-19] The system shall implement ``snmpdelta`` bounded counter/integer
+delta and rate polling capability (``-Cc <count>``, default 1 sample).
+
 Python API
 ~~~~~~~~~~
 
@@ -104,8 +107,8 @@ automatically release resources on exit.
 [API-03] The system shall expose low-level functional wrappers (``snmpget``,
 ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``, ``snmpset``,
 ``snmpdf``, ``snmpstatus``, ``snmptable``, ``snmptranslate``, ``snmpusm``,
-``snmpvacm``, ``encode_keychange``, ``snmpping``, ``snmpps``, ``snmptrap``)
-that accept raw Net-SNMP CLI-style argument lists.
+``snmpvacm``, ``encode_keychange``, ``snmpping``, ``snmpps``, ``snmpdelta``,
+``snmptrap``) that accept raw Net-SNMP CLI-style argument lists.
 
 [API-04] Each SNMP operation shall return results as a sequence of ``Result`` objects containing the
 following fields: ``oid``, ``index``, ``type``, ``value``, and ``converted_value``.
@@ -186,7 +189,7 @@ validation, and Net-SNMP CLI-style errors across all core C++ operations
 (``snmpget``, ``snmpgetnext``, ``snmpwalk``, ``snmpbulkget``, ``snmpbulkwalk``,
 ``snmpset``, ``snmpdf``, ``snmpstatus``, ``snmptable``, ``snmptranslate``,
 ``snmpusm``, ``snmpvacm``, ``encode_keychange``, ``snmpping``, ``snmpps``,
-and ``snmptrap``) by throwing typed C++ exceptions
+``snmpdelta``, and ``snmptrap``) by throwing typed C++ exceptions
 (such as ``GenericErrorBase``, ``ParseErrorBase``, or ``PacketErrorBase``) that
 propagate directly into Python exceptions, eliminating calls to ``printf``,
 ``fprintf(stderr, ...)``, and process ``exit()``.
