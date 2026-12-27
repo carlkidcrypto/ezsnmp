@@ -18,6 +18,7 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %include "encode_keychange.i"
 %include "snmpbulkget.i"
 %include "snmpbulkwalk.i"
+%include "snmpdelta.i"
 %include "snmpdf.i"
 %include "snmpget.i"
 %include "snmpgetnext.i"
