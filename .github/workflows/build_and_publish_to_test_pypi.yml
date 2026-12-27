@@ -36,16 +36,20 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@8253c5e0523d24977a78b9686525c50c2259d05c
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_pypi_publish.yml@e81b0e5715f292f1345242a415aa4da1e4a95899
     with:
       target: 'testpypi'
       environment-name: 'build_and_publish_to_test_pypi'
-      use-local-wheel-action: true
+      use-shared-wheel-action: true
+      wheel-obj-cache-dir: 'ezsnmp-obj-cache'
+      wheel-prepare-windows-netsnmp: true
+      wheel-net-snmp-version: '5.10.rc2'
+      wheel-net-snmp-sha256: '968893ebdc49b0b7513074b1d4ac1eede4e19a87273b06a928e2b2cc35c00954'
+      wheel-macos-deployment-target-from-build-utils: true
       python-version: '3.14'
       check-changes: true
       changed-files-patterns: |
         .github/workflows/build_and_publish_to_test_pypi.yml
-        .github/actions/build-wheels/action.yml
         pyproject.toml
         setup.cfg
         setup.py
