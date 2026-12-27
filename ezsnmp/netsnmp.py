@@ -1,4 +1,5 @@
 from .netsnmpbase import (
+    encode_keychange as netsnmp_encode_keychange,
     snmpbulkget as netsnmp_snmpbulkget,
     snmpbulkwalk as netsnmp_snmpbulkwalk,
     snmpdf as netsnmp_snmpdf,
@@ -10,6 +11,7 @@ from .netsnmpbase import (
     snmptranslate as netsnmp_snmptranslate,
     snmptrap as netsnmp_snmptrap,
     snmpusm as netsnmp_snmpusm,
+    snmpvacm as netsnmp_snmpvacm,
     snmpwalk as netsnmp_snmpwalk,
 )
 
@@ -464,3 +466,63 @@ def snmpusm(netsnmp_args=[], init_app_name="ezsnmp_snmpusm"):
         ('User successfully created.',)
     """
     return netsnmp_snmpusm(netsnmp_args, init_app_name)
+
+
+def encode_keychange(netsnmp_args=[], init_app_name="ezsnmp_encode_keychange"):
+    """
+    Generate an RFC 3414 USM KeyChange hex string from old and new passphrases.
+
+    Wraps the Net-SNMP ``encode_keychange`` utility using ``-t <hash>``,
+    ``-O <old_passphrase>``, ``-N <new_passphrase>``, ``-E [0x]<engineID>``,
+    and optional ``-v`` verbose output.
+
+    :param netsnmp_args: The arguments required for the encode_keychange operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing Net-SNMP
+    :type init_app_name: str
+    :return: A tuple containing the generated KeyChange hex string (and verbose info if ``-v``)
+    :rtype: tuple[str]
+
+    :raises GenericError: If SCAPI key generation fails
+    :raises ParseError: If CLI options, hash transform, engineID, or passphrases are invalid
+
+    Example:
+        >>> from ezsnmp.netsnmp import encode_keychange
+        >>> encode_keychange(["-t", "sha1", "-E", "0x80001f8880",
+        ...                   "-O", "old_passphrase", "-N", "new_passphrase"])
+        ('...',)
+    """
+    return netsnmp_encode_keychange(netsnmp_args, init_app_name)
+
+
+def snmpvacm(netsnmp_args=[], init_app_name="ezsnmp_snmpvacm"):
+    """
+    Perform an SNMPv3 VACM access control management operation.
+
+    Wraps the Net-SNMP ``snmpvacm`` utility supporting ``createSec2Group``,
+    ``deleteSec2Group``, ``createAccess``, ``deleteAccess``, ``createView``,
+    ``deleteView``, ``createAuth``, and ``deleteAuth`` commands (plus ``-Ce``
+    for excluded view subtrees).
+
+    :param netsnmp_args: The arguments required for the snmpvacm operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of status/output strings from the VACM operation
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is ``ConnectionErrorBase``
+    :raises GenericError: If the exception type is ``GenericErrorBase``
+    :raises PacketError: If the exception type is ``PacketErrorBase``
+    :raises ParseError: If the exception type is ``ParseErrorBase``
+    :raises TimeoutError: If the exception type is ``TimeoutErrorBase``
+    :raises UnknownObjectIDError: If a view subtree OID cannot be parsed
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpvacm
+        >>> snmpvacm(["-v3", "-u", "admin", "-l", "authPriv", "-a", "SHA",
+        ...           "-A", "authpass1", "-x", "AES", "-X", "privpass1",
+        ...           "localhost:11161", "createView", "myview", ".1.3.6.1"])
+        ('View successfully created.',)
+    """
+    return netsnmp_snmpvacm(netsnmp_args, init_app_name)
