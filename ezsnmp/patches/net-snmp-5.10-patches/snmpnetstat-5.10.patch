@@ -1,0 +1,1218 @@
+--- a/net-snmp-5.10/apps/snmpnetstat/main.c
++++ b/net-snmp-5.10/apps/snmpnetstat.cpp
+@@ -1,617 +1,676 @@
+ /*
+- * $OpenBSD: main.c,v 1.52 2005/02/10 14:25:08 itojun Exp $
+- */
+-/*
+- * $NetBSD: main.c,v 1.9 1996/05/07 02:55:02 thorpej Exp $
+- */
+-
+-/*
+- * Copyright (c) 1983, 1988, 1993
+- *      Regents of the University of California.  All rights reserved.
+- *
+- * Redistribution and use in source and binary forms, with or without
+- * modification, are permitted provided that the following conditions
+- * are met:
+- * 1. Redistributions of source code must retain the above copyright
+- *    notice, this list of conditions and the following disclaimer.
+- * 2. Redistributions in binary form must reproduce the above copyright
+- *    notice, this list of conditions and the following disclaimer in the
+- *    documentation and/or other materials provided with the distribution.
+- * 3. Neither the name of the University nor the names of its contributors
+- *    may be used to endorse or promote products derived from this software
+- *    without specific prior written permission.
++ * snmpnetstat.cpp - display network status from a remote entity via SNMP.
+  *
+- * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+- * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+- * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+- * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+- * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+- * SUCH DAMAGE.
++ * Portions of this file are subject to the following copyright(s). See
++ * Net-SNMP's COPYING file for more details and other copyrights that may apply.
++ * Copyright (c) 1983, 1988, 1993 Regents of the University of California.
+  */
+ 
+-#ifndef lint
+-char            copyright[] = "@(#) Copyright (c) 1983, 1988, 1993\n\
+-	Regents of the University of California.  All rights reserved.\n";
+-#endif                          /* not lint */
+-
+ #include <net-snmp/net-snmp-config.h>
+-#include <net-snmp/net-snmp-includes.h>
+-#include <net-snmp/utilities.h>
+ 
++#ifdef HAVE_STDLIB_H
++#include <stdlib.h>
++#endif
+ #ifdef HAVE_UNISTD_H
+ #include <unistd.h>
+ #endif
+-#ifdef HAVE_NETDB_H
+-#include <netdb.h>
++#ifdef HAVE_STRING_H
++#include <string.h>
++#else
++#include <strings.h>
+ #endif
++#include <net-snmp/net-snmp-includes.h>
+ 
+-#include "main.h"
+-#include "netstat.h"
+-
+-#ifdef HAVE_WINSOCK_H
+-#include "winstub.h"
+-#endif
++#include <algorithm>
++#include <cctype>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <sstream>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "exceptionsbase.h"
++#include "helpers.h"
++#include "snmpnetstat.h"
++#include "thread_safety.h"
++
++namespace {
++
++struct SnmpNetstatOptState {
++   bool show_all = false;        // -Ca: show all sockets (including servers)
++   bool show_bytes = false;      // -Cb / -Co: show bytes instead of packets
++   bool show_dropped = false;    // -Cd: show dropped packets
++   bool show_interfaces = false; // -Ci: show interface table
++   bool numeric_only = false;    // -Cn: show numeric addresses
++   bool show_routes = false;     // -Cr: show routing table
++   bool show_stats = false;      // -Cs: show protocol statistics
++   int max_repeaters = 32;       // -CR <num>: GETBULK max-repeaters
++   std::string iface_filter;     // -CI <iface>: filter interface name
++   std::string proto_filter;     // -Cp <proto>: protocol filter
++   std::string opt_error;
++};
+ 
+-int             aflag;          /* show all sockets (including servers) */
+-int             bflag;          /* show bytes instead of packets */
+-int             dflag;          /* show i/f dropped packets */
+-int             gflag;          /* show group (multicast) routing or stats */
+-int             iflag;          /* show interfaces */
+-int             lflag;          /* show routing table with use and ref */
+-int             Lflag;          /* Legacy mibs */
+-int             mflag;          /* show memory stats */
+-int             nflag;          /* show addresses numerically */
+-int             oflag;          /* Open/Net-BSD style octet output */
+-int             pflag;          /* show given protocol */
+-int             qflag;          /* only display non-zero values for output */
+-int             rflag;          /* show routing tables (or routing stats) */
+-int             Sflag;          /* show source address in routing table */
+-int             sflag;          /* show protocol statistics */
+-int             tflag;          /* show i/f watchdog timers */
+-int             vflag;          /* be verbose */
+-
+-
+-int             interval;       /* repeat interval for i/f stats */
+-char           *intrface;       /* desired i/f for stats, or NULL for all i/fs */
+-int             af;             /* address family */
+-int             max_getbulk = 32;       /* specifies the max-repeaters value to use with GETBULK requests */
++// Protected by g_netsnmp_setup_mutex during ezsnmp_parse_args()
++SnmpNetstatOptState g_snmpnetstat_opt;
+ 
+-char           *progname = NULL;
+-const char     *pname;
+-/*
+- * struct nlist nl[] - Omitted
+- */
++std::string to_lower_ascii(std::string s) {
++   for (char &ch : s) {
++      ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
++   }
++   return s;
++}
++
++bool parse_positive_int(char const *text, int &out) {
++   if (!text || text[0] == '\0') {
++      return false;
++   }
++   char *end = nullptr;
++   long const val = std::strtol(text, &end, 10);
++   if (!end || *end != '\0' || val <= 0 || val > 65535) {
++      return false;
++   }
++   out = static_cast<int>(val);
++   return true;
++}
++
++bool is_known_protocol(std::string const &proto) {
++   return proto == "tcp" || proto == "udp" || proto == "ip" || proto == "icmp" || proto == "tcp6" ||
++          proto == "udp6" || proto == "ip6" || proto == "icmp6";
++}
++
++char const *tcp_state_name(long state) {
++   switch (state) {
++      case 1:
++         return "CLOSED";
++      case 2:
++         return "LISTEN";
++      case 3:
++         return "SYN_SENT";
++      case 4:
++         return "SYN_RCVD";
++      case 5:
++         return "ESTABLISHED";
++      case 6:
++         return "FIN_WAIT1";
++      case 7:
++         return "FIN_WAIT2";
++      case 8:
++         return "CLOSE_WAIT";
++      case 9:
++         return "LAST_ACK";
++      case 10:
++         return "CLOSING";
++      case 11:
++         return "TIME_WAIT";
++      case 12:
++         return "DELETE_TCB";
++      default:
++         return "UNKNOWN";
++   }
++}
+ 
+-typedef void    (stringfun) (const char *);
++char const *route_type_flags(long rtype) {
++   switch (rtype) {
++      case 3:
++         return "U";
++      case 4:
++         return "UG";
++      default:
++         return "U";
++   }
++}
+ 
+-struct protox {
+-    /*
+-     * pr_index/pr_sindex - Omitted
+-     */
+-    int             pr_wanted;  /* 1 if wanted, 0 otherwise */
+-    stringfun      *pr_cblocks; /* control blocks printing routine */
+-    stringfun      *pr_stats;   /* statistics printing routine */
+-    const char     *pr_name;    /* well-known name */
+-};
++std::string format_ipv4_octets(unsigned char const *bytes, size_t len) {
++   if (!bytes || len < 4) {
++      return "0.0.0.0";
++   }
++   char buf[32] = {};
++   std::snprintf(buf, sizeof(buf), "%u.%u.%u.%u", static_cast<unsigned>(bytes[0]),
++                 static_cast<unsigned>(bytes[1]), static_cast<unsigned>(bytes[2]),
++                 static_cast<unsigned>(bytes[3]));
++   return std::string(buf);
++}
+ 
+-struct protox   protox[] = {
+-    {1, tcpprotopr, tcp_stats, "tcp"},
+-    {1, udpprotopr, udp_stats, "udp"},
++std::string format_ipv4_from_oids(oid const *parts) {
++   char buf[32] = {};
++   std::snprintf(buf, sizeof(buf), "%lu.%lu.%lu.%lu", static_cast<unsigned long>(parts[0] & 0xff),
++                 static_cast<unsigned long>(parts[1] & 0xff),
++                 static_cast<unsigned long>(parts[2] & 0xff),
++                 static_cast<unsigned long>(parts[3] & 0xff));
++   return std::string(buf);
++}
+ 
+-    {1, (stringfun *) 0, ip_stats, "ip"},       /* protopr Omitted */
+-    {1, (stringfun *) 0, icmp_stats, "icmp"},
+-    /*
+-     * igmp/ah/esp/ipencap/etherip/ipcomp/carp/pfsync/pim - Omitted
+-     */
+-    {0, (stringfun *) 0, (stringfun *) 0, NULL}
+-};
++std::string format_endpoint(std::string const &ip, unsigned long port) {
++   if (port == 0) {
++      return ip + ".*";
++   }
++   return ip + "." + std::to_string(port);
++}
+ 
+-struct protox   ip6protox[] = {
+-    {1, tcp6protopr, (stringfun *) 0, "tcp6"},
+-    {1, udp6protopr, (stringfun *) 0, "udp6"},
++unsigned long var_to_ulong(netsnmp_variable_list const *var) {
++   if (!var || !var->val.integer) {
++      return 0;
++   }
++   if (var->type == ASN_INTEGER || var->type == ASN_COUNTER || var->type == ASN_GAUGE ||
++       var->type == ASN_TIMETICKS || var->type == ASN_UNSIGNED) {
++      return static_cast<unsigned long>(*var->val.integer);
++   }
++   return 0;
++}
+ 
+-    {1, (stringfun *) 0, ip6_stats, "ip6"},     /* ip6protopr Omitted */
+-    {1, (stringfun *) 0, icmp6_stats, "icmp6"},
+-    /*
+-     * pim6/rip6 - Omitted
+-     */
+-    {0, (stringfun *) 0, (stringfun *) 0, NULL}
+-};
++std::string var_to_string(netsnmp_variable_list const *var) {
++   if (!var || !var->val.string || var->val_len == 0) {
++      return "";
++   }
++   if (var->type == ASN_OCTET_STR) {
++      return std::string(reinterpret_cast<char const *>(var->val.string), var->val_len);
++   }
++   if (var->type == ASN_IPADDRESS && var->val_len >= 4) {
++      return format_ipv4_octets(var->val.string, var->val_len);
++   }
++   return "";
++}
+ 
+-struct protox   ipxprotox[] = {
+-    {1, tcpxprotopr, tcp_stats, "tcp"},
+-    {1, udpxprotopr, udp_stats, "udp"},
+-    {1, (stringfun *) 0, ipx_stats, "ip"},      /* ip6protopr Omitted */
+-    {1, (stringfun *) 0, ipx_stats, "ip6"},     /* ip6protopr Omitted */
+-    {1, (stringfun *) 0, icmpx_stats, "icmp"},
+-    {1, (stringfun *) 0, icmpx_stats, "icmp6"},
+-    {0, (stringfun *) 0, (stringfun *) 0, NULL}
++struct WalkRow {
++   std::vector<oid> suffix;
++   unsigned long ulong_val = 0;
++   std::string str_val;
+ };
+ 
+-/*
+- * {ipx,ns,atalk}protox Omitted
+- */
+-
+-struct protox  *protoprotox[] = {
+-    protox, ip6protox, NULL
+-};
++std::vector<WalkRow> walk_subtree(void *ss,
++                                  oid const *base,
++                                  size_t base_len,
++                                  std::string const &peername) {
++   std::vector<WalkRow> rows;
++   std::vector<oid> cur(base, base + base_len);
+ 
+-static void     printproto(struct protox *, const char *);
+-static void     usage(void);
+-static struct protox *name2protox(const char *);
+-static struct protox *knownname(const char *);
++   while (true) {
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GETNEXT));
++      if (!pdu) {
++         throw GenericErrorBase("snmpnetstat: Failed to create GETNEXT PDU\n");
++      }
++      snmp_add_null_var(pdu.get(), cur.data(), cur.size());
+ 
+-netsnmp_session *ss;
+-struct protox  *tp = NULL;      /* for printing cblocks & stats */
++      netsnmp_pdu *raw_resp = nullptr;
++      int const status = snmp_sess_synch_response(static_cast<struct session_list *>(ss),
++                                                  pdu.release(), &raw_resp);
++      std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> resp(raw_resp);
+ 
+-static void
+-optProc(int argc, char *const *argv, int opt)
+-{
+-    switch (opt) {
+-    case 'C':
+-        while (*optarg) {
+-            switch (*optarg++) {
+-            case 'a':
+-                aflag = 1;
+-                break;
+-            case 'b':
+-                bflag = 1;
+-                break;
+-            case 'd':
+-                dflag = 1;
+-                break;
+-            case 'f':
+-                if (!*optarg) {
+-                    if (optind >= argc) {
+-                        usage();
+-                        exit(1);
+-                    }
+-                    optarg = argv[optind++];
+-                }
+-                if (strcmp(optarg, "inet") == 0)
+-                    af = AF_INET;
+-                else if (strcmp(optarg, "inet6") == 0)
+-                    af = AF_INET6;
+-                /*
+-                 * else if (strcmp(optarg, "local") == 0)
+-                 * af = AF_LOCAL;
+-                 * else if (strcmp(optarg, "unix") == 0)
+-                 * af = AF_UNIX;
+-                 * else if (strcmp(optarg, "ipx") == 0)
+-                 * af = AF_IPX;
+-                 * else if (strcmp(optarg, "ns") == 0)
+-                 * af = AF_NS;
+-                 * else if (strcmp(optarg, "encap") == 0)
+-                 * af = PF_KEY;
+-                 * else if (strcmp(optarg, "atalk") == 0)
+-                 * af = AF_APPLETALK;
+-                 */
+-                else {
+-                    (void) fprintf(stderr,
+-                                   "%s: %s: unknown address family\n",
+-                                   progname, optarg);
+-                    exit(1);
++      if (status == STAT_TIMEOUT) {
++         throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
+                 }
+-                return;
+-            case 'g':
+-                gflag = 1;
++      if (status != STAT_SUCCESS || !resp) {
++         snmp_single_sess_perror_exception("snmpnetstat", ss);
++      }
++      if (resp->errstat != SNMP_ERR_NOERROR) {
++         if (resp->errstat == SNMP_ERR_NOSUCHNAME) {
+                 break;
+-            case 'I':
+-                iflag = 1;
+-                if (!*optarg) {
+-                    if (optind >= argc) {
+-                        usage();
+-                        exit(1);
+                     }
+-                    optarg = argv[optind++];
++         throw PacketErrorBase(
++             "snmpnetstat: Error in packet: " + std::string(snmp_errstring(resp->errstat)) + "\n");
+                 }
+-                intrface = optarg;
+-                return;
+-            case 'i':
+-                iflag = 1;
+-                break;
+-            case 'L':
+-                Lflag = 1;
+-                break;
+-                /*
+-                 * case 'L':            FreeBSD: Display listen queue lengths
+-                 * NetBSD:  Suppress link-level routes
+-                 */
+-                /*
+-                 * case 'l':            OpenBSD: Wider IPv6 display
+-                 * Linux:   Listening sockets only
+-                 * lflag = 1;
+-                 * break;
+-                 * case 'M':            *BSD:    Memory image
+-                 * Linux:   Masqueraded connections
+-                 * memf = optarg;
+-                 * break;
+-                 */
+-            case 'm':
+-                mflag = 1;
+-                break;
+-                /*
+-                 * case 'N':            *BSD:    Kernel image
+-                 * nlistf = optarg;
+-                 * break;
+-                 */
+-            case 'n':
+-                nflag = 1;
+-                break;
+-            case 'o':
+-                oflag = 1;
++
++      netsnmp_variable_list const *var = resp->variables;
++      if (!var || var->type == SNMP_ENDOFMIBVIEW || var->type == SNMP_NOSUCHOBJECT ||
++          var->type == SNMP_NOSUCHINSTANCE ||
++          snmp_oid_compare(var->name, (std::min)(base_len, var->name_length), base, base_len) !=
++              0) {
+                 break;
+-                /*
+-                 * case 'P':            NetBSD:
+-                 * OpenBSD: dump PCB block
+-                 */
+-            case 'p':
+-                if (!*optarg) {
+-                    if (optind >= argc) {
+-                        usage();
+-                        exit(1);
+-                    }
+-                    optarg = argv[optind++];
+-                }
+-                if ((tp = name2protox(optarg)) == NULL) {
+-                    (void) fprintf(stderr,
+-                                   "%s: %s: unknown protocol\n",
+-                                   progname, optarg);
+-                    exit(1);
+                 }
+-                pflag = 1;
+-                pname = tp->pr_name;
+-                return;
+-                /*
+-                 * case 'q':            NetBSD:  IRQ information
+-                 * OpenBSD: Suppress inactive I/Fs
+-                 * qflag = 1;
+-                 * break;
+-                 */
+-            case 'r':
+-                rflag = 1;
+-                break;
+-            case 'R':
+-                if (optind < argc) {
+-                    if (argv[optind]) {
+-                        max_getbulk = atoi(argv[optind]);
+-                        if (max_getbulk == 0) {
+-                            usage();
+-                            fprintf(stderr, "Bad -CR option: %s\n",
+-                                    argv[optind]);
+-                            exit(1);
++
++      WalkRow row;
++      if (var->name_length > base_len) {
++         row.suffix.assign(var->name + base_len, var->name + var->name_length);
+                         }
++      row.ulong_val = var_to_ulong(var);
++      row.str_val = var_to_string(var);
++      rows.push_back(std::move(row));
++
++      cur.assign(var->name, var->name + var->name_length);
+                     }
+-                } else {
+-                    usage();
+-                    fprintf(stderr, "Bad -CR option: no argument given\n");
+-                    exit(1);
++
++   return rows;
+                 }
+-                optind++;
+-                break;
+-            case 'S':          /* FreeBSD:
+-                                 * NetBSD:  Semi-numeric display
+-                                 * OpenBSD: Show route source selector */
+-                Sflag = 1;
+-                break;
+-            case 's':
+-                ++sflag;
+-                break;
+-                /*
+-                 * case 't':            FreeBSD:
+-                 * OpenBSD: Display watchdog timers
+-                 * tflag = 1;
+-                 * break;
+-                 * case 'u':            OpenBSD: unix sockets only
+-                 * af = AF_UNIX;
+-                 * break;
+-                 */
+-            case 'v':
+-                vflag = 1;
+-                break;
+-            case 'w':
+-                if (!*optarg) {
+-                    if (optind >= argc) {
+-                        usage();
+-                        exit(1);
++
++std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> fetch_row_columns(
++    void *ss, std::vector<std::vector<oid>> const &col_oids, std::string const &peername) {
++   std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> pdu(snmp_pdu_create(SNMP_MSG_GET));
++   if (!pdu) {
++      throw GenericErrorBase("snmpnetstat: Failed to create GET PDU\n");
+                     }
+-                    optarg = argv[optind++];
++   for (auto const &full_oid : col_oids) {
++      snmp_add_null_var(pdu.get(), full_oid.data(), full_oid.size());
+                 }
+-                interval = atoi(optarg);
+-                iflag = 1;
+-                return;
+-            case '?':
+-            default:
+-                usage();
+-                exit(1);
++
++   netsnmp_pdu *raw_resp = nullptr;
++   int const status =
++       snmp_sess_synch_response(static_cast<struct session_list *>(ss), pdu.release(), &raw_resp);
++   std::unique_ptr<netsnmp_pdu, SnmpPduDeleter> resp(raw_resp);
++
++   if (status == STAT_TIMEOUT) {
++      throw TimeoutErrorBase("Timeout: No Response from " + peername + "\n");
+             }
++   if (status != STAT_SUCCESS || !resp) {
++      snmp_single_sess_perror_exception("snmpnetstat", ss);
+         }
+-        break;                  /* End of '-Cx' switch */
+-
+-        /*
+-         *  Backward compatibility for the main display modes
+-         *    (where this doesn't clash with standard SNMP flags)
+-         */
+-    case 'i':
+-        iflag = 1;
+-        break;
+-    case 'R':
+-        rflag = 1;              /* -r sets the retry count */
+-        break;
+-    case 's':
+-        ++sflag;
+-        break;
++   return resp;
+     }
++
++std::vector<oid> append_suffix(oid const *base, size_t base_len, std::vector<oid> const &suffix) {
++   std::vector<oid> out(base, base + base_len);
++   out.insert(out.end(), suffix.begin(), suffix.end());
++   return out;
+ }
+ 
+-int
+-main(int argc, char *argv[])
+-{
+-    netsnmp_session session;
+-    struct protoent *p;
+-    char           *cp;
+-    int             exit_code = 1;
++std::vector<std::string> run_interface_mode(void *ss,
++                                            SnmpNetstatOptState const &opts,
++                                            std::string const &peername) {
++   // IF-MIB::ifTable columns
++   static oid const kIfIndex[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 1};
++   static oid const kIfDescr[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 2};
++   static oid const kIfMtu[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 4};
++   static oid const kIfInOctets[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 10};
++   static oid const kIfInUcastPkts[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 11};
++   static oid const kIfInErrors[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 14};
++   static oid const kIfOutOctets[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 16};
++   static oid const kIfOutUcastPkts[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 17};
++   static oid const kIfOutDiscards[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 19};
++   static oid const kIfOutErrors[] = {1, 3, 6, 1, 2, 1, 2, 2, 1, 20};
+ 
+-    SOCK_STARTUP;
++   std::vector<std::string> lines;
++   char hdr[256] = {};
++   if (opts.show_bytes) {
++      std::snprintf(hdr, sizeof(hdr), "%-16s %6s %12s %8s %12s %8s%s", "Name", "Mtu", "Ibytes",
++                    "Ierrs", "Obytes", "Oerrs", opts.show_dropped ? "     Drop" : "");
++   } else {
++      std::snprintf(hdr, sizeof(hdr), "%-16s %6s %12s %8s %12s %8s%s", "Name", "Mtu", "Ipkts",
++                    "Ierrs", "Opkts", "Oerrs", opts.show_dropped ? "     Drop" : "");
++   }
++   lines.emplace_back(hdr);
+ 
+-    af = AF_UNSPEC;
+-    cp = strrchr(argv[0], '/');
+-    if (cp)
+-        progname = cp + 1;
+-    else
+-        progname = argv[0];
++   auto const indices = walk_subtree(ss, kIfIndex, OID_LENGTH(kIfIndex), peername);
++   for (auto const &row : indices) {
++      if (row.suffix.empty()) {
++         continue;
++      }
++      std::vector<std::vector<oid>> cols = {
++          append_suffix(kIfDescr, OID_LENGTH(kIfDescr), row.suffix),
++          append_suffix(kIfMtu, OID_LENGTH(kIfMtu), row.suffix),
++          append_suffix(opts.show_bytes ? kIfInOctets : kIfInUcastPkts, OID_LENGTH(kIfInOctets),
++                        row.suffix),
++          append_suffix(kIfInErrors, OID_LENGTH(kIfInErrors), row.suffix),
++          append_suffix(opts.show_bytes ? kIfOutOctets : kIfOutUcastPkts, OID_LENGTH(kIfOutOctets),
++                        row.suffix),
++          append_suffix(kIfOutErrors, OID_LENGTH(kIfOutErrors), row.suffix),
++          append_suffix(kIfOutDiscards, OID_LENGTH(kIfOutDiscards), row.suffix),
++      };
++      auto resp = fetch_row_columns(ss, cols, peername);
++      netsnmp_variable_list const *v = resp->variables;
++      std::string name = v ? var_to_string(v) : "";
++      if (!opts.iface_filter.empty() && name != opts.iface_filter) {
++         continue;
++      }
++      unsigned long mtu = 0;
++      unsigned long in_cnt = 0;
++      unsigned long in_err = 0;
++      unsigned long out_cnt = 0;
++      unsigned long out_err = 0;
++      unsigned long drop = 0;
++      if (v && (v = v->next_variable)) {
++         mtu = var_to_ulong(v);
++      }
++      if (v && (v = v->next_variable)) {
++         in_cnt = var_to_ulong(v);
++      }
++      if (v && (v = v->next_variable)) {
++         in_err = var_to_ulong(v);
++      }
++      if (v && (v = v->next_variable)) {
++         out_cnt = var_to_ulong(v);
++      }
++      if (v && (v = v->next_variable)) {
++         out_err = var_to_ulong(v);
++      }
++      if (v && (v = v->next_variable)) {
++         drop = var_to_ulong(v);
++      }
++
++      char line[256] = {};
++      if (opts.show_dropped) {
++         std::snprintf(line, sizeof(line), "%-16s %6lu %12lu %8lu %12lu %8lu %8lu", name.c_str(),
++                       mtu, in_cnt, in_err, out_cnt, out_err, drop);
++      } else {
++         std::snprintf(line, sizeof(line), "%-16s %6lu %12lu %8lu %12lu %8lu", name.c_str(), mtu,
++                       in_cnt, in_err, out_cnt, out_err);
++      }
++      lines.emplace_back(line);
++   }
++   return lines;
++}
+ 
+-    switch (snmp_parse_args(argc, argv, &session, "C:iRs", optProc)) {
+-    case NETSNMP_PARSE_ARGS_ERROR:
+-        goto out;
+-    case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
+-        exit_code = 0;
+-        goto out;
+-    case NETSNMP_PARSE_ARGS_ERROR_USAGE:
+-        usage();
+-        goto out;
+-    default:
+-        break;
++std::vector<std::string> run_route_mode(void *ss, std::string const &peername) {
++   // RFC1213-MIB::ipRouteTable columns
++   static oid const kRouteDest[] = {1, 3, 6, 1, 2, 1, 4, 21, 1, 1};
++   static oid const kRouteIfIndex[] = {1, 3, 6, 1, 2, 1, 4, 21, 1, 2};
++   static oid const kRouteNextHop[] = {1, 3, 6, 1, 2, 1, 4, 21, 1, 7};
++   static oid const kRouteType[] = {1, 3, 6, 1, 2, 1, 4, 21, 1, 8};
++   static oid const kRouteMask[] = {1, 3, 6, 1, 2, 1, 4, 21, 1, 11};
++
++   std::vector<std::string> lines;
++   char hdr[160] = {};
++   std::snprintf(hdr, sizeof(hdr), "%-18s %-18s %-18s %-6s %s", "Destination", "Gateway", "Mask",
++                 "Flags", "Interface");
++   lines.emplace_back(hdr);
++
++   auto const routes = walk_subtree(ss, kRouteDest, OID_LENGTH(kRouteDest), peername);
++   for (auto const &row : routes) {
++      if (row.suffix.empty()) {
++         continue;
++      }
++      std::vector<std::vector<oid>> cols = {
++          append_suffix(kRouteNextHop, OID_LENGTH(kRouteNextHop), row.suffix),
++          append_suffix(kRouteMask, OID_LENGTH(kRouteMask), row.suffix),
++          append_suffix(kRouteType, OID_LENGTH(kRouteType), row.suffix),
++          append_suffix(kRouteIfIndex, OID_LENGTH(kRouteIfIndex), row.suffix),
++      };
++      auto resp = fetch_row_columns(ss, cols, peername);
++      netsnmp_variable_list const *v = resp->variables;
++      std::string const gw = v ? var_to_string(v) : "0.0.0.0";
++      std::string mask = "0.0.0.0";
++      long rtype = 3;
++      unsigned long if_idx = 0;
++      if (v && (v = v->next_variable)) {
++         mask = var_to_string(v);
++      }
++      if (v && (v = v->next_variable)) {
++         rtype = static_cast<long>(var_to_ulong(v));
++      }
++      if (v && (v = v->next_variable)) {
++         if_idx = var_to_ulong(v);
++      }
++
++      char line[160] = {};
++      std::snprintf(line, sizeof(line), "%-18s %-18s %-18s %-6s if%lu", row.str_val.c_str(),
++                    gw.c_str(), mask.c_str(), route_type_flags(rtype), if_idx);
++      lines.emplace_back(line);
++   }
++   return lines;
++}
++
++void append_stat_group(void *ss,
++                       char const *group_name,
++                       std::vector<std::pair<char const *, std::vector<oid>>> const &counters,
++                       std::string const &peername,
++                       std::vector<std::string> &lines) {
++   std::vector<std::vector<oid>> oids;
++   oids.reserve(counters.size());
++   for (auto const &c : counters) {
++      oids.push_back(c.second);
++   }
++   auto resp = fetch_row_columns(ss, oids, peername);
++   lines.emplace_back(std::string(group_name) + ":");
++   netsnmp_variable_list const *v = resp->variables;
++   for (size_t i = 0; i < counters.size() && v; ++i, v = v->next_variable) {
++      if (v->type == SNMP_NOSUCHOBJECT || v->type == SNMP_NOSUCHINSTANCE) {
++         continue;
++      }
++      lines.emplace_back("    " + std::to_string(var_to_ulong(v)) + " " + counters[i].first);
++   }
+     }
+ 
+-    /*
+-     * Check argc vs optind ??
+-     */
+-    argv += optind;
+-    argc -= optind;
++std::vector<std::string> run_stats_mode(void *ss,
++                                        SnmpNetstatOptState const &opts,
++                                        std::string const &peername) {
++   std::vector<std::string> lines;
++   auto want = [&opts](char const *p) {
++      return opts.proto_filter.empty() || opts.proto_filter == p;
++   };
+ 
+-    /*
+-     * Open an SNMP session.
+-     */
+-    ss = snmp_open(&session);
+-    if (ss == NULL) {
+-        /*
+-         * diagnose snmp_open errors with the input netsnmp_session pointer
+-         */
+-        snmp_sess_perror("snmpnetstat", &session);
+-        goto out;
++   if (want("ip") || want("ip6")) {
++      append_stat_group(ss, "ip",
++                        {
++                            {"total packets received", {1, 3, 6, 1, 2, 1, 4, 3, 0}},
++                            {"forwarded", {1, 3, 6, 1, 2, 1, 4, 6, 0}},
++                            {"incoming packets delivered", {1, 3, 6, 1, 2, 1, 4, 9, 0}},
++                            {"requests sent out", {1, 3, 6, 1, 2, 1, 4, 10, 0}},
++                        },
++                        peername, lines);
++   }
++   if (want("icmp") || want("icmp6")) {
++      append_stat_group(ss, "icmp",
++                        {
++                            {"messages received", {1, 3, 6, 1, 2, 1, 5, 1, 0}},
++                            {"input errors", {1, 3, 6, 1, 2, 1, 5, 2, 0}},
++                            {"messages sent", {1, 3, 6, 1, 2, 1, 5, 14, 0}},
++                            {"output errors", {1, 3, 6, 1, 2, 1, 5, 15, 0}},
++                        },
++                        peername, lines);
++   }
++   if (want("tcp") || want("tcp6")) {
++      append_stat_group(ss, "tcp",
++                        {
++                            {"active opens", {1, 3, 6, 1, 2, 1, 6, 5, 0}},
++                            {"passive opens", {1, 3, 6, 1, 2, 1, 6, 6, 0}},
++                            {"segments received", {1, 3, 6, 1, 2, 1, 6, 10, 0}},
++                            {"segments sent", {1, 3, 6, 1, 2, 1, 6, 11, 0}},
++                            {"segments retransmitted", {1, 3, 6, 1, 2, 1, 6, 12, 0}},
++                        },
++                        peername, lines);
++   }
++   if (want("udp") || want("udp6")) {
++      append_stat_group(ss, "udp",
++                        {
++                            {"datagrams received", {1, 3, 6, 1, 2, 1, 7, 1, 0}},
++                            {"no port", {1, 3, 6, 1, 2, 1, 7, 2, 0}},
++                            {"receive errors", {1, 3, 6, 1, 2, 1, 7, 3, 0}},
++                            {"datagrams sent", {1, 3, 6, 1, 2, 1, 7, 4, 0}},
++                        },
++                        peername, lines);
++   }
++   return lines;
+     }
+ 
+-    /*
+-     * Omitted:
+-     *     Privilege handling
+-     *    "Backward Compatibility"
+-     *     Kernel namelis handling
+-     */
++std::vector<std::string> run_connections_mode(void *ss,
++                                              SnmpNetstatOptState const &opts,
++                                              std::string const &peername) {
++   static oid const kTcpConnState[] = {1, 3, 6, 1, 2, 1, 6, 13, 1, 1};
++   static oid const kUdpLocalAddr[] = {1, 3, 6, 1, 2, 1, 7, 5, 1, 1};
+ 
+-#if 0
+-    if (mflag) {
+-        /*
+-         * mbpr(nl[N_MBSTAT].n_value, nl[N_MBPOOL].n_value,
+-         * nl[N_MCLPOOL].n_value);
+-         */
+-        exit_code = 0;
+-        goto out;
++   std::vector<std::string> lines;
++   char hdr[160] = {};
++   std::snprintf(hdr, sizeof(hdr), "%-6s %-24s %-24s %s", "Proto", "Local Address",
++                 "Foreign Address", "(state)");
++   lines.emplace_back(hdr);
++
++   bool const want_tcp =
++       opts.proto_filter.empty() || opts.proto_filter == "tcp" || opts.proto_filter == "tcp6";
++   bool const want_udp =
++       opts.proto_filter.empty() || opts.proto_filter == "udp" || opts.proto_filter == "udp6";
++
++   if (want_tcp) {
++      auto const tcp_rows = walk_subtree(ss, kTcpConnState, OID_LENGTH(kTcpConnState), peername);
++      for (auto const &row : tcp_rows) {
++         // tcpConnTable index: localIP(4).localPort(1).remIP(4).remPort(1) = 10 sub-ids
++         if (row.suffix.size() < 10) {
++            continue;
+     }
+-    if (pflag) {
+-        printproto(tp, tp->pr_name);
+-        exit_code = 0;
+-        goto out;
++         long const state = static_cast<long>(row.ulong_val);
++         if (!opts.show_all && state == 2) {
++            continue;
+     }
+-#endif
+-    /*
+-     * Keep file descriptors open to avoid overhead
+-     * of open/close on each call to get* routines.
+-     */
+-    sethostent(1);
+-    setnetent(1);
+-    if (iflag) {
+-        intpr(interval);
+-        exit_code = 0;
+-        goto out;
++         std::string const local =
++             format_endpoint(format_ipv4_from_oids(&row.suffix[0]), row.suffix[4]);
++         std::string const remote =
++             format_endpoint(format_ipv4_from_oids(&row.suffix[5]), row.suffix[9]);
++         char line[160] = {};
++         std::snprintf(line, sizeof(line), "%-6s %-24s %-24s %s", "tcp", local.c_str(),
++                       remote.c_str(), tcp_state_name(state));
++         lines.emplace_back(line);
+     }
+-    if (rflag) {
+-        /*
+-         * if (sflag)
+-         * rt_stats();
+-         * else
+-         */
+-        if (Lflag || routexpr(af) == 0) {
+-            if (route4pr(af) == 0 && af == AF_INET)
+-                routepr();
+-            route6pr(af);
+         }
+-        exit_code = 0;
+-        goto out;
++
++   if (want_udp) {
++      auto const udp_rows = walk_subtree(ss, kUdpLocalAddr, OID_LENGTH(kUdpLocalAddr), peername);
++      for (auto const &row : udp_rows) {
++         // udpTable index: localIP(4).localPort(1) = 5 sub-ids
++         if (row.suffix.size() < 5) {
++            continue;
+     }
+-    /*
+-     * if (gflag) {
+-     * if (sflag) {
+-     * if (af == AF_INET || af == AF_UNSPEC)
+-     * mrt_stats(nl[N_MRTPROTO].n_value,
+-     * nl[N_MRTSTAT].n_value);
+-     * #ifdef NETSNMP_ENABLE_IPV6
+-     * if (af == AF_INET6 || af == AF_UNSPEC)
+-     * mrt6_stats(nl[N_MRT6PROTO].n_value,
+-     * nl[N_MRT6STAT].n_value);
+-     * #endif
+-     * }
+-     * else {
+-     * if (af == AF_INET || af == AF_UNSPEC)
+-     * mroutepr(nl[N_MRTPROTO].n_value,
+-     * nl[N_MFCHASHTBL].n_value,
+-     * nl[N_MFCHASH].n_value,
+-     * nl[N_VIFTABLE].n_value);
+-     * #ifdef NETSNMP_ENABLE_IPV6
+-     * if (af == AF_INET6 || af == AF_UNSPEC)
+-     * mroute6pr(nl[N_MRT6PROTO].n_value,
+-     * nl[N_MF6CTABLE].n_value,
+-     * nl[N_MIF6TABLE].n_value);
+-     * #endif
+-     * }
+-     * exit_code = 0;
+-     * goto out;
+-     * }
+-     */
+-    setservent(1);
+-    if (Lflag) {
+-        switch (af) {
+-        case AF_UNSPEC:
+-            setprotoent(1);
+-            /*
+-             * ugh, this is O(MN) ... why do we do this?
+-             */
+-            while ((p = getprotoent())) {
+-                for (tp = protox; tp->pr_name; tp++)
+-                    if (strcmp(tp->pr_name, p->p_name) == 0)
+-                        if (tp->pr_name && tp->pr_wanted)
+-                            printproto(tp, p->p_name);
++         std::string const local =
++             format_endpoint(format_ipv4_from_oids(&row.suffix[0]), row.suffix[4]);
++         char line[160] = {};
++         std::snprintf(line, sizeof(line), "%-6s %-24s %-24s", "udp", local.c_str(), "*.*");
++         lines.emplace_back(line);
+             }
+-            endprotoent();
+-            break;
+-        case AF_INET:
+-            for (tp = protox; tp->pr_name; tp++)
+-                printproto(tp, tp->pr_name);
+-            NETSNMP_FALLTHROUGH;
+-        case AF_INET6:
+-            for (tp = ip6protox; tp->pr_name; tp++)
+-                printproto(tp, tp->pr_name);
+         }
+-    } else {
+-        for (tp = ipxprotox; tp->pr_name; tp++)
+-            if (!pname || strcmp(pname, tp->pr_name) == 0)
+-                printproto(tp, pname);
++   return lines;
+     }
+-    /*
+-     * if (af == AF_IPX || af == AF_UNSPEC)
+-     * for (tp = ipxprotox; tp->pr_name; tp++)
+-     * printproto(tp, tp->pr_name);
+-     * if (af == AF_NS || af == AF_UNSPEC)
+-     * for (tp = nsprotox; tp->pr_name; tp++)
+-     * printproto(tp, tp->pr_name);
+-     * if ((af == AF_UNIX || af == AF_UNSPEC) && !sflag)
+-     * unixpr(nl[N_UNIXSW].n_value);
+-     * if (af == AF_APPLETALK || af == AF_UNSPEC)
+-     * for (tp = atalkprotox; tp->pr_name; tp++)
+-     * printproto(tp, tp->pr_name);
+-     */
+ 
+-    exit_code = 0;
++} // namespace
+ 
+-  out:
+-    netsnmp_cleanup_session(&session);
+-    SOCK_CLEANUP;
+-    return exit_code;
++void snmpnetstat_usage(void) {
++   // Library wrapper: usage text is surfaced via ParseErrorBase rather than stderr.
+ }
+ 
+-/*
+- * Print out protocol statistics or control blocks (per sflag).
+- * Namelist checks - Omitted
+- */
+-static void
+-printproto(struct protox *tp, const char *name)
+-{
+-    void            (*pr)(const char *);
+-
+-    if (sflag) {
+-        pr = tp->pr_stats;
+-    } else {
+-        pr = tp->pr_cblocks;
++void snmpnetstat_optProc(int argc, char *const *argv, int opt) {
++   if (opt != 'C') {
++      return;
++   }
++   while (optarg && *optarg) {
++      char const flag = *optarg++;
++      switch (flag) {
++         case 'a':
++            g_snmpnetstat_opt.show_all = true;
++            break;
++         case 'b':
++         case 'o':
++            g_snmpnetstat_opt.show_bytes = true;
++            break;
++         case 'd':
++            g_snmpnetstat_opt.show_dropped = true;
++            break;
++         case 'i':
++            g_snmpnetstat_opt.show_interfaces = true;
++            break;
++         case 'I': {
++            char const *val =
++                (*optarg != '\0') ? optarg : (optind < argc ? argv[optind++] : nullptr);
++            if (!val || val[0] == '\0') {
++               g_snmpnetstat_opt.opt_error = "snmpnetstat: -CI requires an interface name\n";
++               return;
++            }
++            g_snmpnetstat_opt.iface_filter = val;
++            g_snmpnetstat_opt.show_interfaces = true;
++            return;
++         }
++         case 'n':
++            g_snmpnetstat_opt.numeric_only = true;
++            break;
++         case 'p': {
++            char const *val =
++                (*optarg != '\0') ? optarg : (optind < argc ? argv[optind++] : nullptr);
++            if (!val || val[0] == '\0') {
++               g_snmpnetstat_opt.opt_error = "snmpnetstat: -Cp requires a protocol name\n";
++               return;
++            }
++            std::string const proto = to_lower_ascii(val);
++            if (!is_known_protocol(proto)) {
++               g_snmpnetstat_opt.opt_error =
++                   "snmpnetstat: unknown protocol passed to -Cp: " + std::string(val) + "\n";
++               return;
++            }
++            g_snmpnetstat_opt.proto_filter = proto;
++            return;
++         }
++         case 'r':
++            g_snmpnetstat_opt.show_routes = true;
++            break;
++         case 'R': {
++            char const *val =
++                (*optarg != '\0') ? optarg : (optind < argc ? argv[optind++] : nullptr);
++            int rep = 0;
++            if (!parse_positive_int(val, rep)) {
++               g_snmpnetstat_opt.opt_error =
++                   "snmpnetstat: -CR requires a positive integer max-repeaters value\n";
++               return;
++            }
++            g_snmpnetstat_opt.max_repeaters = rep;
++            return;
++         }
++         case 's':
++            g_snmpnetstat_opt.show_stats = true;
++            break;
++         default:
++            g_snmpnetstat_opt.opt_error =
++                "Unknown flag passed to -C: " + std::string(1, flag) + "\n";
++            return;
++      }
+     }
+-    if (pr != NULL)
+-        (*pr) (name);
+ }
+ 
+-/*
+- * Read kernel memory - Omitted
+- */
++std::vector<std::string> snmpnetstat(std::vector<std::string> const &args,
++                                     std::string const &init_app_name) {
++   int argc = 0;
++   std::unique_ptr<char *[], Deleter> argv = create_argv(args, argc);
++
++   netsnmp_session session{};
++   SnmpSessionCleanupGuard session_cleanup_guard(&session);
++
++   netsnmp_thread_init(init_app_name);
++   SOCK_STARTUP;
++   SockCleanupGuard sock_cleanup_guard;
++
++   int arg = 0;
++   SnmpNetstatOptState local_opts;
++   std::string parse_stderr;
+ 
+-const char     *
+-plural(int n)
+ {
+-    return (n != 1 ? "s" : "");
++      std::lock_guard<std::mutex> lock(g_netsnmp_setup_mutex);
++      g_snmpnetstat_opt = SnmpNetstatOptState{};
++      arg = ezsnmp_parse_args(argc, argv.get(), &session, "C:", snmpnetstat_optProc, parse_stderr);
++      local_opts = g_snmpnetstat_opt;
++      g_snmpnetstat_opt.opt_error.clear();
+ }
+ 
+-/*
+- * Find the protox for the given "well-known" name.
+- */
+-static struct protox *
+-knownname(const char *name)
+-{
+-    struct protox **tpp, *tp;
++   if (!local_opts.opt_error.empty()) {
++      throw ParseErrorBase(local_opts.opt_error);
++   }
+ 
+-    for (tpp = protoprotox; *tpp; tpp++)
+-        for (tp = *tpp; tp->pr_name; tp++)
+-            if (strcmp(tp->pr_name, name) == 0)
+-                return (tp);
+-    return (NULL);
++   switch (arg) {
++      case NETSNMP_PARSE_ARGS_ERROR:
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR\n" : parse_stderr);
++      case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
++         return {};
++      case NETSNMP_PARSE_ARGS_ERROR_USAGE:
++         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR_USAGE\n"
++                                                   : parse_stderr);
++      default:
++         break;
+ }
+ 
+-/*
+- * Find the protox corresponding to name.
+- */
+-static struct protox *
+-name2protox(const char *name)
+-{
+-    struct protox  *tp;
+-    char          **alias;      /* alias from p->aliases */
+-    struct protoent *p;
++   if (arg != argc) {
++      throw ParseErrorBase(
++          "snmpnetstat: unexpected positional argument: " + std::string(argv[arg]) + "\n");
++   }
+ 
+-    /*
+-     * Try to find the name in the list of "well-known" names. If that
+-     * fails, check if name is an alias for an Internet protocol.
+-     */
+-    if ((tp = knownname(name)))
+-        return (tp);
++   std::unique_ptr<void, SnmpSingleSessionCloser> ss(snmp_sess_open(&session));
++   if (!ss) {
++      snmp_sess_perror_exception("snmpnetstat", &session);
++   }
++   std::string const peername = session.peername ? session.peername : "unknown";
+ 
+-    setprotoent(1);             /* make protocol lookup cheaper */
+-    while ((p = getprotoent())) {
+-        /*
+-         * netsnmp_assert: name not same as p->name
+-         */
+-        for (alias = p->p_aliases; *alias; alias++)
+-            if (strcmp(name, *alias) == 0) {
+-                endprotoent();
+-                return (knownname(p->p_name));
++   if (local_opts.show_interfaces) {
++      return run_interface_mode(ss.get(), local_opts, peername);
+             }
++   if (local_opts.show_routes) {
++      return run_route_mode(ss.get(), peername);
+     }
+-    endprotoent();
+-    return (NULL);
++   if (local_opts.show_stats) {
++      return run_stats_mode(ss.get(), local_opts, peername);
+ }
+-
+-static void
+-usage(void)
+-{
+-    (void) fprintf(stderr,
+-                   "usage: %s [snmp_opts] [-Canv] [-Cf address_family]\n",
+-                   progname);
+-    (void) fprintf(stderr,
+-                   "       %s [snmp_opts] [-Cibodnv] [-CI interface] [-Cw wait]\n",
+-                   progname);
+-    (void) fprintf(stderr,
+-                   "       %s [snmp_opts] [-Cs[s]] [-Cp protocol]\n",
+-                   progname);
+-    (void) fprintf(stderr,
+-                   "       %s [snmp_opts] [-Crnv] [-Cf address_family]\n",
+-                   progname);
++   return run_connections_mode(ss.get(), local_opts, peername);
+ }
