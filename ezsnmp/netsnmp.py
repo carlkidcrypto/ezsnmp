@@ -6,6 +6,7 @@ from .netsnmpbase import (
     snmpdf as netsnmp_snmpdf,
     snmpget as netsnmp_snmpget,
     snmpgetnext as netsnmp_snmpgetnext,
+    snmpnetstat as netsnmp_snmpnetstat,
     snmpping as netsnmp_snmpping,
     snmpps as netsnmp_snmpps,
     snmpset as netsnmp_snmpset,
@@ -620,3 +621,35 @@ def snmpdelta(netsnmp_args=[], init_app_name="ezsnmp_snmpdelta"):
         ('sysUpTime.0 /1 sec: ...',)
     """
     return netsnmp_snmpdelta(netsnmp_args, init_app_name)
+
+
+def snmpnetstat(netsnmp_args=[], init_app_name="ezsnmp_snmpnetstat"):
+    """
+    Display network status information from a remote host via SNMP.
+
+    Wraps the Net-SNMP ``snmpnetstat`` utility, supporting active TCP/UDP
+    connections (default, ``-Ca`` for listening sockets), interface statistics
+    (``-Ci``, ``-CI <iface>``, ``-Cb``, ``-Co``, ``-Cd``), routing tables
+    (``-Cr``), protocol statistics (``-Cs``), protocol filtering
+    (``-Cp <proto>``), numeric display (``-Cn``), and GETBULK max-repeaters
+    (``-CR <num>``).
+
+    :param netsnmp_args: The arguments required for the snmpnetstat operation
+    :type netsnmp_args: list
+    :param init_app_name: The name of the application initializing the request
+    :type init_app_name: str
+    :return: A tuple of formatted network status output lines
+    :rtype: tuple[str]
+
+    :raises ConnectionError: If the exception type is ``ConnectionErrorBase``
+    :raises GenericError: If the exception type is ``GenericErrorBase``
+    :raises PacketError: If the exception type is ``PacketErrorBase``
+    :raises ParseError: If the exception type is ``ParseErrorBase``
+    :raises TimeoutError: If the exception type is ``TimeoutErrorBase``
+
+    Example:
+        >>> from ezsnmp.netsnmp import snmpnetstat
+        >>> snmpnetstat(["-v2c", "-c", "public", "-Ci", "localhost:11161"])
+        ('Name                Mtu        Ipkts    Ierrs        Opkts    Oerrs', ...)
+    """
+    return netsnmp_snmpnetstat(netsnmp_args, init_app_name)
