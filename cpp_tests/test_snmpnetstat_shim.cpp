@@ -113,7 +113,11 @@ TEST_F(SnmpNetstatShimTest, AllTcpStatesAndUdpRows) {
    g_replies.push_back({STAT_SUCCESS, SNMP_ERR_NOERROR, [](netsnmp_pdu *p) {
                            add_end_of_mib(p, {1, 3, 6, 1, 2, 1, 6, 13, 1, 1});
                         }});
-   // UDP row + end of MIB
+   // UDP short suffix (ignored) + valid UDP row + end of MIB
+   g_replies.push_back({STAT_SUCCESS, SNMP_ERR_NOERROR, [](netsnmp_pdu *p) {
+                           unsigned char const ip[4] = {0, 0, 0, 0};
+                           add_ip_var(p, {1, 3, 6, 1, 2, 1, 7, 5, 1, 1, 1}, ip);
+                        }});
    g_replies.push_back({STAT_SUCCESS, SNMP_ERR_NOERROR, [](netsnmp_pdu *p) {
                            unsigned char const ip[4] = {0, 0, 0, 0};
                            add_ip_var(p, {1, 3, 6, 1, 2, 1, 7, 5, 1, 1, 0, 0, 0, 0, 53}, ip);

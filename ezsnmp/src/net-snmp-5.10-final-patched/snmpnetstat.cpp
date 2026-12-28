@@ -425,51 +425,48 @@ void append_stat_group(void *ss,
 std::vector<std::string> run_stats_mode(void *ss,
                                         SnmpNetstatOptState const &opts,
                                         std::string const &peername) {
+   static std::vector<std::pair<char const *, std::vector<oid>>> const kIpCounters = {
+       {"total packets received", {1, 3, 6, 1, 2, 1, 4, 3, 0}},
+       {"forwarded", {1, 3, 6, 1, 2, 1, 4, 6, 0}},
+       {"incoming packets delivered", {1, 3, 6, 1, 2, 1, 4, 9, 0}},
+       {"requests sent out", {1, 3, 6, 1, 2, 1, 4, 10, 0}},
+   };
+   static std::vector<std::pair<char const *, std::vector<oid>>> const kIcmpCounters = {
+       {"messages received", {1, 3, 6, 1, 2, 1, 5, 1, 0}},
+       {"input errors", {1, 3, 6, 1, 2, 1, 5, 2, 0}},
+       {"messages sent", {1, 3, 6, 1, 2, 1, 5, 14, 0}},
+       {"output errors", {1, 3, 6, 1, 2, 1, 5, 15, 0}},
+   };
+   static std::vector<std::pair<char const *, std::vector<oid>>> const kTcpCounters = {
+       {"active opens", {1, 3, 6, 1, 2, 1, 6, 5, 0}},
+       {"passive opens", {1, 3, 6, 1, 2, 1, 6, 6, 0}},
+       {"segments received", {1, 3, 6, 1, 2, 1, 6, 10, 0}},
+       {"segments sent", {1, 3, 6, 1, 2, 1, 6, 11, 0}},
+       {"segments retransmitted", {1, 3, 6, 1, 2, 1, 6, 12, 0}},
+   };
+   static std::vector<std::pair<char const *, std::vector<oid>>> const kUdpCounters = {
+       {"datagrams received", {1, 3, 6, 1, 2, 1, 7, 1, 0}},
+       {"no port", {1, 3, 6, 1, 2, 1, 7, 2, 0}},
+       {"receive errors", {1, 3, 6, 1, 2, 1, 7, 3, 0}},
+       {"datagrams sent", {1, 3, 6, 1, 2, 1, 7, 4, 0}},
+   };
+
    std::vector<std::string> lines;
    auto want = [&opts](char const *p) {
       return opts.proto_filter.empty() || opts.proto_filter == p;
    };
 
    if (want("ip") || want("ip6")) {
-      append_stat_group(ss, "ip",
-                        {
-                            {"total packets received", {1, 3, 6, 1, 2, 1, 4, 3, 0}},
-                            {"forwarded", {1, 3, 6, 1, 2, 1, 4, 6, 0}},
-                            {"incoming packets delivered", {1, 3, 6, 1, 2, 1, 4, 9, 0}},
-                            {"requests sent out", {1, 3, 6, 1, 2, 1, 4, 10, 0}},
-                        },
-                        peername, lines);
+      append_stat_group(ss, "ip", kIpCounters, peername, lines);
    }
    if (want("icmp") || want("icmp6")) {
-      append_stat_group(ss, "icmp",
-                        {
-                            {"messages received", {1, 3, 6, 1, 2, 1, 5, 1, 0}},
-                            {"input errors", {1, 3, 6, 1, 2, 1, 5, 2, 0}},
-                            {"messages sent", {1, 3, 6, 1, 2, 1, 5, 14, 0}},
-                            {"output errors", {1, 3, 6, 1, 2, 1, 5, 15, 0}},
-                        },
-                        peername, lines);
+      append_stat_group(ss, "icmp", kIcmpCounters, peername, lines);
    }
    if (want("tcp") || want("tcp6")) {
-      append_stat_group(ss, "tcp",
-                        {
-                            {"active opens", {1, 3, 6, 1, 2, 1, 6, 5, 0}},
-                            {"passive opens", {1, 3, 6, 1, 2, 1, 6, 6, 0}},
-                            {"segments received", {1, 3, 6, 1, 2, 1, 6, 10, 0}},
-                            {"segments sent", {1, 3, 6, 1, 2, 1, 6, 11, 0}},
-                            {"segments retransmitted", {1, 3, 6, 1, 2, 1, 6, 12, 0}},
-                        },
-                        peername, lines);
+      append_stat_group(ss, "tcp", kTcpCounters, peername, lines);
    }
    if (want("udp") || want("udp6")) {
-      append_stat_group(ss, "udp",
-                        {
-                            {"datagrams received", {1, 3, 6, 1, 2, 1, 7, 1, 0}},
-                            {"no port", {1, 3, 6, 1, 2, 1, 7, 2, 0}},
-                            {"receive errors", {1, 3, 6, 1, 2, 1, 7, 3, 0}},
-                            {"datagrams sent", {1, 3, 6, 1, 2, 1, 7, 4, 0}},
-                        },
-                        peername, lines);
+      append_stat_group(ss, "udp", kUdpCounters, peername, lines);
    }
    return lines;
 }
@@ -638,18 +635,6 @@ std::vector<std::string> snmpnetstat(std::vector<std::string> const &args,
 
    if (!local_opts.opt_error.empty()) {
       throw ParseErrorBase(local_opts.opt_error);
-   }
-
-   switch (arg) {
-      case NETSNMP_PARSE_ARGS_ERROR:
-         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR\n" : parse_stderr);
-      case NETSNMP_PARSE_ARGS_SUCCESS_EXIT:
-         return {};
-      case NETSNMP_PARSE_ARGS_ERROR_USAGE:
-         throw ParseErrorBase(parse_stderr.empty() ? "NETSNMP_PARSE_ARGS_ERROR_USAGE\n"
-                                                   : parse_stderr);
-      default:
-         break;
    }
 
    if (arg != argc) {

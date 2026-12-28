@@ -19,6 +19,7 @@ TEST(SnmpNetstatTest, ParseErrorsOnInvalidFlags) {
    EXPECT_THROW((void)snmpnetstat({"-v2c", "-c", "public", "-Cp", "bogusproto", "localhost:11161"},
                                   "test_ns"),
                 ParseErrorBase);
+   EXPECT_THROW((void)snmpnetstat({"-v2c", "-c", "public", "-CR"}, "test_ns"), ParseErrorBase);
    EXPECT_THROW(
        (void)snmpnetstat({"-v2c", "-c", "public", "-CR", "0", "localhost:11161"}, "test_ns"),
        ParseErrorBase);
