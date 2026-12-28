@@ -108,6 +108,8 @@ static std::map<std::string, std::string> CML_PARAM_LOOKUP = {
     {"allow_underlines_in_mib_symbols", "-P u"},
     {"disallow_double_dash_to_terminate_comments", "-P c"},
     {"replace_mib_symbols_from_latest_module", "-P R"},
+    {"local_address", "-s"},
+    {"transport_configuration", "-T"},
 };
 
 namespace {
@@ -253,7 +255,9 @@ SessionBase::SessionBase(SessionOptions const& options)
       m_allow_underlines_in_mib_symbols(options.allow_underlines_in_mib_symbols),
       m_disallow_double_dash_to_terminate_comments(
           options.disallow_double_dash_to_terminate_comments),
-      m_replace_mib_symbols_from_latest_module(options.replace_mib_symbols_from_latest_module) {
+      m_replace_mib_symbols_from_latest_module(options.replace_mib_symbols_from_latest_module),
+      m_local_address(options.local_address),
+      m_transport_configuration(options.transport_configuration) {
    init_session();
 }
 
@@ -308,6 +312,7 @@ void SessionBase::populate_args(SnmpOperation op) {
        {"timeout", m_timeout},
        {"load_mibs", m_load_mibs},
        {"mib_directories", m_mib_directories},
+       {"local_address", m_local_address},
    };
 
    // Handle string parameters
@@ -396,6 +401,14 @@ void SessionBase::populate_args(SnmpOperation op) {
        {m_replace_mib_symbols_from_latest_module, "replace_mib_symbols_from_latest_module"},
    };
    append_bool_flags(mib_parser_bool_flags);
+
+   // Handle -T transport configuration NAME=VALUE pairs
+   for (auto const& pair : m_transport_configuration) {
+      if (!pair.empty()) {
+         m_args.push_back(CML_PARAM_LOOKUP["transport_configuration"]);
+         m_args.push_back(pair);
+      }
+   }
 
    // Handle operation-scoped -C application options before host_address.
    // *_optProc throws ParseErrorBase on unsupported -C flags, so each operation
@@ -787,6 +800,10 @@ bool SessionBase::_get_disallow_double_dash_to_terminate_comments() const {
 bool SessionBase::_get_replace_mib_symbols_from_latest_module() const {
    return m_replace_mib_symbols_from_latest_module;
 }
+std::string const& SessionBase::_get_local_address() const { return m_local_address; }
+std::vector<std::string> const& SessionBase::_get_transport_configuration() const {
+   return m_transport_configuration;
+}
 void SessionBase::_set_hostname(std::string const& hostname) {
    m_hostname = hostname;
    populate_args();
@@ -1049,5 +1066,16 @@ void SessionBase::_set_disallow_double_dash_to_terminate_comments(
 void SessionBase::_set_replace_mib_symbols_from_latest_module(
     bool replace_mib_symbols_from_latest_module) {
    m_replace_mib_symbols_from_latest_module = replace_mib_symbols_from_latest_module;
+   populate_args();
+}
+
+void SessionBase::_set_local_address(std::string const& local_address) {
+   m_local_address = local_address;
+   populate_args();
+}
+
+void SessionBase::_set_transport_configuration(
+    std::vector<std::string> const& transport_configuration) {
+   m_transport_configuration = transport_configuration;
    populate_args();
 }

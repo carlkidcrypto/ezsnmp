@@ -422,6 +422,53 @@ INSTANTIATE_TEST_SUITE_P(
                          {"-CI", "-CE", "-Cf"}}),
     [](testing::TestParamInfo<ScopedCFlagsCase> const& info) { return info.param.name; });
 
+TEST(SessionBaseTransportOptionsTest, LocalAddressAndTransportConfigDefaultsAndSetters) {
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   SessionBase session(opts);
+
+   EXPECT_EQ(session._get_local_address(), "");
+   EXPECT_TRUE(session._get_transport_configuration().empty());
+
+   session._set_local_address("127.0.0.1");
+   session._set_transport_configuration({"sourceAddr=127.0.0.1", "", "defDomain=udp"});
+
+   EXPECT_EQ(session._get_local_address(), "127.0.0.1");
+   ASSERT_EQ(session._get_transport_configuration().size(), 3u);
+
+   auto const& args = session._get_args();
+   auto has_pair = [&args](std::string const& flag, std::string const& val) {
+      for (size_t i = 0; i + 1 < args.size(); ++i) {
+         if (args[i] == flag && args[i + 1] == val) {
+            return true;
+         }
+      }
+      return false;
+   };
+   EXPECT_TRUE(has_pair("-s", "127.0.0.1"));
+   EXPECT_TRUE(has_pair("-T", "sourceAddr=127.0.0.1"));
+   EXPECT_TRUE(has_pair("-T", "defDomain=udp"));
+   // Empty transport_configuration entry must not emit a stray -T flag.
+   EXPECT_EQ(std::count(args.begin(), args.end(), std::string("-T")), 2);
+}
+
+TEST(SessionBaseTransportOptionsTest, InvalidTransportConfigThrowsParseError) {
+   SessionOptions opts;
+   opts.hostname = "localhost";
+   opts.port_number = "11161";
+   opts.version = "2c";
+   opts.community = "public";
+   opts.retries = "0";
+   opts.timeout = "1";
+   opts.transport_configuration = {"missing_equals_sign"};
+   SessionBase session(opts);
+
+   EXPECT_THROW((void)session.get(".1.3.6.1.2.1.1.1.0"), ParseErrorBase);
+}
+
 #if defined(__clang__) || defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
