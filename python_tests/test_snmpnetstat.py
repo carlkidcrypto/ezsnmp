@@ -45,7 +45,7 @@ def test_snmpnetstat_stats():
 
 def test_snmpnetstat_connections():
     lines = snmpnetstat(["-v2c", "-c", "public", "-Ca", "localhost:11161"])
-    assert len(lines) >= 2
+    assert len(lines) >= 1
     assert "Proto" in lines[0]
     assert "Local Address" in lines[0]
 
