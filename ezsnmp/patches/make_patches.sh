@@ -61,13 +61,23 @@ for VERSION in "$@"; do
         "snmpping"
         "snmpps"
         "snmpdelta"
+        "snmpnetstat"
     )
 
     # 4. Loop through the tools and generate a versioned patch file for each
     echo "Generating patches for Net-SNMP version ${VERSION}..."
 
     for tool in "${tools[@]}"; do
-        source_file="${SOURCE_DIR}/apps/${tool}.c"
+        if [[ -f "${SOURCE_DIR}/apps/${tool}.c" ]]; then
+            source_file="${SOURCE_DIR}/apps/${tool}.c"
+            source_label="apps/${tool}.c"
+        elif [[ -f "${SOURCE_DIR}/apps/${tool}/main.c" ]]; then
+            source_file="${SOURCE_DIR}/apps/${tool}/main.c"
+            source_label="apps/${tool}/main.c"
+        else
+            source_file="${SOURCE_DIR}/apps/${tool}.c"
+            source_label="apps/${tool}.c"
+        fi
         target_file="${TARGET_DIR}/${tool}.cpp"
         patch_file="${tool}-${VERSION}.patch"
         echo "source_file: ${source_file} ..."
@@ -80,7 +90,7 @@ for VERSION in "$@"; do
             mkdir -p "net-snmp-${VERSION}-patches"
             # Use --label to create headers compatible with the apply_patches.sh script (-p2)
             diff -aurw \
-                --label "a/net-snmp-${VERSION}/apps/${tool}.c" \
+                --label "a/net-snmp-${VERSION}/${source_label}" \
                 --label "b/net-snmp-${VERSION}/apps/${tool}.cpp" \
                 "${source_file}" \
                 "${target_file}" > "net-snmp-${VERSION}-patches/${patch_file}"
