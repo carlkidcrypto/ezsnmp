@@ -58,7 +58,7 @@ jobs:
 
       - name: Check for changes in source code
         id: changed-files
-        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@e81b0e5715f292f1345242a415aa4da1e4a95899
+        uses: carlkidcrypto/shared-workflows/actions/check-source-changes@f28e00b87100cb559f0d890f66eeca8c5e347b1c
         with:
           files: |
             .github/workflows/tests_docker_cpp_tests.yml
@@ -131,7 +131,7 @@ jobs:
           path: artifacts/
 
       - name: Upload coverage to CodeCov
-        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@e81b0e5715f292f1345242a415aa4da1e4a95899
+        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@f28e00b87100cb559f0d890f66eeca8c5e347b1c
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./artifacts/**/lcov_coverage.info
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload test results to Codecov
         if: always()
-        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@e81b0e5715f292f1345242a415aa4da1e4a95899
+        uses: carlkidcrypto/shared-workflows/actions/upload-codecov@f28e00b87100cb559f0d890f66eeca8c5e347b1c
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./artifacts/**/test-results.xml
