@@ -160,6 +160,23 @@ MIB Parser Options (``-P MIBOPTS``)
      - replace MIB symbols from latest module
      - ``replace_mib_symbols_from_latest_module``
 
+Transport Options (``-s``, ``-T``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 42 44
+
+   * - CLI Flag
+     - Net-SNMP Description
+     - ``Session`` / ``SessionOptions`` Parameter
+   * - ``-s <LOCALNAME>``
+     - local source address or interface (``session->localname``)
+     - ``local_address``
+   * - ``-T <NAME=VALUE>``
+     - transport configuration ``NAME=VALUE`` pair(s) (repeatable)
+     - ``transport_configuration``
+
 Grouped Options API (``Session.from_options``)
 ----------------------------------------------
 

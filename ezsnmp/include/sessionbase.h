@@ -76,7 +76,10 @@ struct SessionOptions {
    bool disallow_double_dash_to_terminate_comments =
        false; ///< Disallow the use of "--" to terminate comments (-P c).
    bool replace_mib_symbols_from_latest_module =
-       false; ///< Replace MIB symbols from latest module (-P R).
+       false;                      ///< Replace MIB symbols from latest module (-P R).
+   std::string local_address = ""; ///< Local source address or interface (-s <LOCALNAME>).
+   std::vector<std::string> transport_configuration =
+       {}; ///< Transport configuration NAME=VALUE pairs (-T <NAME=VALUE>).
 };
 
 /**
@@ -153,7 +156,10 @@ class SessionBase {
    bool m_disallow_double_dash_to_terminate_comments =
        false; ///< Disallow the use of "--" to terminate comments (-P c).
    bool m_replace_mib_symbols_from_latest_module =
-       false; ///< Replace MIB symbols from latest module (-P R).
+       false;                        ///< Replace MIB symbols from latest module (-P R).
+   std::string m_local_address = ""; ///< Local source address or interface (-s <LOCALNAME>).
+   std::vector<std::string> m_transport_configuration =
+       {}; ///< Transport configuration NAME=VALUE pairs (-T <NAME=VALUE>).
 
    std::string
        m_init_name; ///< Application name for net-snmp initialization (shared by all operations).
@@ -686,6 +692,20 @@ class SessionBase {
     */
    bool _get_replace_mib_symbols_from_latest_module() const;
 
+   /**
+    * @brief Returns the local source address or interface (-s <LOCALNAME>).
+    *
+    * @return A constant reference to the local address string.
+    */
+   std::string const& _get_local_address() const;
+
+   /**
+    * @brief Returns the transport configuration NAME=VALUE pairs (-T <NAME=VALUE>).
+    *
+    * @return A constant reference to the transport configuration vector.
+    */
+   std::vector<std::string> const& _get_transport_configuration() const;
+
    // Setters
 
    /**
@@ -1046,6 +1066,20 @@ class SessionBase {
     * @param replace_mib_symbols_from_latest_module The new value for replacing MIB symbols.
     */
    void _set_replace_mib_symbols_from_latest_module(bool replace_mib_symbols_from_latest_module);
+
+   /**
+    * @brief Sets the local source address or interface (-s <LOCALNAME>).
+    *
+    * @param local_address The local source address or interface string.
+    */
+   void _set_local_address(std::string const& local_address);
+
+   /**
+    * @brief Sets the transport configuration NAME=VALUE pairs (-T <NAME=VALUE>).
+    *
+    * @param transport_configuration Vector of NAME=VALUE transport configuration pairs.
+    */
+   void _set_transport_configuration(std::vector<std::string> const& transport_configuration);
 };
 
 #endif // SESSIONBASE_H

@@ -60,6 +60,8 @@ _NEW_OPTION_PARAMS: tuple[str, ...] = (
     "allow_underlines_in_mib_symbols",
     "disallow_double_dash_to_terminate_comments",
     "replace_mib_symbols_from_latest_module",
+    "local_address",
+    "transport_configuration",
 )
 
 _VALID_OPTION_NAMES: frozenset[str] = frozenset(
@@ -72,7 +74,15 @@ _STR_COERCE_FIELDS: frozenset[str] = frozenset(
 
 _OPTION_GROUPS: dict[str, frozenset[str]] = {
     "connection": frozenset(
-        ("hostname", "port_number", "version", "retries", "timeout")
+        (
+            "hostname",
+            "port_number",
+            "version",
+            "retries",
+            "timeout",
+            "local_address",
+            "transport_configuration",
+        )
     ),
     "auth": frozenset(
         (
@@ -292,6 +302,10 @@ class Session(SessionBase):
         :type disallow_double_dash_to_terminate_comments: bool
         :param replace_mib_symbols_from_latest_module: Replace MIB symbols from the latest loaded module (``-P R``).
         :type replace_mib_symbols_from_latest_module: bool
+        :param local_address: Local source address or interface to bind (``-s <LOCALNAME>``).
+        :type local_address: str
+        :param transport_configuration: Transport configuration ``NAME=VALUE`` pair(s) (``-T <NAME=VALUE>``). Accepts a single string or a sequence of strings.
+        :type transport_configuration: Union[str, list[str], tuple[str, ...]]
 
         """
         if args:
@@ -330,6 +344,17 @@ class Session(SessionBase):
         for name, value in kwargs.items():
             if name == "version":
                 value = "2c" if value == 2 else str(value)
+            elif name == "transport_configuration":
+                if value is None:
+                    value = []
+                elif isinstance(value, str):
+                    value = [value] if value else []
+                elif isinstance(value, (list, tuple)):
+                    value = [str(item) for item in value]
+                else:
+                    raise TypeError(
+                        "transport_configuration must be a str, list, tuple, or None"
+                    )
             elif name in _STR_COERCE_FIELDS:
                 value = str(value)
             setattr(opts, name, value)
@@ -364,7 +389,7 @@ class Session(SessionBase):
         ``Session(**kwargs)`` backwards compatibility.
 
         :param options: Optional :class:`SessionOptions` struct or flat option ``dict``.
-        :param connection: Connection options (``hostname``, ``port_number``, ``version``, ``retries``, ``timeout``).
+        :param connection: Connection options (``hostname``, ``port_number``, ``version``, ``retries``, ``timeout``, ``local_address``, ``transport_configuration``).
         :param auth: Authentication options (``community``, SNMPv3 credentials/context/engine IDs).
         :param mib: MIB loading and ``-P`` parser options.
         :param output: ``-O`` output display formatting options.

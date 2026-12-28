@@ -83,6 +83,8 @@ SESSION_PROPERTIES = (
     "allow_underlines_in_mib_symbols",
     "disallow_double_dash_to_terminate_comments",
     "replace_mib_symbols_from_latest_module",
+    "local_address",
+    "transport_configuration",
 )
 
 
