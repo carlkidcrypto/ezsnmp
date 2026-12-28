@@ -178,6 +178,13 @@ Copyright (c) 2024-2026 carlkidcrypto All Rights Reserved. This program is
 free software; you can redistribute it and/or modify it under the same
 terms as Net-SNMP itself.
 
+Star History
+------------
+
+.. image:: https://api.star-history.com/chart?repos=carlkidcrypto/ezsnmp&type=date&legend=bottom-right
+   :alt: Star History Chart
+   :target: https://www.star-history.com/?repos=carlkidcrypto%2Fezsnmp&type=date&legend=bottom-right
+
 ----
 
 .. note::
