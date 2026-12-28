@@ -95,7 +95,7 @@ for VERSION in "$@"; do
     # Use the same list of tools
     tools=(
         "snmpwalk" "snmpget" "snmpset" "snmptrap"
-        "snmpbulkwalk" "snmpbulkget" "snmpgetnext" "snmpdf" "snmpstatus" "snmptable" "snmptranslate" "snmpusm" "encode_keychange" "snmpvacm" "snmpping" "snmpps" "snmpdelta"
+        "snmpbulkwalk" "snmpbulkget" "snmpgetnext" "snmpdf" "snmpstatus" "snmptable" "snmptranslate" "snmpusm" "encode_keychange" "snmpvacm" "snmpping" "snmpps" "snmpdelta" "snmpnetstat"
     )
 
     # Change into the source directory to apply patches correctly
@@ -115,7 +115,13 @@ for VERSION in "$@"; do
 
     for tool in "${tools[@]}"; do
         patch_file="${PATCH_DIR}/${tool}-${VERSION}.patch"
-        original_c_file="apps/${tool}.c"
+        if [[ -f "apps/${tool}.c" ]]; then
+            original_c_file="apps/${tool}.c"
+        elif [[ -f "apps/${tool}/main.c" ]]; then
+            original_c_file="apps/${tool}/main.c"
+        else
+            original_c_file="apps/${tool}.c"
+        fi
 
         if [[ ! -f "$patch_file" ]] || [[ ! -f "$original_c_file" ]]; then
             echo "   -- Skipping ${tool}: Required file(s) not found."
@@ -155,6 +161,7 @@ for VERSION in "$@"; do
     echo "Restoring original source files..."
     for tool in "${tools[@]}"; do
         git checkout -- "apps/${tool}.c" 2>/dev/null || git restore "apps/${tool}.c" 2>/dev/null || true
+        git checkout -- "apps/${tool}/main.c" 2>/dev/null || git restore "apps/${tool}/main.c" 2>/dev/null || true
     done
 
     # Go back to the original directory
