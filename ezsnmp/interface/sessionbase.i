@@ -16,7 +16,70 @@
 EZSNMP_FAST_VECTOR_TYPEMAPS
 
 %{
+#include <stdexcept>
 #include "sessionbase.h"
+
+static PyObject* ezsnmp_string_vector_to_py_list(const std::vector<std::string>& vals) {
+    PyObject* lst = PyList_New(static_cast<Py_ssize_t>(vals.size()));
+    if (!lst) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < vals.size(); ++i) {
+        PyObject* item = SWIG_From_std_string(vals[i]);
+        if (!item) {
+            Py_DECREF(lst);
+            return nullptr;
+        }
+        PyList_SET_ITEM(lst, static_cast<Py_ssize_t>(i), item);
+    }
+    return lst;
+}
+
+static std::vector<std::string> ezsnmp_py_to_string_vector(PyObject* val) {
+    std::vector<std::string> out;
+    if (!val || val == Py_None) {
+        return out;
+    }
+    if (PyUnicode_Check(val)) {
+        Py_ssize_t len = 0;
+        const char* data = PyUnicode_AsUTF8AndSize(val, &len);
+        if (!data) {
+            PyErr_Clear();
+            throw std::invalid_argument("transport_configuration string could not be encoded as UTF-8");
+        }
+        if (len > 0) {
+            out.emplace_back(data, static_cast<size_t>(len));
+        }
+        return out;
+    }
+    if (!PySequence_Check(val) || PyBytes_Check(val)) {
+        throw std::invalid_argument("transport_configuration must be a str or sequence of strings");
+    }
+    PyObject* fast = PySequence_Fast(val, "transport_configuration must be a sequence of strings");
+    if (!fast) {
+        PyErr_Clear();
+        throw std::invalid_argument("transport_configuration must be a sequence of strings");
+    }
+    Py_ssize_t n = PySequence_Fast_GET_SIZE(fast);
+    out.reserve(static_cast<size_t>(n));
+    for (Py_ssize_t i = 0; i < n; ++i) {
+        PyObject* item = PySequence_Fast_GET_ITEM(fast, i);
+        if (!PyUnicode_Check(item)) {
+            Py_DECREF(fast);
+            throw std::invalid_argument("transport_configuration entries must be strings");
+        }
+        Py_ssize_t len = 0;
+        const char* data = PyUnicode_AsUTF8AndSize(item, &len);
+        if (!data) {
+            PyErr_Clear();
+            Py_DECREF(fast);
+            throw std::invalid_argument("transport_configuration entry could not be encoded as UTF-8");
+        }
+        out.emplace_back(data, static_cast<size_t>(len));
+    }
+    Py_DECREF(fast);
+    return out;
+}
 %}
 
 // Disable GIL release/reacquire churn on pure in-memory SessionOptions and
@@ -93,6 +156,8 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_get_allow_underlines_in_mib_symbols;
 %nothread SessionBase::_get_disallow_double_dash_to_terminate_comments;
 %nothread SessionBase::_get_replace_mib_symbols_from_latest_module;
+%nothread SessionBase::_get_local_address;
+%nothread SessionBase::_get_transport_configuration;
 %nothread SessionBase::_set_print_only_last_symbolic_element_of_oid;
 %nothread SessionBase::_set_print_mib_module_id_plus_last_element;
 %nothread SessionBase::_set_print_oids_ucd_style;
@@ -120,6 +185,8 @@ EZSNMP_FAST_VECTOR_TYPEMAPS
 %nothread SessionBase::_set_allow_underlines_in_mib_symbols;
 %nothread SessionBase::_set_disallow_double_dash_to_terminate_comments;
 %nothread SessionBase::_set_replace_mib_symbols_from_latest_module;
+%nothread SessionBase::_set_local_address;
+%nothread SessionBase::_set_transport_configuration;
 
 // Expose SessionBase properties natively as C-level tp_getset descriptors under
 // SWIG -builtin WITHOUT %ignore-ing _get_* / _set_* (preserving backwards
@@ -189,9 +256,41 @@ EZSNMP_SESSION_ATTR(bool, dont_fix_errors_and_retry, _get_dont_fix_errors_and_re
 EZSNMP_SESSION_ATTR(bool, allow_underlines_in_mib_symbols, _get_allow_underlines_in_mib_symbols, _set_allow_underlines_in_mib_symbols)
 EZSNMP_SESSION_ATTR(bool, disallow_double_dash_to_terminate_comments, _get_disallow_double_dash_to_terminate_comments, _set_disallow_double_dash_to_terminate_comments)
 EZSNMP_SESSION_ATTR(bool, replace_mib_symbols_from_latest_module, _get_replace_mib_symbols_from_latest_module, _set_replace_mib_symbols_from_latest_module)
+EZSNMP_SESSION_ATTR(std::string, local_address, _get_local_address, _set_local_address)
+
+%nothread SessionBase::transport_configuration;
+%allowexception SessionBase::transport_configuration;
+%extend SessionBase {
+    PyObject* transport_configuration;
+}
+%{
+static PyObject* SessionBase_transport_configuration_get(SessionBase* self_) {
+    return ezsnmp_string_vector_to_py_list(self_->_get_transport_configuration());
+}
+static void SessionBase_transport_configuration_set(SessionBase* self_, PyObject* val_) {
+    self_->_set_transport_configuration(ezsnmp_py_to_string_vector(val_));
+}
+%}
+
+%ignore SessionOptions::transport_configuration;
 
 // Now list ANSI C/C++ declarations
 %include "../include/sessionbase.h"
+
+%rename("%s") SessionOptions::transport_configuration;
+%nothread SessionOptions::transport_configuration;
+%allowexception SessionOptions::transport_configuration;
+%extend SessionOptions {
+    PyObject* transport_configuration;
+}
+%{
+static PyObject* SessionOptions_transport_configuration_get(SessionOptions* self_) {
+    return ezsnmp_string_vector_to_py_list(self_->transport_configuration);
+}
+static void SessionOptions_transport_configuration_set(SessionOptions* self_, PyObject* val_) {
+    self_->transport_configuration = ezsnmp_py_to_string_vector(val_);
+}
+%}
 
 // Native C-level Python special methods & to_dict() for SWIG -builtin
 %feature("python:slot", "tp_str", functype="reprfunc") SessionBase::__str__;
@@ -259,6 +358,15 @@ EZSNMP_SESSION_ATTR(bool, replace_mib_symbols_from_latest_module, _get_replace_m
         auto set_bool = [dict](const char* key, bool val) -> bool {
             return PyDict_SetItemString(dict, key, val ? Py_True : Py_False) == 0;
         };
+        auto set_str_list = [dict](const char* key, const std::vector<std::string>& vals) -> bool {
+            PyObject* lst = ezsnmp_string_vector_to_py_list(vals);
+            if (!lst) {
+                return false;
+            }
+            int rc = PyDict_SetItemString(dict, key, lst);
+            Py_DECREF(lst);
+            return rc == 0;
+        };
         if (!set_str("hostname", $self->_get_hostname()) ||
             !set_str("port_number", $self->_get_port_number()) ||
             !set_str("version", $self->_get_version()) ||
@@ -309,7 +417,9 @@ EZSNMP_SESSION_ATTR(bool, replace_mib_symbols_from_latest_module, _get_replace_m
             !set_bool("dont_fix_errors_and_retry", $self->_get_dont_fix_errors_and_retry()) ||
             !set_bool("allow_underlines_in_mib_symbols", $self->_get_allow_underlines_in_mib_symbols()) ||
             !set_bool("disallow_double_dash_to_terminate_comments", $self->_get_disallow_double_dash_to_terminate_comments()) ||
-            !set_bool("replace_mib_symbols_from_latest_module", $self->_get_replace_mib_symbols_from_latest_module())) {
+            !set_bool("replace_mib_symbols_from_latest_module", $self->_get_replace_mib_symbols_from_latest_module()) ||
+            !set_str("local_address", $self->_get_local_address()) ||
+            !set_str_list("transport_configuration", $self->_get_transport_configuration())) {
             Py_DECREF(dict);
             return nullptr;
         }
