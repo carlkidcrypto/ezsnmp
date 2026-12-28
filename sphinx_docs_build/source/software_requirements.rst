@@ -174,6 +174,10 @@ user-specified MIB directory paths at session creation time.
 ``replace_mib_symbols_from_latest_module`` (``-P R``), triggering a thread-safe
 MIB reload under ``g_netsnmp_mib_mutex`` when parser flags change.
 
+[CFG-10] The system shall support Net-SNMP transport options: ``local_address``
+(``-s <LOCALNAME>``) and repeatable ``transport_configuration``
+(``-T <NAME=VALUE>``) pairs on ``SessionBase`` and ``Session``.
+
 Error Handling
 ~~~~~~~~~~~~~~
 
