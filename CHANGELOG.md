@@ -1,6 +1,40 @@
-Last Updated: 2026-12-24 08:37:06 UTC
+Last Updated: 2026-12-28 04:59:50 UTC
 
 # Changelog
+
+<a name="v2026.12.27a0"></a>
+## [v2026.12.27a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.23a0...v2026.12.27a0) (2026-12-27)
+
+### Changes
+
+#### Bug Fixes
+- fix(ci): retry transient HTTP 503 when downloading valgrind-python.supp in Tests With Homebrew ([#1765](https://github.com/carlkidcrypto/ezsnmp/issues/1765))
+
+#### Documentation Updates
+- docs(readme): add Star History chart ([#1777](https://github.com/carlkidcrypto/ezsnmp/issues/1777))
+- docs: update software requirements for Session CLI options and from_options() ([#1769](https://github.com/carlkidcrypto/ezsnmp/issues/1769))
+- docs: document local ASan and UBSan testing in development guide ([#1768](https://github.com/carlkidcrypto/ezsnmp/issues/1768))
+- docs: add versioned documentation for v2026.12.23a0 ([#1756](https://github.com/carlkidcrypto/ezsnmp/issues/1756))
+- docs(analysis): update integration test history and charts ([#1755](https://github.com/carlkidcrypto/ezsnmp/issues/1755))
+
+#### Features
+- feat(netsnmp): port bounded Tier 2 Net-SNMP app snmpdelta ([#1774](https://github.com/carlkidcrypto/ezsnmp/issues/1774)),
+- feat(netsnmp): port Tier 2 Net-SNMP app snmpps ([#1772](https://github.com/carlkidcrypto/ezsnmp/issues/1772))
+- feat(netsnmp): port Tier 2 Net-SNMP app snmpping ([#1770](https://github.com/carlkidcrypto/ezsnmp/issues/1770))
+- feat(netsnmp): port Tier 2 Net-SNMP apps encode_keychange and snmpvacm ([#1766](https://github.com/carlkidcrypto/ezsnmp/issues/1766))
+
+#### Maintenance
+- chore(release): v2026.12.27a0 ([#1776](https://github.com/carlkidcrypto/ezsnmp/issues/1776))
+- chore(ci): bump carlkidcrypto/shared-workflows to f28e00b87100 ([#1775](https://github.com/carlkidcrypto/ezsnmp/issues/1775))
+- chore(ci): bump shared-workflows to e81b0e5, adopt reusable ASan & shared build-wheels ([#1767](https://github.com/carlkidcrypto/ezsnmp/issues/1767))
+- chore(deps): bump the github-actions group with 2 updates ([#1760](https://github.com/carlkidcrypto/ezsnmp/issues/1760))
+- chore(deps): bump urllib3 ([#1759](https://github.com/carlkidcrypto/ezsnmp/issues/1759))
+- chore: update Homebrew formula for v2026.12.23a0 ([#1754](https://github.com/carlkidcrypto/ezsnmp/issues/1754))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1753](https://github.com/carlkidcrypto/ezsnmp/issues/1753))
+
+---
 
 <a name="v2026.12.23a0"></a>
 ## [v2026.12.23a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.19...v2026.12.23a0) (2026-12-23)
