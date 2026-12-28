@@ -61,7 +61,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: read
-    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_auto_analysis_history.yml@e81b0e5715f292f1345242a415aa4da1e4a95899
+    uses: carlkidcrypto/shared-workflows/.github/workflows/reusable_auto_analysis_history.yml@f28e00b87100cb559f0d890f66eeca8c5e347b1c
     secrets: inherit
     with:
       collector-command: |
