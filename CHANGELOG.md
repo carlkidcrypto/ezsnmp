@@ -1,6 +1,28 @@
-Last Updated: 2026-12-28 04:59:50 UTC
+Last Updated: 2026-12-30 05:56:16 UTC
 
 # Changelog
+
+<a name="v2026.12.29a0"></a>
+## [v2026.12.29a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.27a0...v2026.12.29a0) (2026-12-29)
+
+### Changes
+
+#### Documentation Updates
+- docs(analysis): update integration test history and charts ([#1783](https://github.com/carlkidcrypto/ezsnmp/issues/1783))
+- docs: add versioned documentation for v2026.12.27a0 ([#1782](https://github.com/carlkidcrypto/ezsnmp/issues/1782))
+
+#### Features
+- feat(netsnmp): port Tier 2 Net-SNMP app snmpnetstat ([#1779](https://github.com/carlkidcrypto/ezsnmp/issues/1779))
+- feat(session): add -s local_address and -T transport_configuration options ([#1778](https://github.com/carlkidcrypto/ezsnmp/issues/1778))
+
+#### Maintenance
+- chore(release): v2026.12.29a0 ([#1790](https://github.com/carlkidcrypto/ezsnmp/issues/1790))
+- chore: update Homebrew formula for v2026.12.27a0 ([#1781](https://github.com/carlkidcrypto/ezsnmp/issues/1781))
+
+#### Updates & Improvements
+- [changelog] Update CHANGELOG.md ([#1780](https://github.com/carlkidcrypto/ezsnmp/issues/1780))
+
+---
 
 <a name="v2026.12.27a0"></a>
 ## [v2026.12.27a0](https://github.com/carlkidcrypto/ezsnmp/compare/v2026.12.23a0...v2026.12.27a0) (2026-12-27)
