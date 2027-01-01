@@ -32,6 +32,7 @@ model: sonnet
 network:
   allowed: [defaults, containers, dev-tools, python, api.github.com]
 tools:
+  github: false
   edit:
   bash: true
 imports:

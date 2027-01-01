@@ -260,7 +260,7 @@ jobs:
 
       - name: Pytest coverage comment
         id: pytest-coverage
-        uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
+        uses: MishaKav/pytest-coverage-comment@a255dd87cfff6302226bd9fc87f2bee34666817d # v1.13.3
         with:
           title: Pytest Test Report - Native
           unique-id-for-comment: native-tests
@@ -340,7 +340,7 @@ jobs:
 
       - name: Post pytest coverage comment (Push)
         if: github.event_name == 'push'
-        uses: peter-evans/commit-comment@f6d60c65d05bb59f750fa51ad3de1d443ba0eb52 # v4
+        uses: peter-evans/commit-comment@0ac099c814bd5c671d3ce25e84f8ea48540feb0d # v4
         with:
           body: |
             ## Pytest Test Report - Native 🐍
