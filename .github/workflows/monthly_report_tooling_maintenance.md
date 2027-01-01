@@ -30,7 +30,7 @@ safe-outputs:
       - ".github/workflows/**"
     protected-files: allowed
 timeout-minutes: 20
-max-ai-credits: 30
+max-ai-credits: 50
 model: sonnet
 network:
   allowed: [defaults, github]
