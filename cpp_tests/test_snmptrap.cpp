@@ -254,3 +254,16 @@ TEST_F(SnmpTrapTest, TestV2cInvalidVarbindOid) {
    };
    EXPECT_THROW({ snmptrap(args, "testing_v2c_invalid_varbind_oid"); }, GenericErrorBase);
 }
+
+TEST_F(SnmpTrapTest, TestUsagePrintsTrapParameters) {
+   testing::internal::CaptureStderr();
+   snmptrap_usage();
+   std::string output = testing::internal::GetCapturedStderr();
+   EXPECT_NE(output.find("USAGE: snmp"), std::string::npos);
+   EXPECT_NE(output.find("-v 1 TRAP-PARAMETERS"), std::string::npos);
+   EXPECT_NE(output.find("-v 2 TRAP-PARAMETERS"), std::string::npos);
+}
+
+TEST_F(SnmpTrapTest, TestSnmpInputCallbackReturnsOne) {
+   EXPECT_EQ(snmp_input(0, nullptr, 0, nullptr, nullptr), 1);
+}
