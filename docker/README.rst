@@ -70,7 +70,7 @@ To significantly speed up Docker image builds and reduce bandwidth usage, this p
 
 **How It Works:**
 
-1. Python source tarballs (*.tgz) are downloaded once to ``docker/cache/``
+1. Python source tarballs (``*.tgz``) are downloaded once to ``docker/cache/``
 2. Dockerfiles use ``COPY`` instead of ``wget`` to copy from the cache
 3. The build script automatically populates the cache before building images
 

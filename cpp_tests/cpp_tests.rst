@@ -43,7 +43,7 @@ Building and Running Tests
     meson test -C build/ --num-processes 1 --print-errorlogs
 
 Running Specific Tests and Coverage
-----------------------------------
+-----------------------------------
 
 1. To run a specific test suite::
 
