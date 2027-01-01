@@ -29,6 +29,7 @@ model: sonnet
 network:
   allowed: [defaults, containers, app.codecov.io, python, api.codecov.io, dev-tools]
 tools:
+  github: false
   edit:
   bash: true
 imports:
