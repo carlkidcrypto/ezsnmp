@@ -1,4 +1,4 @@
-project('ezsnmp_tests', 'cpp', version: '2026.12.29a0', default_options: ['cpp_std=c++17', 'b_coverage=true'])
+project('ezsnmp_tests', 'cpp', version: '2027.1.1b0', default_options: ['cpp_std=c++17', 'b_coverage=true'])
 
 # Find required dependencies
 gtest_dep = dependency('gtest', main: true)
